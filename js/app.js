@@ -9,6 +9,7 @@ import { anotarNavegacion, corregirRuta } from './navegacion.js';
 import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
 import * as telon from './cp/telon.js';
+import * as prefsCp from './cp/preferencias.js';
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -153,8 +154,7 @@ window.addEventListener('resize', () => colocarIndicador(undefined, false));
 // ---------------------------------------------------------------------------
 /** La barra del móvil: Inicio, las pestañas elegidas y el "+" en el centro (js/barra.js). */
 let barraPintada = '';
-/** CP en la barra: la marquesina en pequeño y, si hay novedades, un punto dorado. */
-const marquesinaBarra = '<span class="cp-marquesina cp-marquesina-xs" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span>';
+/** CP en la barra: un monograma discreto, como los demás iconos; con novedades, un punto. */
 const cpNuevos = () => { const yo = usuarioActual()?.id; return datos.notificaciones().filter((n) => n.usuario_id === yo && n.tipo === 'cp' && !n.leida).reduce((a, n) => a + (n.n ?? 1), 0); };
 const firmaBarra = () => JSON.stringify([cfgBarra.enBarra(), cfgBarra.conCp()]);
 function barraMovil() {
@@ -162,7 +162,7 @@ function barraMovil() {
   const centro = Math.ceil(ids.length / 2);
   const celdas = ids.map((id) => {
     const o = cfgBarra.opcion(id);
-    if (id === 'cp') return `<a class="barra-tab barra-movil barra-cp" href="#cp" data-ruta="cp" aria-label="CP, Críticas de Películas">${marquesinaBarra}<span>${o.texto}</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>`;
+    if (id === 'cp') return `<a class="barra-tab barra-movil barra-cp" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 24 })}<span>${o.texto}</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>`;
     const cont = id === 'avisos' ? '<b class="avisos-contador" data-avisos-contador hidden></b>' : '';
     return `<a class="barra-tab barra-movil" href="#${id}" data-ruta="${id}">${icono(o.icono, { tam: 24 })}<span>${o.texto}</span>${cont}</a>`;
   });
@@ -184,8 +184,8 @@ function pintarBarra() {
     // Columnas: solo en la barra lateral de escritorio (en el móvil, desde Inicio).
     return ruta === 'rankings' ? `${tab}<a class="barra-tab barra-solo-escritorio" href="#columnas" data-ruta="columnas">${icono('columnas', { tam: 24 })}<span>Columnas</span></a>` : tab;
   }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
-    // CP: en escritorio, separado del resto, al final (solo con CP activado).
-    + (cfgBarra.conCp() ? `<a class="barra-cp-lateral barra-solo-escritorio" href="#cp" data-ruta="cp">${marquesinaBarra}<span>Críticas de Películas</span><b class="cp-contador-lateral" data-cp-nuevo-n hidden></b></a>` : '');
+    // CP: en escritorio, discreto, con Propuestas y Cementerio (solo con CP activado).
+    + (cfgBarra.conCp() ? `<a class="barra-tab barra-solo-escritorio barra-cp-lateral" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 20 })}<span>CP</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>` : '');
 }
 
 // Buscador de la barra lateral (escritorio): lo que se escribe va al buscador de la app.
@@ -256,7 +256,7 @@ function fijarAcentoDeRuta() {
 let ultimaRutaCvj = '#inicio';
 function guardarEntradaCp() {
   const e = { prof: history.state?.cvjProf ?? null, origen: ultimaRutaCvj };
-  try { sessionStorage.setItem('cvj.cp.entrada', JSON.stringify(e)); } catch { /* nada */ }
+  try { sessionStorage.setItem('cvj.cp.entrada', JSON.stringify(e)); sessionStorage.setItem('cvj.cp.recien', '1'); } catch { /* nada */ }
 }
 function salirDeCp() {
   let e = null;
@@ -318,7 +318,6 @@ function pintarContadorAvisos() {
   // CP: punto dorado (móvil) y número (barra lateral) con las novedades sin leer.
   const ncp = cpNuevos();
   for (const p of barra.querySelectorAll('[data-cp-nuevo]')) p.hidden = !ncp;
-  for (const p of barra.querySelectorAll('[data-cp-nuevo-n]')) { p.hidden = !ncp; p.textContent = ncp > 99 ? '99+' : String(ncp); }
   const html = `
     <a class="cabecera-avisos esquina-avisos" href="#avisos" data-ruta="avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
       ${icono('aviso', { tam: 24, color: 'currentColor' })}
@@ -347,8 +346,8 @@ function marcarCp(dentro) {
   const raiz = document.documentElement;
   if (dentro === raiz.hasAttribute('data-cp')) return;
   raiz.toggleAttribute('data-cp', dentro);
-  if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); }
-  else if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp);
+  if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); prefsCp.aplicar(); }
+  else { prefsCp.quitar(); if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp); }
 }
 async function montar(cargar, contexto, conBarra, scroll = 0, retraso = 0) {
   // La pantalla anterior se queda hasta que llega el código de la nueva (la primera vez).

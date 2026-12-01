@@ -4,11 +4,13 @@
 import { icono } from './icons.js';
 import { esc, aviso } from './ui.js';
 import { abrirHoja } from './hoja.js';
-import * as barra from './barra.js';
+import * as barraCvj from './barra.js';
+// El mismo editor sirve para la barra de CP (js/cp/barra.js): misma forma (config, opciones,
+// opcion, guardar, MIN, MAX, DEFECTO, INICIO, evento, nota).
 
 /** La barra tal como se verá (Inicio, las elegidas y el "+" en el centro). */
-export function previaBarra(c) {
-  const ids = ['inicio', ...c.pestanas];
+export function previaBarra(c, barra = barraCvj) {
+  const ids = [barra.INICIO.id, ...c.pestanas];
   const centro = Math.ceil(ids.length / 2);
   const celdas = ids.map((id) => {
     const o = barra.opcion(id);
@@ -18,24 +20,25 @@ export function previaBarra(c) {
   return `<div class="barra-previa" aria-hidden="true">${celdas.join('')}</div>`;
 }
 
-export function abrirBarra() {
+export function abrirBarra(barra = barraCvj) {
+  const inicio = barra.INICIO.id;
   let c = barra.config();
   abrirHoja({
     titulo: 'Barra de navegación',
     html: '<div class="ajb" data-ref="ajb"></div>',
     alMontar(cuerpo) {
       const cont = cuerpo.querySelector('[data-ref="ajb"]');
-      const cambiar = (nueva) => { c = barra.guardar(nueva, aviso); window.dispatchEvent(new Event('cvj:barra')); pintar(); };
+      const cambiar = (nueva) => { c = barra.guardar(nueva, aviso); window.dispatchEvent(new Event(barra.evento ?? 'cvj:barra')); pintar(); };
       const pintar = () => {
         const restantes = barra.opciones().filter((o) => !c.pestanas.includes(o.id));
         const lleno = c.pestanas.length >= barra.MAX;
         const justo = c.pestanas.length <= barra.MIN;
         cont.innerHTML = `
-          ${previaBarra(c)}
-          <p class="ajustes-nota">En el móvil. Inicio y el botón "+" van siempre; elige de ${barra.MIN} a ${barra.MAX} pestañas más y ordénalas arrastrando. En escritorio, la barra lateral no cambia.</p>
+          ${previaBarra(c, barra)}
+          <p class="ajustes-nota">${barra.nota ?? `En el móvil. Inicio y el botón "+" van siempre; elige de ${barra.MIN} a ${barra.MAX} pestañas más y ordénalas arrastrando. En escritorio, la barra lateral no cambia.`}</p>
           <span class="campo-titulo">En la barra</span>
           <ol class="ajb-lista" data-ref="lista">
-            <li class="ajb-fila fija">${icono('inicio', { tam: 20, color: 'currentColor' })}<span>Inicio</span><small>Siempre</small></li>
+            <li class="ajb-fila fija">${icono(barra.INICIO.icono, { tam: 20, color: 'currentColor' })}<span>${esc(barra.INICIO.texto)}</span><small>Siempre</small></li>
             ${c.pestanas.map((id, i) => {
               const o = barra.opcion(id);
               return `
@@ -48,7 +51,7 @@ export function abrirBarra() {
                 </li>`;
             }).join('')}
           </ol>
-          ${justo ? `<p class="ajustes-nota">Como mínimo, ${barra.MIN} además de Inicio.</p>` : ''}
+          ${justo ? `<p class="ajustes-nota">Como mínimo, ${barra.MIN} además de ${esc(barra.INICIO.texto)}.</p>` : ''}
           ${restantes.length ? `
             <span class="campo-titulo">Añadir${lleno ? ` (como mucho ${barra.MAX})` : ''}</span>
             <div class="ajb-anadir">
@@ -56,7 +59,7 @@ export function abrirBarra() {
             </div>` : ''}
           <span class="campo-titulo">Pestaña al abrir la app</span>
           <div class="ajb-anadir" role="radiogroup" aria-label="Pestaña al abrir la app">
-            ${['inicio', ...c.pestanas].map((id) => `<button type="button" role="radio" aria-checked="${c.inicio === id}" class="ajb-chip${c.inicio === id ? ' activo' : ''}" data-inicio="${id}">${esc(barra.opcion(id).texto)}</button>`).join('')}
+            ${[inicio, ...c.pestanas].map((id) => `<button type="button" role="radio" aria-checked="${c.inicio === id}" class="ajb-chip${c.inicio === id ? ' activo' : ''}" data-inicio="${id}">${esc(barra.opcion(id).texto)}</button>`).join('')}
           </div>
           <button type="button" class="enlace-discreto ajb-restablecer" data-restablecer>Restablecer</button>`;
       };
@@ -65,7 +68,7 @@ export function abrirBarra() {
       cont.addEventListener('click', (e) => {
         const t = e.target;
         const q = t.closest('[data-quitar]');
-        if (q && !q.disabled) { const p = c.pestanas.filter((x) => x !== q.dataset.quitar); cambiar({ pestanas: p, inicio: p.includes(c.inicio) ? c.inicio : 'inicio' }); return; }
+        if (q && !q.disabled) { const p = c.pestanas.filter((x) => x !== q.dataset.quitar); cambiar({ pestanas: p, inicio: p.includes(c.inicio) ? c.inicio : inicio }); return; }
         const a = t.closest('[data-anadir]');
         if (a && !a.disabled) { cambiar({ ...c, pestanas: [...c.pestanas, a.dataset.anadir] }); return; }
         const s = t.closest('[data-subir], [data-bajar]');
@@ -110,7 +113,7 @@ export function abrirBarra() {
           arr.dy = e.clientY - arr.y0;
           if (j > i) filas[j].after(arr.fila); else filas[j].before(arr.fila);
           arr.fila.style.transform = `translateY(${arr.dy}px)`;
-          cont.querySelector('.barra-previa').outerHTML = previaBarra(c);
+          cont.querySelector('.barra-previa').outerHTML = previaBarra(c, barra);
         }
       });
       const soltar = () => {

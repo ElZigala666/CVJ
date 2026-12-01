@@ -20,7 +20,7 @@ export const OPCIONES = [
   { id: 'propuestas', texto: 'Propuestas', icono: 'urna' },
   { id: 'avisos', texto: 'Avisos', icono: 'aviso' },
   // CP · Críticas de Películas: solo para quien lo tiene activado (y nunca se desliza hasta ella).
-  { id: 'cp', texto: 'Pelis', icono: 'cartelera', cp: true },
+  { id: 'cp', texto: 'CP', icono: 'cp', cp: true },
 ];
 export const INICIO = { id: 'inicio', texto: 'Inicio', icono: 'inicio' };
 export const MIN = 2;

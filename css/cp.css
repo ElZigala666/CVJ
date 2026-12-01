@@ -9,6 +9,7 @@
 :root {
   --cp-sala: #160C0A;
   --cp-butaca: #2A1814;
+  --cp-luz: #4A1712;
   --cp-terciopelo: #7A1A16;
   --cp-dorado: #C9973F;
   --cp-bombilla: #FFD27A;
@@ -31,7 +32,7 @@ html[data-cp] body {
   --superficie: rgba(255, 236, 210, .06); --superficie-2: rgba(255, 236, 210, .11);
   --superficie-solida: var(--cp-butaca); --flotante: var(--cp-butaca);
   --borde: rgba(246, 235, 221, .12); --borde-fuerte: rgba(246, 235, 221, .26);
-  --barra-fondo: rgba(22, 12, 10, .92);
+  --barra-fondo: color-mix(in srgb, var(--cp-sala) 92%, transparent);
   --sombra-titulo: none;
   /* S-F: el acento oscureciéndose hacia la butaca (cp-diseno 00) */
   --tier-s: var(--acento-base); --tier-s-texto: var(--sobre-acento);
@@ -51,7 +52,7 @@ html[data-cp] #barra { display: none !important; }
    --------------------------------------------------------------------------- */
 .cp {
   position: relative; isolation: isolate; min-height: 100dvh; color: var(--cp-crema);
-  background: radial-gradient(120% 40% at 50% -6%, #4A1712 0%, var(--cp-sala) 60%) no-repeat, var(--cp-sala);
+  background: radial-gradient(120% 40% at 50% -6%, var(--cp-luz) 0%, var(--cp-sala) 60%) no-repeat, var(--cp-sala);
   padding-bottom: calc(108px + env(safe-area-inset-bottom));
 }
 .cp::before {
@@ -102,7 +103,7 @@ html[data-cp] #barra { display: none !important; }
   display: inline-flex; align-items: center; gap: 6px;
   font-family: var(--fuente-titulos); font-weight: 700; font-size: 14px;
 }
-.cp-volver.flotante, .cp-ficha-atras { background: rgba(22, 12, 10, .55); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.cp-volver.flotante, .cp-ficha-atras { background: color-mix(in srgb, var(--cp-sala) 55%, transparent); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .cp-volver.flotante { height: 44px; border-radius: 22px; padding: 0 14px 0 10px; }
 .cp-volver.flotante > svg:first-child { display: none; }
 
@@ -198,10 +199,10 @@ html[data-cp] #barra { display: none !important; }
 .cp-quiero { position: relative; width: 128px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; text-decoration: none; }
 .cp-sello-serie {
   position: absolute; top: 8px; left: 8px; z-index: 2; padding: 2px 7px; border-radius: 5px;
-  background: rgba(22, 12, 10, .8); color: var(--cp-crema); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
+  background: color-mix(in srgb, var(--cp-sala) 80%, transparent); color: var(--cp-crema); font-size: 10px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
 }
 .cp-quiero-pie, .cp-quiero-fila-texto > span { display: flex; align-items: center; gap: 6px; }
-.cp-quiero-pie small, .cp-quiero-fila-texto small { font-size: 12px; color: var(--cp-texto-2); }
+.cp-quiero-pie small, .cp-quiero-fila-texto small { font-size: 12px; color: var(--cp-texto-2); white-space: nowrap; }
 .cp-avatares { display: inline-flex; align-items: center; }
 .cp-avatares .avatar { box-shadow: 0 0 0 2px var(--cp-sala); margin-right: -5px; font-size: 9px; }
 .cp-avatares b { margin-left: 9px; font-size: 11px; color: var(--cp-texto-2); }
@@ -239,7 +240,7 @@ html[data-cp] #barra { display: none !important; }
   width: 100%; max-width: var(--ancho-max);
   height: calc(84px + env(safe-area-inset-bottom)); box-sizing: border-box;
   padding: 6px 8px calc(18px + env(safe-area-inset-bottom));
-  background: rgba(22, 12, 10, .92); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+  background: color-mix(in srgb, var(--cp-sala) 92%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
   border-top: 1px solid rgba(201, 151, 63, .35);
   display: flex; align-items: center; justify-content: space-around;
 }
@@ -261,6 +262,57 @@ html[data-cp] #barra { display: none !important; }
 /* Fichas y salas ajenas: sin barra (tienen su "atrás"), como en CVJ */
 .cp.sin-barra-cp { padding-bottom: calc(40px + env(safe-area-inset-bottom)); }
 .cp.sin-barra-cp .cp-barra { display: none; }
+
+/* Cartelera: "Ver más", carteles con puesto y nota, y "Quieren ver lo mismo que tú" */
+.cp-ver-mas {
+  align-self: stretch; height: 48px; border: 0; border-radius: 14px; background: rgba(255, 236, 210, .07); color: var(--cp-crema);
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 700; font-size: 15px;
+}
+.cp-ver-mas small { font-weight: 500; font-size: 12px; color: var(--cp-texto-2); }
+.cp-puesto {
+  position: absolute; top: 8px; left: 8px; z-index: 3; min-width: 26px; height: 26px; padding: 0 6px; border-radius: 13px;
+  background: color-mix(in srgb, var(--cp-sala) 85%, transparent); color: var(--cp-bombilla);
+  font-family: var(--fuente-titulos); font-weight: 700; font-size: 14px; display: flex; align-items: center; justify-content: center;
+}
+.cp-cartel-nota { font-family: var(--fuente-titulos); font-size: 16px; }
+.cp-cartel .cp-quiero-pie small { margin-left: 2px; }
+.cp-juntos-lista { display: flex; gap: 12px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 6px; scrollbar-width: none; }
+.cp-juntos-lista::-webkit-scrollbar { display: none; }
+.cp-juntos-tarjeta {
+  flex: 0 0 auto; width: 250px; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 16px;
+  background: var(--cp-butaca); box-shadow: inset 0 0 0 1px rgba(201, 151, 63, .3); text-decoration: none;
+}
+.cp-juntos-quien { display: flex; align-items: center; gap: 10px; }
+.cp-juntos-quien > span { display: flex; flex-direction: column; }
+.cp-juntos-quien strong { font-family: var(--fuente-titulos); font-size: 16px; }
+.cp-juntos-quien small { font-size: 12px; color: var(--cp-bombilla); }
+.cp-juntos-posters { display: flex; gap: 6px; align-items: center; }
+.cp-poster-juntos { width: 44px; border-radius: 5px; }
+.cp-juntos-posters b { font-size: 12px; color: var(--cp-texto-2); margin-left: 2px; }
+
+/* Ajustes de CP */
+.cpa-colores { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.cpa-color { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: transparent; display: flex; align-items: center; justify-content: center; }
+.cpa-color i { width: 30px; height: 30px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .15); }
+.cpa-color.activo { box-shadow: 0 0 0 2px var(--cp-crema); }
+.cpa-color.como-cvj { width: auto; padding: 0 12px 0 6px; border-radius: 20px; gap: 8px; color: var(--cp-crema); font-size: 13px; font-weight: 600; background: rgba(255, 236, 210, .07); }
+.cpa-color.como-cvj i { width: 26px; height: 26px; }
+.cpa-salas { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.cpa-sala { border: 0; padding: 0; background: transparent; color: var(--cp-crema); display: flex; flex-direction: column; gap: 6px; font-size: 12px; font-weight: 600; }
+.cpa-sala i { position: relative; display: block; aspect-ratio: 3 / 4; border-radius: 12px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); overflow: hidden; }
+.cpa-sala i b { position: absolute; left: 18%; right: 18%; bottom: 12%; height: 18%; border-radius: 6px; }
+.cpa-sala.activo i { box-shadow: 0 0 0 2px var(--acento-base); }
+.cpa .enlace-fila .cpa-mini { width: 36px; }
+.cpa-artes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cpa-arte { border: 0; padding: 0; background: transparent; color: var(--cp-crema); display: flex; flex-direction: column; gap: 6px; text-align: left; font-size: 13px; font-weight: 600; }
+.cpa-arte img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 10px; background: var(--cp-butaca); }
+
+/* Cabecera de Mi sala: el fondo de una película o lisa (por defecto, el telón) */
+.cp-perfil-telon.arte { background: var(--cp-butaca); overflow: hidden; }
+.cp-perfil-telon.arte img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-normal) linear; -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent); }
+.cp-perfil-telon.arte img.ok { opacity: .85; }
+.cp-perfil-telon.liso { background: radial-gradient(90% 100% at 50% 0%, var(--cp-luz), transparent 75%); }
+.cp-ajustes-boton { margin-left: auto; }
 
 /* ---------------------------------------------------------------------------
    Buscar
@@ -311,12 +363,12 @@ html[data-cp] #barra { display: none !important; }
    Ficha de película o serie
    --------------------------------------------------------------------------- */
 .cp-ficha { position: relative; }
-.cp-ficha-fondo { position: absolute; left: 0; right: 0; top: 0; height: 300px; overflow: hidden; background: linear-gradient(#3A1E14, #160C0A); }
+.cp-ficha-fondo { position: absolute; left: 0; right: 0; top: 0; height: 300px; overflow: hidden; background: linear-gradient(var(--cp-butaca), var(--cp-sala)); }
 .cp-ficha-fondo img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-normal) linear; }
 .cp-ficha-fondo img.ok { opacity: 1; }
 /* El fondo se funde con la sala por abajo (sin borde, mida lo que mida) */
 .cp-ficha-fondo img { -webkit-mask-image: linear-gradient(#000 50%, transparent 97%); mask-image: linear-gradient(#000 50%, transparent 97%); }
-.cp-ficha-fondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .35) 0%, rgba(22, 12, 10, 0) 30%, rgba(22, 12, 10, .4) 65%, var(--cp-sala) 100%); }
+.cp-ficha-fondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .35) 0%, color-mix(in srgb, var(--cp-sala) 0%, transparent) 30%, color-mix(in srgb, var(--cp-sala) 40%, transparent) 65%, var(--cp-sala) 100%); }
 .cp-ficha-barra {
   position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: calc(14px + env(safe-area-inset-top)) 16px 14px;
@@ -476,10 +528,10 @@ html[data-cp] #barra { display: none !important; }
 .cp-perfil { position: relative; }
 .cp-perfil-telon {
   position: absolute; left: 0; right: 0; top: 0; height: 250px;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .25), transparent 40%, rgba(22, 12, 10, .9) 100%),
+  background: linear-gradient(180deg, rgba(0, 0, 0, .25), transparent 40%, color-mix(in srgb, var(--cp-sala) 90%, transparent) 100%),
               repeating-linear-gradient(90deg, #5A110F 0 10px, #8C1E19 10px 22px, #6E1612 22px 30px);
 }
-.cp-perfil-telon::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: linear-gradient(rgba(22, 12, 10, 0), var(--cp-sala)); }
+.cp-perfil-telon::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 80px; background: linear-gradient(color-mix(in srgb, var(--cp-sala) 0%, transparent), var(--cp-sala)); }
 .cp-perfil .cp-ficha-barra { padding-bottom: 0; }
 .cp-perfil .cp-ficha-barra:not(:has(.cp-ficha-atras)) { justify-content: flex-start; }
 .cp-perfil-cab { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 26px 16px 0; }
@@ -538,12 +590,11 @@ html[data-cp] #barra { display: none !important; }
 }
 .perfil-datos .cp-puerta { margin-top: var(--esp-3); }
 
-/* La pestaña "Pelis" de la barra de CVJ y su punto dorado */
-.barra-cp .cp-marquesina { margin: 2px 0 1px; }
+/* La pestaña CP de la barra de CVJ: un icono más (sin terciopelo) y, con novedades, un punto */
 .barra-cp { position: relative; }
 .cp-punto-nuevo {
-  position: absolute; top: 2px; right: calc(50% - 22px); width: 9px; height: 9px; border-radius: 50%;
-  background: var(--cp-bombilla); box-shadow: 0 0 0 2px var(--fondo), 0 0 6px var(--cp-bombilla);
+  position: absolute; top: 4px; right: calc(50% - 18px); width: 8px; height: 8px; border-radius: 50%;
+  background: var(--acento); box-shadow: 0 0 0 2px var(--barra-fondo, var(--fondo));
 }
 .cp-punto-nuevo[hidden] { display: none; }
 .barra-cp-lateral { display: none; }
@@ -551,56 +602,35 @@ html[data-cp] #barra { display: none !important; }
 .aviso-cp { display: flex; align-items: center; justify-content: center; width: 40px; height: 40px; }
 .aviso-cp .cp-marquesina-xs { padding: 7px 7px 6px; }
 .aviso-cp .cp-marquesina-xs b { font-size: 13px; }
-/* Ajustes: CP y los créditos */
-.ajustes-cp .enlace-fila .cp-marquesina { flex: 0 0 auto; }
+/* Ajustes de CVJ: CP (misterioso: lo explica "¿Qué es esto?" plegado) y los créditos */
+.ajustes-que-es summary { cursor: pointer; font-size: 13px; color: var(--texto-2); list-style: none; padding: 4px 0; }
+.ajustes-que-es summary::-webkit-details-marker { display: none; }
+.ajustes-que-es summary::after { content: ' ›'; }
+.ajustes-que-es[open] summary::after { content: ''; }
+.ajustes-que-es p { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--texto-2); }
 .creditos-tmdb { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: 14px; background: #0D253F; color: #FFFFFF; }
 .creditos-tmdb p { margin: 0; font-size: 12px; line-height: 1.4; }
 .logo-tmdb { width: 120px; flex: 0 0 auto; height: auto; }
 
 /* ---------------------------------------------------------------------------
-   El telón (entrar y salir, cp-diseno 01)
+   El telón (entrar y salir, cp-diseno 01): un lienzo que pinta js/cp/telon.js y el logo encima
    --------------------------------------------------------------------------- */
-.cp-telon { position: fixed; inset: 0; z-index: 200; pointer-events: none; overflow: hidden; }
-.cp-telon-negro { position: absolute; inset: 0; background: #0A0605; opacity: 0; transition: opacity 200ms linear; }
-.cp-telon-pano {
-  position: absolute; top: 0; bottom: 0; width: 51%;
-  background: linear-gradient(180deg, rgba(0, 0, 0, .35), transparent 30%, transparent 70%, rgba(0, 0, 0, .45)),
-              repeating-linear-gradient(90deg, #5A110F 0 10px, #8C1E19 10px 22px, #6E1612 22px 30px);
-  box-shadow: inset 0 30px 0 #5A110F;
-}
-.cp-telon-pano.izq { left: 0; border-radius: 0 0 40% 0 / 0 0 6% 0; }
-.cp-telon-pano.der { right: 0; border-radius: 0 0 0 40% / 0 0 0 6%; }
-.cp-telon-logo { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); opacity: 0; transition: opacity 120ms linear; }
+.cp-telon { position: fixed; inset: 0; z-index: 200; pointer-events: none; overflow: hidden; will-change: opacity; }
+.cp-telon-lienzo { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.cp-telon-logo, .cp-telon-cvj { position: absolute; left: 50%; top: 46%; transform: translate(-50%, -50%); }
+.cp-telon-logo .cp-marquesina-xl { box-shadow: inset 0 0 0 3px var(--cp-dorado), 0 0 60px rgba(255, 190, 90, .45), 0 18px 40px rgba(0, 0, 0, .55); }
 .cp-telon-logo .cp-bombillas.apagadas { background: radial-gradient(circle 2.2px, #5A3A20 92%, transparent) 0 50% / 10px 6px repeat-x; }
-.cp-telon-logo .cp-bombillas:not(.apagadas) { clip-path: inset(0 100% 0 0); transition: clip-path 180ms steps(12, end); }
-/* Entrar: luces fuera, bombillas en cadena; luego el telón (ya cerrado) se abre */
-.cp-telon.entrar .cp-telon-pano { opacity: 0; }
-.cp-telon.entrar.luces .cp-telon-negro { opacity: 1; }
-.cp-telon.entrar.luces .cp-telon-logo { opacity: 1; }
-.cp-telon.entrar.luces .cp-telon-logo .cp-bombillas:not(.apagadas) { clip-path: inset(0 0 0 0); }
-.cp-telon.entrar.abrir .cp-telon-negro { opacity: 0; transition: opacity 120ms linear; }
-.cp-telon.entrar.abrir .cp-telon-pano { opacity: 1; transition: transform 350ms cubic-bezier(.6, .05, .3, 1); }
-.cp-telon.entrar.abrir .cp-telon-pano.izq { transform: translateX(-102%); }
-.cp-telon.entrar.abrir .cp-telon-pano.der { transform: translateX(102%); }
-.cp-telon.entrar.abrir .cp-telon-logo { opacity: 0; transition: opacity 160ms linear; }
-/* Salir: el telón se cierra rápido con el logo de CVJ y se funde */
-.cp-telon.salir .cp-telon-pano { transition: transform 120ms cubic-bezier(.4, 0, .6, 1); }
-.cp-telon.salir .cp-telon-pano.izq { transform: translateX(-102%); }
-.cp-telon.salir .cp-telon-pano.der { transform: translateX(102%); }
-.cp-telon.salir.cerrar .cp-telon-pano { transform: none; }
+.cp-telon-logo .cp-bombillas:not(.apagadas) { clip-path: inset(0 100% 0 0); transition: clip-path 160ms steps(12, end); }
+.cp-telon.luces .cp-telon-logo .cp-bombillas:not(.apagadas) { clip-path: inset(0 0 0 0); }
 .cp-telon-cvj {
-  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; gap: 8px;
-  color: #F6EBDD; font-family: var(--fuente-titulos); font-size: 22px; opacity: 0; transition: opacity 90ms linear 40ms;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; color: #F6EBDD;
+  font-family: var(--fuente-titulos); font-size: 24px; text-shadow: 0 2px 16px rgba(0, 0, 0, .6);
 }
-.cp-telon.salir.cerrar .cp-telon-cvj { opacity: 1; }
-.cp-telon.salir { transition: opacity 120ms linear; }
-.cp-telon.salir.fuera { opacity: 0; }
+.cp-telon-cvj svg { filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .5)); }
 /* Reducir movimiento: un fundido corto, sin telón */
-.cp-telon.fundido { background: var(--cp-sala); opacity: 0; transition: opacity 75ms linear; }
+.cp-telon.fundido { background: #0A0605; opacity: 0; transition: opacity 75ms linear; }
+.cp-telon.fundido.sala { background: var(--cp-sala); }
 .cp-telon.fundido.negro { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .cp-telon.fundido { transition-duration: 75ms !important; }
-}
 
 /* =============================================================================
    Escritorio (cp-diseno 10 y 11): barra lateral de CP y contenido ancho.
@@ -643,10 +673,10 @@ html[data-cp] #barra { display: none !important; }
   .cp-contenido { min-width: 0; padding: 0 32px; }
   .cp-ficha { margin: 0 -32px; }
 
-  /* Cartelera: la marquesina de la semana, entradas en dos columnas y el ranking al lado */
-  .cp-cartelera { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 0 28px; padding-top: 28px; max-width: 1180px; }
+  /* Cartelera: la marquesina de la sala y las secciones a lo ancho */
+  .cp-cartelera { padding-top: 28px; max-width: 1240px; }
   .cp-semana {
-    grid-column: 1 / -1; position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px;
+    position: relative; display: flex; align-items: center; justify-content: space-between; gap: 20px;
     padding: 24px 28px; border-radius: 18px; background: var(--cp-butaca); box-shadow: inset 0 0 0 3px var(--cp-dorado), 0 0 30px rgba(255, 190, 90, .15);
   }
   .cp-semana .cp-bombillas { left: 12px; right: 12px; }
@@ -658,25 +688,22 @@ html[data-cp] #barra { display: none !important; }
   .cp-semana dl div { display: flex; flex-direction: column; align-items: flex-end; }
   .cp-semana dt { font-family: var(--fuente-titulos); font-size: 30px; font-weight: 700; }
   .cp-semana dd { margin: 0; font-size: 13px; color: var(--cp-texto-2); }
-  .cp-semana[aria-hidden="true"] { display: none; }
-  .cp-cartelera > .cp-vacio, .cp-cartelera > .cp-error, .cp-cartelera > .cp-tmdb-linea { grid-column: 1 / -1; }
-  .cp-ahora { padding: 24px 0 0; }
-  .cp-ahora .cp-seccion-titulo { display: none; }
-  .cp-entradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 14px; }
+  .cp-semana[hidden] { display: none; }
+  .cp-cartelera .cp-seccion { padding: 32px 0 0; }
+  .cp-entradas { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
   .cp-entrada { --matriz: 98px; }
   .cp-poster-entrada { width: 80px; }
   .cp-entrada-titulo { font-size: 18px; }
   .cp-entrada-resena { font-size: 13px; }
   .cp-matriz b { font-size: 30px; }
-  .cp-queremos { padding: 24px 0 0; }
-  .cp-queremos .cp-carrusel { display: none; }
-  .cp-ranking-quiero { display: flex; flex-direction: column; gap: 12px; list-style: none; margin: 0; padding: 0; }
-  .cp-quiero-fila { display: flex; align-items: center; gap: 16px; padding: 10px 14px; border-radius: 16px; background: var(--cp-butaca); text-decoration: none; }
-  .cp-quiero-fila:hover { background: #33201B; }
-  .cp-quiero-n { width: 20px; font-family: var(--fuente-titulos); font-size: 22px; color: var(--cp-bombilla); text-align: center; }
-  .cp-quiero-fila-texto { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-  .cp-quiero-fila-texto strong { font-family: var(--fuente-titulos); font-size: 16px; }
-  .cp-poster-fila { width: 54px; }
+  .cp-ver-mas { align-self: center; }
+  /* En escritorio, las filas de carteles se ven enteras (rejilla) en vez de deslizar */
+  .cp-fila-carteles .cp-carrusel { margin: 0; padding: 0 0 12px; gap: 16px; scrollbar-width: thin; scrollbar-color: rgba(246, 235, 221, .25) transparent; }
+  .cp-fila-carteles .cp-carrusel::-webkit-scrollbar { display: block; height: 6px; }
+  .cp-fila-carteles .cp-carrusel::-webkit-scrollbar-thumb { background: rgba(246, 235, 221, .25); border-radius: 3px; }
+  .cp-fila-carteles .cp-quiero, .cp-fila-carteles .cp-poster-quiero { width: 150px; }
+  .cp-juntos-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin: 0; padding: 0; overflow: visible; }
+  .cp-juntos-tarjeta { width: auto; }
   .cp-tmdb-linea { margin: 40px 0 0; }
 
   /* Buscar y avisos: una columna cómoda */
@@ -684,7 +711,7 @@ html[data-cp] #barra { display: none !important; }
 
   /* Ficha (pantalla 11): fondo a lo ancho, póster grande a la izquierda y "Quién la ha visto" a la derecha */
   .cp-ficha-fondo { height: 560px; }
-  .cp-ficha-fondo::after { background: linear-gradient(90deg, rgba(22, 12, 10, .85) 0%, rgba(22, 12, 10, .35) 55%, rgba(22, 12, 10, .55) 100%), linear-gradient(rgba(22, 12, 10, .2) 0%, rgba(22, 12, 10, 0) 40%, var(--cp-sala) 100%); }
+  .cp-ficha-fondo::after { background: linear-gradient(90deg, color-mix(in srgb, var(--cp-sala) 85%, transparent) 0%, color-mix(in srgb, var(--cp-sala) 35%, transparent) 55%, color-mix(in srgb, var(--cp-sala) 55%, transparent) 100%), linear-gradient(color-mix(in srgb, var(--cp-sala) 20%, transparent) 0%, color-mix(in srgb, var(--cp-sala) 0%, transparent) 40%, var(--cp-sala) 100%); }
   .cp-ficha-barra { justify-content: flex-start; padding: 24px 64px 0; gap: 20px; }
   .cp-ficha-atras { width: auto; background: none !important; backdrop-filter: none !important; gap: 8px; padding: 0; font-weight: 600; font-size: 15px; }
   .cp-ficha-atras span { display: inline; }
@@ -699,7 +726,7 @@ html[data-cp] #barra { display: none !important; }
   .cp-ficha-datos h1 { font-size: 52px; }
   .cp-ficha-meta { font-size: 16px; }
   .cp-ficha-grupo { grid-column: 2; margin: 20px 0 0; padding: 0; background: none; box-shadow: none; gap: 20px; }
-  .cp-ficha-nota { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 12px 18px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(201, 151, 63, .4); background: rgba(22, 12, 10, .35); }
+  .cp-ficha-nota { flex-direction: row; flex-wrap: wrap; align-items: center; column-gap: 12px; padding: 12px 18px; border-radius: 16px; box-shadow: inset 0 0 0 1px rgba(201, 151, 63, .4); background: color-mix(in srgb, var(--cp-sala) 35%, transparent); }
   .cp-ficha-nota .cp-etiqueta { display: none; }
   .cp-ficha-gente { align-items: flex-start; text-align: left; }
   .cp-ficha-acciones, .cp-ficha-acciones.serie { grid-column: 2; margin: 20px 0 0; display: flex; flex-wrap: wrap; gap: 8px; }
@@ -721,26 +748,13 @@ html[data-cp] #barra { display: none !important; }
   .cp-perfil-cuerpo .cp-seccion { padding-left: 0; padding-right: 0; }
   .cp-perfil-cuerpo .cp-carrusel { margin: 0; padding: 0 0 6px; flex-wrap: wrap; }
 
-  /* La puerta en la barra lateral de CVJ: al final y aparte */
-  .barra-cp-lateral {
-    display: flex; align-items: center; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 14px;
-    background: #2A1814; box-shadow: inset 0 0 0 1.5px #C9973F; color: #F6EBDD; text-decoration: none; position: relative;
-    font-family: var(--fuente-titulos); font-weight: 700; font-size: 14px; line-height: 1.15;
-  }
-  .barra-cp-lateral::before { content: ''; display: block; position: absolute; top: -8px; left: 4px; right: 4px; height: 1px; background: var(--borde); }
-  .barra-cp-lateral .cp-marquesina { flex: 0 0 auto; }
-  .barra-cp-lateral > span:not(.cp-marquesina) { flex: 1; min-width: 0; }
-  .cp-contador-lateral {
-    min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px; background: #FFD27A; color: #2A1712;
-    font-size: 12px; display: flex; align-items: center; justify-content: center;
-  }
-  .cp-contador-lateral[hidden] { display: none; }
+  /* CP en la barra lateral de CVJ: discreto, con Propuestas y Cementerio */
+  .barra-cp-lateral { display: flex; position: relative; opacity: .62; }
+  .barra-cp-lateral:hover, .barra-cp-lateral.activa { opacity: 1; }
+  .barra-cp-lateral .cp-punto-nuevo { top: 8px; right: auto; left: 30px; }
 }
 @media (min-width: 768px) and (max-width: 1023px) {
-  .barra-cp-lateral { justify-content: center; padding: 8px 4px; }
-  .barra-cp-lateral > span:not(.cp-marquesina), .cp-contador-lateral { display: none; }
   .cp { grid-template-columns: 200px minmax(0, 1fr); }
-  .cp-cartelera { grid-template-columns: minmax(0, 1fr); }
   .cp-ficha-cuerpo { grid-template-columns: minmax(0, 1fr); padding: 80px 32px 0; }
   .cp-ficha-vistos { padding-top: 28px; }
   .cp-perfil-cuerpo { grid-template-columns: minmax(0, 1fr); }

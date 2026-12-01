@@ -90,6 +90,8 @@ const ICONOS = {
   viendo: { d: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm-2 6v8l6-4z' },
   favorita: { d: 'M12 2.5l2.9 6.1 6.6.8-4.9 4.6 1.3 6.5L12 17.3 6.1 20.5l1.3-6.5L2.5 9.4l6.6-.8z' },
   campana: { d: 'M12 2a6 6 0 0 1 6 6v4l2 3v1H4v-1l2-3V8a6 6 0 0 1 6-6zm-2.5 16h5a2.5 2.5 0 0 1-5 0z' },
+  // CP: monograma discreto (las letras recortadas en una placa), para la barra de CVJ.
+  cp: { d: 'M4 3h16a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H4a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3zM11.83 8.79A5 5 0 1 0 11.83 15.21L9.84 13.54A2.4 2.4 0 1 1 9.84 10.46zM13 7h4.6a2.9 2.9 0 0 1 0 5.8H15.4V17H13zM15.4 9.2h2a.7.7 0 0 1 0 1.4h-2z' },
   'volver-cvj': { d: 'M12 1.8 21 7v10l-9 5.2L3 17V7zm1.4 5.7L9 12l4.4 4.5 1.4-1.4L11.8 12l3-3.1z' },
   cerrar: { s: 'M6 6l12 12M18 6 6 18' },
   mas: { s: 'M12 5v14M5 12h14' },

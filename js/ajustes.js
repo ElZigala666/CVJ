@@ -188,12 +188,16 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         if (!u || !('cp_activo' in u)) { cont.innerHTML = ''; return; }
         pintarHtml(cont, `
           <section class="ajustes-bloque ajustes-cp" id="ajustes-cp">
-            <span class="campo-titulo">CP · Críticas de Películas</span>
+            <span class="campo-titulo">CP</span>
             <label class="interruptor">
               <input type="checkbox" data-cp-activo${u.cp_activo ? ' checked' : ''}>
-              <span class="interruptor-texto"><strong>Activar CP</strong><small>Un portal aparte para valorar películas y series con el grupo. No se mezcla con nada de CVJ: sin activarlo no lo verás en ningún sitio.</small></span>
+              <span class="interruptor-texto"><strong>Activar CP</strong></span>
             </label>
-            ${u.cp_activo ? '<button type="button" class="enlace-fila" data-accion="entrar-cp"><span class="cp-marquesina cp-marquesina-xs" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span><span class="enlace-fila-texto">Entrar en CP<small>También desde tu perfil o con la pestaña «Pelis» de la barra</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button>' : ''}
+            <details class="ajustes-que-es">
+              <summary>¿Qué es esto?</summary>
+              <p>CP son las Críticas de Películas: un rincón aparte para valorar películas y series con el grupo, con su cartelera, sus listas y su tier list. No se mezcla con nada de CVJ, y quien no lo activa no lo ve en ningún sitio.</p>
+            </details>
+            ${u.cp_activo ? '<button type="button" class="enlace-fila" data-accion="entrar-cp">' + icono('cp', { tam: 20, color: 'var(--acento)' }) + '<span class="enlace-fila-texto">Entrar en CP<small>También desde tu perfil</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button>' : ''}
           </section>`);
       };
       pintarCp();
@@ -204,7 +208,7 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         if (!yo) return;
         datos.actualizarUsuario(yo.id, { cp_activo: c.checked }, aviso, 'No se ha podido guardar. Se ha deshecho el cambio.');
         window.dispatchEvent(new Event('cvj:barra'));
-        aviso(c.checked ? 'CP activado: ya tienes la puerta en tu perfil' : 'CP desactivado');
+        aviso(c.checked ? 'CP activado' : 'CP desactivado');
       });
       const quitarFoto = datos.suscribir(() => { pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); pintarCp(); });
       // PlayStation (se quita la suscripción al cerrar la hoja).

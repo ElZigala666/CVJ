@@ -13,6 +13,8 @@ import * as cvj from '../datos.js';
 import * as datos from './datos.js';
 import { marquesina, esc, rutaPerfil } from './ui.js';
 import { cabecera } from './piezas.js';
+import * as cfgBarra from './barra.js';
+import * as prefs from './preferencias.js';
 import * as cartelera from './pantallas/cartelera.js';
 import * as buscar from './pantallas/buscar.js';
 import * as ficha from './pantallas/ficha.js';
@@ -22,48 +24,59 @@ import * as perfil from './pantallas/perfil.js';
 const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil };
 const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala' };
 
-const PESTANAS = [
-  { id: 'cartelera', ruta: '#cp', texto: 'Cartelera', icono: 'cartelera' },
-  { id: 'buscar', ruta: '#cp/buscar', texto: 'Buscar', icono: 'buscar' },
-  { id: 'valorar', ruta: '#cp/valorar', texto: null },
-  { id: 'avisos', ruta: '#cp/avisos', texto: 'Avisos', icono: 'campana' },
-  { id: 'perfil', ruta: '#cp/perfil', texto: 'Perfil', icono: 'perfil' },
-];
-
 let ultimoRefresco = 0;
 
+/** La pestaña activa (de la barra de CP) según la ruta. */
 function activaDe(sub, params) {
+  const yo = usuarioActual()?.id;
   if (sub === '' || sub === 'cartelera') return 'cartelera';
-  if (sub === 'perfil') return !params[1] || params[1] === usuarioActual()?.id ? 'perfil' : '';
-  return PESTANAS.some((p) => p.id === sub) ? sub : '';
+  if (sub === 'perfil') {
+    if (params[1] && params[1] !== yo) return '';
+    if (params[2] === 'tiers') return cfgBarra.config().pestanas.includes('tiers') ? 'tiers' : 'perfil';
+    if (params[2] === 'quiero') return cfgBarra.config().pestanas.includes('quiero') ? 'quiero' : 'perfil';
+    return 'perfil';
+  }
+  return sub;
 }
 
+const contador = (n) => (n ? `<b class="cp-contador">${n > 99 ? '99+' : n}</b>` : '');
+
+/** La barra de abajo: Cartelera, las elegidas y el "+" en el centro (js/cp/barra.js). */
 function barra(activa) {
   const n = datos.avisosSinLeer();
-  return PESTANAS.map((p) => {
-    if (!p.texto) return `<a class="cp-barra-mas" href="${p.ruta}" aria-label="Valorar una película o serie">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`;
-    return `<a class="cp-barra-tab${p.id === activa ? ' activa' : ''}" href="${p.ruta}"${p.id === activa ? ' aria-current="page"' : ''}>${icono(p.icono, { tam: 24, color: 'currentColor' })}<span>${p.texto}</span>${p.id === 'avisos' && n ? `<b class="cp-contador">${n > 99 ? '99+' : n}</b>` : ''}</a>`;
-  }).join('');
+  const ids = [cfgBarra.INICIO.id, ...cfgBarra.config().pestanas];
+  const celdas = ids.map((id) => {
+    const o = cfgBarra.opcion(id);
+    return `<a class="cp-barra-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${icono(o.icono, { tam: 24, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`;
+  });
+  celdas.splice(Math.ceil(ids.length / 2), 0, `<a class="cp-barra-mas" href="#cp/valorar" aria-label="Valorar una película o serie">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`);
+  return celdas.join('');
 }
 
+/** En escritorio, la barra lateral de CP: las mismas pestañas, en el mismo orden. */
 function lateral(activa) {
   const n = datos.avisosSinLeer();
-  const fila = (id, ruta, ic, texto, extra = '') => `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${ruta}">${icono(ic, { tam: 22, color: 'currentColor' })}<span>${texto}</span>${extra}</a>`;
+  const ids = [cfgBarra.INICIO.id, ...cfgBarra.config().pestanas];
   return `
     <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('atras', { tam: 16, color: 'currentColor' })}${icono('logo', { tam: 16, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
     <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('md')}</a>
     <a class="cp-lateral-valorar" href="#cp/valorar">${icono('mas', { tam: 18, color: 'currentColor' })}<span>Valorar</span></a>
     <nav class="cp-lateral-nav" aria-label="CP">
-      ${fila('cartelera', '#cp', 'cartelera', 'Cartelera')}
-      ${fila('buscar', '#cp/buscar', 'buscar', 'Buscar')}
-      ${fila('avisos', '#cp/avisos', 'campana', 'Avisos', n ? `<b class="cp-contador">${n > 99 ? '99+' : n}</b>` : '')}
-      ${fila('perfil', '#cp/perfil', 'perfil', 'Mi perfil')}
+      ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`; }).join('')}
     </nav>
     <p class="cp-lateral-tmdb"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">Datos de TMDB</a></p>`;
 }
 
 export function render(el, { params = [] } = {}) {
   const yo = usuarioActual();
+  // Recién entrado desde CVJ en #cp: la pestaña elegida para abrir CP (Ajustes de CP → Barra).
+  let recien = false;
+  try { recien = sessionStorage.getItem('cvj.cp.recien') === '1'; sessionStorage.removeItem('cvj.cp.recien'); } catch { /* nada */ }
+  const ini = cfgBarra.config().inicio;
+  if (recien && !params.filter(Boolean).length && ini !== cfgBarra.INICIO.id) {
+    history.replaceState(history.state, '', cfgBarra.ruta(ini));
+    params = cfgBarra.ruta(ini).replace(/^#cp\/?/, '').split('/');
+  }
   const sub = PANTALLAS[params[0] ?? ''] ? (params[0] ?? '') : '';
   const pantalla = PANTALLAS[sub];
   const activa = activaDe(sub, params);
@@ -113,9 +126,17 @@ export function render(el, { params = [] } = {}) {
   };
   const quitarBarra = datos.suscribir(pintarBarras);
   pintarBarras();
+  // La sala y el acento de CP (los míos; en la sala de otro, su acento de CP si eligió uno).
+  const visitado = sub === 'perfil' ? params[1] : null;
+  const pintarSala = () => { prefs.aplicar(visitado); pintarBarras(); };
+  pintarSala();
+  const quitarSala = cvj.suscribir(pintarSala);
+  window.addEventListener('cp:barra', pintarBarras);
   return () => {
     clearInterval(intervalo);
     quitarBarra();
+    quitarSala();
+    window.removeEventListener('cp:barra', pintarBarras);
     try { limpiarPantalla?.(); } catch (e) { console.error(e); }
   };
 }

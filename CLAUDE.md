@@ -224,9 +224,12 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   inferior y, en escritorio, su barra lateral; todas sus pantallas vienen en el módulo: navegar dentro
   es instantáneo). En CVJ, `ruta === 'cp'` va sin la barra de CVJ y nunca es pestaña principal (no se
   queda montada ni se desliza hasta ella). `js/app.js`: al entrar o salir, el telón (`js/cp/telon.js`:
-  entrar 600 ms, montando CP a los 200; salir 250 ms, montando CVJ a los 120; "reducir movimiento" =
-  fundido) y `<html data-cp>` (la sala: variables en `body`, que ganan a las de apariencia en `<html>`;
-  también las hojas; `#barra` y `.esquina` ocultas). "‹ CVJ" (`data-cp-salir`) vuelve con
+  un canvas pintado en tiras de 4 px: la tela es una textura de pliegues que se comprime al recogerse,
+  abajo va con retraso y se pasa (peso), onda y vaivén mientras se mueve, sombra, ribete, galería y
+  flecos; entrar ~1,05 s montando CP a los 180 ms; salir ~0,62 s, se CIERRA y monta CVJ a los 440 ms;
+  "reducir movimiento" = fundido; `fotograma(tipo, ms)` pinta un instante quieto para revisarlo; unos
+  3 ms por fotograma) y `<html data-cp>` (la sala: variables en `body`, que ganan a las de apariencia
+  en `<html>`; también las hojas; `#barra` y `.esquina` ocultas). "‹ CVJ" (`data-cp-salir`) vuelve con
   `history.go` a la pantalla de CVJ desde la que se entró (`sessionStorage` "cvj.cp.entrada"); atrás
   desde la primera pantalla de CP, igual. Dentro de CP no salta "Mientras no estabas".
   `js/cp/datos.js`: datos propios (medios, cp_valoraciones, cp_reacciones y mis cp_avisos; enteros al
@@ -240,11 +243,23 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `cp:{uid}:{todo|pelicula|serie}`; orden en `usuarios.cp_tiers_orden` con claves 'p603'/'s1396';
   la imagen de `js/tier-imagen.js` usa `x.imagen` y `x.franja`), `js/cp/puerta.js` (la puerta del
   perfil de CVJ), `js/cp/pantallas/*` (cartelera, buscar, ficha, avisos, perfil).
-  Entradas desde CVJ: la puerta (tarjeta de terciopelo bajo las insignias del perfil; en el mío y en el
-  de quien lo tenga activado, si yo también), la pestaña "Pelis" de la barra del móvil (`cp` en
-  `js/barra.js`, solo con CP activado; punto dorado con novedades; `enBarra()` = la barra,
-  `principales()` = sin CP) y, en escritorio, "Críticas de Películas" al final de la barra lateral.
-  Ajustes → "CP · Críticas de Películas" (activar) y Créditos (logo OFICIAL `img/tmdb-logo.svg`, sin
+  Ajustes PROPIOS de CP (`js/cp/ajustes.js`, el icono de arriba a la derecha de Mi sala; en
+  `usuarios.cp_preferencias`, `js/cp/preferencias.js`): acento (null = el de CVJ; en la sala de otro, su
+  acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,
+  `--cp-butaca`, `--cp-luz` en `<html>`; todo el CSS de CP usa esas variables), la cabecera de Mi sala
+  (telón, el fondo de una película o serie, lisa), la barra (`js/cp/barra.js`, con el MISMO editor de
+  CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`; Cartelera y "+" fijos; Buscar, Avisos, Mi sala,
+  Tier list, Quiero ver; la pestaña al entrar desde CVJ: `sessionStorage` "cvj.cp.recien") y las
+  secciones de la Cartelera y su orden (`SECCIONES`: ahora en el grupo (con "Ver más": 4 en móvil, 9
+  en escritorio), mejor valoradas (2 notas o más si hay al menos 4), más vistas, las que más queremos
+  ver, quieren ver lo mismo que tú). La marquesina de escritorio de la Cartelera: entradas y personas
+  en la sala (nada semanal).
+  Entradas desde CVJ: la puerta (tarjeta de terciopelo bajo las insignias del perfil, la única pieza de
+  terciopelo en CVJ; en el mío y en el de quien lo tenga activado, si yo también), la pestaña "CP" de la
+  barra del móvil (`cp` en `js/barra.js`, solo con CP activado; icono `cp` = monograma discreto, como
+  los demás; punto con novedades; `enBarra()` = la barra, `principales()` = sin CP) y, en escritorio,
+  "CP" discreto junto a Propuestas y Cementerio. Ajustes de CVJ → "CP" (solo "Activar CP", sin
+  explicar el nombre; "¿Qué es esto?" plegado) y Créditos (logo OFICIAL `img/tmdb-logo.svg`, sin
   tocar, y la frase de TMDB, obligatorio;
   también una línea en la Cartelera y en la barra lateral de CP).
 - `prueba-local.html` (solo en este equipo: excluido en `.git/info/exclude`): la app con
@@ -259,7 +274,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `window.__propuestas`) salen en cualquier escenario menos `vacio`; `window.__fallar = true` simula sin red). CP: catálogo y valoraciones de prueba (sin pósters,
   bloques de color como en el diseño; la función `tmdb` simulada busca en `window.__cpCatalogo`);
   `localStorage['prueba.tmdb'] = 'real'`: la función `tmdb` de verdad (pósters, fondos y fichas reales).
-  `localStorage['prueba.cp'] = 'no'`: Marcos sin CP; Iván nunca lo tiene. `prueba-marco.html` (excluido):
+  `localStorage['prueba.cp'] = 'no'`: Marcos sin CP; `'mucho'`: más títulos (ids reales) y muchas
+  entradas de todos; Iván nunca lo tiene. `prueba-marco.html` (excluido):
   la app en un iframe de 390 px (`?w=&h=`) para capturas de móvil.
   `localStorage['prueba.escenario'] = 'real'`: las tablas reales desde `prueba-real.json` (excluido
   de git; copia de solo lectura sin códigos ni tokens) para comprobar números con datos reales;
@@ -400,8 +416,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.
 
-- CP (migración 051): `usuarios.cp_activo` (sin él no se ve nada de CP en ningún sitio) y
-  `cp_tiers_orden`. `medios` (caché de TMDB, la escribe solo la función: id 'p{tmdb}' película o
+- CP (migración 051): `usuarios.cp_activo` (sin él no se ve nada de CP en ningún sitio),
+  `cp_tiers_orden` y `cp_preferencias` (migración 053: acento, sala, cabecera, barra, cartelera). `medios` (caché de TMDB, la escribe solo la función: id 'p{tmdb}' película o
   's{tmdb}' serie, título, original, año, póster y fondo (rutas), duración o temporadas/episodios,
   dirección o creadores, géneros, sinopsis breve). `cp_valoraciones` (una por persona y medio:
   `estado` viendo | vista | dejada | quiero (películas solo vista/quiero), `favorita`, `nota` 0-10,

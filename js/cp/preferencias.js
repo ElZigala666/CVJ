@@ -1,0 +1,82 @@
+// Ajustes propios de CP, independientes de los de CVJ (usuarios.cp_preferencias, migración 053):
+//   acento: '#RRGGBB' o null (= el de CVJ) · sala: fondo de la sala (variantes de cine)
+//   cabecera: { tipo: 'telon' | 'arte' | 'liso', medio } (la de Mi sala)
+//   barra: { pestanas, inicio } (js/cp/barra.js) · cartelera: secciones visibles, en su orden.
+// La sala y el acento se aplican en <html data-cp> (variables en línea), y se quitan al salir.
+import * as cvj from '../datos.js';
+import { usuarioActual } from '../sesion.js';
+import { luz, contraste, ACENTO_DEFECTO } from '../apariencia.js';
+
+export const SALAS = {
+  clasica: { nombre: 'Clásica', sala: '#160C0A', butaca: '#2A1814', luz: '#4A1712' },
+  noir: { nombre: 'Cine negro', sala: '#0E0E10', butaca: '#1F1F24', luz: '#34343C' },
+  autocine: { nombre: 'Autocine', sala: '#0A0F1C', butaca: '#182039', luz: '#1E3366' },
+  deco: { nombre: 'Art déco', sala: '#0B1411', butaca: '#18291F', luz: '#1E4535' },
+};
+export const SECCIONES = [
+  { id: 'ahora', nombre: 'Ahora en el grupo' },
+  { id: 'mejores', nombre: 'Mejor valoradas' },
+  { id: 'vistas', nombre: 'Más vistas' },
+  { id: 'quiero', nombre: 'Las que más queremos ver' },
+  { id: 'juntos', nombre: 'Quieren ver lo mismo que tú' },
+];
+const IDS_SECCION = SECCIONES.map((x) => x.id);
+const esHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
+
+/** Las preferencias de CP de alguien, completas y válidas. */
+export function de(uid = usuarioActual()?.id) {
+  const p = cvj.usuario(uid)?.cp_preferencias ?? {};
+  const cab = p.cabecera ?? {};
+  const cartelera = Array.isArray(p.cartelera) ? p.cartelera.filter((x) => IDS_SECCION.includes(x)) : IDS_SECCION;
+  return {
+    acento: esHex(p.acento) ? p.acento.toUpperCase() : null,
+    sala: SALAS[p.sala] ? p.sala : 'clasica',
+    cabecera: { tipo: ['telon', 'arte', 'liso'].includes(cab.tipo) ? cab.tipo : 'telon', medio: typeof cab.medio === 'string' ? cab.medio : null },
+    barra: p.barra ?? null,
+    cartelera: [...new Set(cartelera)],
+  };
+}
+
+/** Guardar cambios (se ven al momento; si falla, se deshace con un aviso). */
+export function guardar(cambios, onError) {
+  const yo = usuarioActual();
+  if (!yo) return Promise.resolve(false);
+  const antes = cvj.usuario(yo.id)?.cp_preferencias ?? {};
+  return cvj.actualizarUsuario(yo.id, { cp_preferencias: { ...antes, ...cambios } }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
+}
+
+const sobre = (hex) => (contraste(luz(hex), luz('#FFFFFF')) >= 2.6 ? '#FFFFFF' : '#141218');
+
+/**
+ * Pinta la sala (mi fondo) y el acento de CP. visitado: en la sala de otro, su acento de CP
+ * (si eligió uno; si no, se queda el de su perfil de CVJ, que ya pone js/app.js).
+ */
+export function aplicar(visitado = null) {
+  const raiz = document.documentElement;
+  if (!raiz.hasAttribute('data-cp')) return;
+  const mias = de();
+  const s = SALAS[mias.sala];
+  raiz.style.setProperty('--cp-sala', s.sala);
+  raiz.style.setProperty('--cp-butaca', s.butaca);
+  raiz.style.setProperty('--cp-luz', s.luz);
+  raiz.dataset.sala = mias.sala;
+  document.getElementById('color-tema')?.setAttribute('content', s.sala);
+  const yo = usuarioActual()?.id;
+  const acc = visitado && visitado !== yo ? de(visitado).acento : mias.acento;
+  const b = document.body.style;
+  if (acc) {
+    for (const v of ['--acento-base', '--acento', '--acento-texto']) b.setProperty(v, acc);
+    b.setProperty('--sobre-acento', sobre(acc));
+  } else for (const v of ['--acento-base', '--acento', '--acento-texto', '--sobre-acento']) b.removeProperty(v);
+}
+
+/** Fuera de CP: la apariencia de CVJ como estaba. */
+export function quitar() {
+  const raiz = document.documentElement;
+  for (const v of ['--cp-sala', '--cp-butaca', '--cp-luz']) raiz.style.removeProperty(v);
+  delete raiz.dataset.sala;
+  for (const v of ['--acento-base', '--acento', '--acento-texto', '--sobre-acento']) document.body.style.removeProperty(v);
+}
+
+/** El acento que se ve en CP para alguien (para vistas previas). */
+export const acentoDe = (uid) => de(uid).acento ?? cvj.usuario(uid)?.acento ?? ACENTO_DEFECTO;

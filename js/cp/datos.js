@@ -1,0 +1,271 @@
+// CP · Críticas de Películas: los datos del portal, aparte de los de CVJ (js/datos.js).
+//  - Tablas propias (migración 051): medios (caché de TMDB), cp_valoraciones, cp_reacciones y
+//    mis cp_avisos. Las personas (nombre, color, foto, cp_activo) salen de CVJ.
+//  - Se cargan enteras (son pocas filas) al entrar en CP y cada minuto mientras se ve; la
+//    última copia se guarda en este dispositivo para pintar ya al entrar (sin esqueleto).
+//  - Escrituras optimistas: se ve al momento y, si falla, se deshace con un aviso.
+import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
+import { cliente } from '../supabase.js';
+import * as cvj from '../datos.js';
+import { usuarioActual } from '../sesion.js';
+
+const CLAVE_CACHE = 'cvj.cp.v1';
+const ESPERA = 20000;
+
+const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [] };
+let indices = construir(estado);
+let cargadoPara = null; // usuario de la copia en memoria
+let frescos = false;
+let fallo = false;
+let cargando = null;
+const oyentes = new Set();
+const parciales = new Map(); // medios vistos en Buscar que aún no están en la tabla
+
+function construir(s) {
+  const medios = new Map(s.medios.map((m) => [m.id, m]));
+  const porMedio = new Map();
+  const porUsuario = new Map();
+  for (const v of s.valoraciones) {
+    if (!porMedio.has(v.medio_id)) porMedio.set(v.medio_id, []);
+    porMedio.get(v.medio_id).push(v);
+    if (!porUsuario.has(v.usuario_id)) porUsuario.set(v.usuario_id, []);
+    porUsuario.get(v.usuario_id).push(v);
+  }
+  const reacciones = new Map();
+  for (const r of s.reacciones) {
+    if (!reacciones.has(r.valoracion_id)) reacciones.set(r.valoracion_id, []);
+    reacciones.get(r.valoracion_id).push(r);
+  }
+  return { medios, porMedio, porUsuario, reacciones };
+}
+
+function avisar() {
+  indices = construir(estado);
+  for (const fn of [...oyentes]) { try { fn(); } catch (e) { console.error(e); } }
+}
+
+/** Repintar cuando cambie algo de CP. → función para dejar de escuchar. */
+export function suscribir(fn) {
+  oyentes.add(fn);
+  return () => oyentes.delete(fn);
+}
+export const repintar = () => avisar();
+
+// ---------------------------------------------------------------------------
+// Carga
+// ---------------------------------------------------------------------------
+function leerCache(uid) {
+  try {
+    const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
+    if (c?.uid !== uid) return false;
+    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [] });
+    return true;
+  } catch { return false; }
+}
+function guardarCache() {
+  try { localStorage.setItem(CLAVE_CACHE, JSON.stringify({ uid: cargadoPara, ...estado })); } catch { /* sin sitio: da igual */ }
+}
+
+async function leer(tabla, q = '') {
+  const filas = [];
+  for (let desde = 0; ; desde += 1000) {
+    const r = await fetch(`${SUPABASE_URL}${tabla}?select=*${q}&offset=${desde}&limit=1000`, {
+      headers: { apikey: SUPABASE_KEY }, signal: cvj.senalConLimite(ESPERA),
+    });
+    if (!r.ok) throw Object.assign(new Error(`${tabla}: ${r.status}`), { estado: r.status });
+    const pagina = await r.json();
+    filas.push(...pagina);
+    if (pagina.length < 1000) return filas;
+  }
+}
+
+/** Lo que hay en memoria es de esta persona (si no, la copia de este dispositivo). */
+function prepararPara(uid) {
+  if (cargadoPara === uid) return;
+  cargadoPara = uid;
+  frescos = false;
+  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [] });
+  indices = construir(estado);
+}
+
+/** Pide todo otra vez (al entrar en CP, cada minuto y con "Reintentar"). */
+export function refrescar() {
+  const uid = usuarioActual()?.id;
+  if (!uid) return Promise.resolve();
+  prepararPara(uid);
+  if (cargando) return cargando;
+  cargando = (async () => {
+    try {
+      const [medios, valoraciones, reacciones, avisos] = await Promise.all([
+        leer('medios', '&order=id'),
+        leer('cp_valoraciones', '&order=id'),
+        leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
+        leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
+      ]);
+      if (cargadoPara !== uid) return;
+      const antes = JSON.stringify(estado);
+      Object.assign(estado, { medios, valoraciones, reacciones, avisos });
+      frescos = true;
+      fallo = false;
+      if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
+    } catch (e) {
+      console.warn('[cp] Carga:', e?.message || e);
+      fallo = true;
+      avisar();
+    } finally {
+      cargando = null;
+    }
+  })();
+  return cargando;
+}
+
+/** Lo de este dispositivo (si lo hay) sin esperar a la red. */
+export function iniciar() {
+  const uid = usuarioActual()?.id;
+  if (uid) prepararPara(uid);
+}
+
+export const estadoCarga = () => (frescos ? 'frescos' : fallo ? 'fallo' : 'cargando');
+export const hayDatos = () => estado.valoraciones.length > 0 || frescos;
+
+// ---------------------------------------------------------------------------
+// Lectura
+// ---------------------------------------------------------------------------
+/** Quien tiene CP activado (y sigue en el grupo). */
+export const activos = () => (cvj.estado.usuarios ?? []).filter((u) => u.activo !== false && u.cp_activo === true);
+export const usuario = (id) => cvj.usuario(id);
+export const cpActivo = (id) => cvj.usuario(id)?.cp_activo === true;
+
+export const medio = (id) => indices.medios.get(id) ?? parciales.get(id) ?? null;
+export const enTabla = (id) => indices.medios.has(id);
+export const valoracionesDe = (medioId) => indices.porMedio.get(medioId) ?? [];
+export const valoracionesDeUsuario = (uid) => indices.porUsuario.get(uid) ?? [];
+export const miValoracion = (uid, medioId) => valoracionesDe(medioId).find((v) => v.usuario_id === uid) ?? null;
+export const valoracion = (id) => estado.valoraciones.find((v) => v.id === id) ?? null;
+export const todas = () => estado.valoraciones;
+export const reaccionesDe = (valoracionId) => indices.reacciones.get(valoracionId) ?? [];
+export const avisos = () => estado.avisos;
+export const avisosSinLeer = () => estado.avisos.filter((a) => !a.leida).length;
+
+/** Medios de la búsqueda o de la función: se recuerdan para pintar la ficha al momento. */
+export function recordarMedio(m) {
+  if (!m?.id) return;
+  if (indices.medios.has(m.id) && !m.parcial) {
+    estado.medios = estado.medios.map((x) => (x.id === m.id ? { ...x, ...m } : x));
+    indices.medios.set(m.id, { ...indices.medios.get(m.id), ...m });
+    return;
+  }
+  const ya = parciales.get(m.id);
+  if (ya && !ya.parcial && m.parcial) return; // no pisar una ficha completa con lo de la búsqueda
+  parciales.set(m.id, m);
+}
+/** Ya guardado en la tabla (la función tmdb lo hace al pedir la ficha). */
+export function medioGuardado(m) {
+  if (!m?.id) return;
+  parciales.delete(m.id);
+  estado.medios = [...estado.medios.filter((x) => x.id !== m.id), m];
+  avisar();
+}
+
+// ---------------------------------------------------------------------------
+// Escritura
+// ---------------------------------------------------------------------------
+const comprobar = (r) => { if (r?.error) throw r.error; return r; };
+
+async function optimista(aplicar, guardar, onError, mensaje) {
+  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos };
+  aplicar(estado);
+  avisar();
+  try {
+    const sb = await cliente();
+    await cvj.conLimite(guardar(sb), ESPERA);
+    guardarCache();
+    return true;
+  } catch (e) {
+    console.warn('[cp] Escritura fallida:', e?.message || e);
+    Object.assign(estado, copia);
+    avisar();
+    onError?.(mensaje);
+    return false;
+  }
+}
+
+/** ¿Queda algo en una valoración? (si no, se borra la fila) */
+const vacia = (v) => !v.estado && !v.favorita && v.nota == null && !String(v.resena ?? '').trim();
+
+/**
+ * Guardar (o crear) mi valoración de una película o serie. cambios: estado, favorita, nota,
+ * resena, temporada. Si se queda sin nada, se borra.
+ */
+export function guardarValoracion(uid, medioId, cambios, onError) {
+  const ahora = new Date().toISOString();
+  const antes = miValoracion(uid, medioId);
+  const fila = {
+    id: antes?.id ?? crypto.randomUUID(), usuario_id: uid, medio_id: medioId,
+    estado: null, favorita: false, nota: null, resena: null, temporada: null,
+    creado_en: antes?.creado_en ?? ahora, estado_en: antes?.estado_en ?? ahora,
+    ...(antes ?? {}), ...cambios, actualizado_en: ahora,
+  };
+  if (!antes || antes.estado !== fila.estado) fila.estado_en = ahora;
+  if (fila.resena != null) fila.resena = String(fila.resena).trim().slice(0, 280) || null;
+  if (vacia(fila)) return antes ? borrarValoracion(uid, medioId, onError) : Promise.resolve(true);
+  return optimista(
+    (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
+    async (sb) => {
+      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en } = fila;
+      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en }, { onConflict: 'usuario_id,medio_id' }));
+    },
+    onError,
+    'No se ha podido guardar. Se ha deshecho el cambio.',
+  );
+}
+
+export function borrarValoracion(uid, medioId, onError) {
+  const antes = miValoracion(uid, medioId);
+  if (!antes) return Promise.resolve(true);
+  return optimista(
+    (s) => {
+      s.valoraciones = s.valoraciones.filter((v) => v.id !== antes.id);
+      s.reacciones = s.reacciones.filter((r) => r.valoracion_id !== antes.id);
+    },
+    async (sb) => { comprobar(await sb.from('cp_valoraciones').delete().eq('id', antes.id)); },
+    onError,
+    'No se ha podido quitar. Se ha deshecho el cambio.',
+  );
+}
+
+/** Mi reacción a una reseña de CP (o null para quitarla). */
+export function reaccionar(uid, valoracionId, tipo, onError) {
+  const fila = { usuario_id: uid, valoracion_id: valoracionId, tipo, creado_en: new Date().toISOString() };
+  return optimista(
+    (s) => { s.reacciones = [...s.reacciones.filter((r) => !(r.usuario_id === uid && r.valoracion_id === valoracionId)), ...(tipo ? [fila] : [])]; },
+    async (sb) => {
+      if (tipo) comprobar(await sb.from('cp_reacciones').upsert(fila, { onConflict: 'usuario_id,valoracion_id' }));
+      else comprobar(await sb.from('cp_reacciones').delete().match({ usuario_id: uid, valoracion_id: valoracionId }));
+    },
+    onError,
+    'No se ha podido guardar la reacción.',
+  );
+}
+
+/** Todos mis avisos de CP leídos (y el agrupado de CVJ, "Novedades en CP"). */
+export function marcarAvisos(uid) {
+  if (!estado.avisos.some((a) => !a.leida) && !cvj.notificaciones().some((n) => n.tipo === 'cp' && !n.leida && n.usuario_id === uid)) return;
+  estado.avisos = estado.avisos.map((a) => ({ ...a, leida: true }));
+  guardarCache();
+  avisar();
+  fetch(`${SUPABASE_URL}rpc/cp_marcar_avisos`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_usuario: uid }), signal: cvj.senalConLimite(ESPERA),
+  }).then(() => cvj.refrescar()).catch(() => {});
+}
+
+/** Activar o desactivar CP (Ajustes). Al desactivarlo, fuera de la barra del móvil. */
+export function activar(uid, si, onError) {
+  return cvj.actualizarUsuario(uid, { cp_activo: !!si }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
+}
+
+/** Orden manual de mi tier list de CP. */
+export function guardarOrden(uid, orden, onError) {
+  return cvj.actualizarUsuario(uid, { cp_tiers_orden: orden }, onError, 'No se ha podido guardar el orden. Se ha deshecho el cambio.');
+}

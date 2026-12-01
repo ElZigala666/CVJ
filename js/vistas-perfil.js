@@ -48,8 +48,21 @@ const EN_FILA = 12; // compacta: portadas en la fila antes del "+N"
 const desplegados = new Set(); // `${lista}:${letra}`, mientras la app está abierta
 const CLAVE_SOLOS = 'cvj.tiers.solos';
 const conSolos = () => { try { return localStorage.getItem(CLAVE_SOLOS) === '1'; } catch { return false; } };
-let ordenando = false; // modo Ordenar de mi tier list
-window.addEventListener('hashchange', () => { ordenando = false; quitarTip(); }); // salir de la pantalla lo cierra
+let ordenando = null; // modo Ordenar: la lista que se ordena (siempre una mía: 'u:{yo}' o la de otra fuente)
+window.addEventListener('hashchange', () => { ordenando = null; quitarTip(); }); // salir de la pantalla lo cierra
+
+// Otras fuentes de tier lists con el mismo componente (CP, js/cp/tiers.js): prefijo de la lista
+// → { datos(lista), esMia(lista), item(x, { prioridad, orden }), sub(t), vacio, vacioRango,
+//     guardarOrden(porRango), criterios, cuando(x), autor(lista), titulo(lista), repintar() }.
+const FUENTES = new Map();
+export function registrarFuenteTiers(prefijo, fuente) { FUENTES.set(prefijo, fuente); }
+const fuenteDe = (lista) => FUENTES.get(String(lista ?? '').split(':')[0]) ?? null;
+export { fuenteDe as fuenteTiers };
+/** Repintar lo que enseña tier lists (CVJ y las demás fuentes). */
+function repintarTiers() {
+  datos.repintar();
+  for (const f of FUENTES.values()) f.repintar?.();
+}
 
 /**
  * Los datos de una tier list, rango a rango y ya en su orden (el manual de su dueño, si lo
@@ -57,6 +70,8 @@ window.addEventListener('hashchange', () => { ordenando = false; quitarTip(); })
  * → { total, solos, filas: { S: [{ clave, juego, esColeccion, nota, horas, estimadas, votos, v }] } }
  */
 export function datosTiers(lista) {
+  const f = fuenteDe(lista);
+  if (f) return f.datos(lista);
   if (lista === 'grupo') {
     const t = metricas.tierListGrupo(conSolos() ? 1 : 2);
     const filas = Object.fromEntries(LETRAS.map((l) => [l, t.filas[l].map((x) => ({
@@ -89,8 +104,9 @@ export function datosTiers(lista) {
 /** Compacta / Completa, Ordenar (la mía) y, en la del grupo, el interruptor de los juegos de una persona. */
 function barraTiers(lista, t) {
   const modo = modoTiers();
-  const mia = lista === `u:${usuarioActual()?.id}`;
-  if (mia && ordenando) {
+  const f = fuenteDe(lista);
+  const mia = f ? f.esMia(lista) : lista === `u:${usuarioActual()?.id}`;
+  if (mia && ordenando === lista) {
     return `
       <div class="tiers-opciones ordenando">
         <span class="tiers-ordenando-texto">${icono('arrastrar', { tam: 18, color: 'currentColor' })}Arrastra para ordenar cada rango</span>
@@ -105,7 +121,7 @@ function barraTiers(lista, t) {
       <div class="segmentado segmentado-peq" role="tablist" aria-label="Vista de la tier list">
         ${[['compacta', 'Compacta'], ['completa', 'Completa']].map(([m, n]) => `<button type="button" role="tab" data-tiers-modo="${m}" class="${modo === m ? 'activo' : ''}" aria-selected="${modo === m}">${n}</button>`).join('')}
       </div>
-      ${mia ? `<button type="button" class="enlace-discreto tiers-ordenar" data-tiers-ordenar="si">${icono('arrastrar', { tam: 16, color: 'currentColor' })}Ordenar</button>` : ''}
+      ${mia ? `<button type="button" class="enlace-discreto tiers-ordenar" data-tiers-ordenar="si" data-tiers-lista="${esc(lista)}">${icono('arrastrar', { tam: 16, color: 'currentColor' })}Ordenar</button>` : ''}
       ${lista === 'grupo' ? `
         <label class="interruptor mini tiers-solos">
           <input type="checkbox" data-tiers-solos${conSolos() ? ' checked' : ''}>
@@ -124,7 +140,7 @@ export function htmlTiers(id) {
   const t = datosTiers(lista);
   let n = 0;
   if (!t.total) return `<p class="historial-tab-vacia">Todavía no hay notas que cuenten en la tier list.</p>`;
-  const orden = ordenando && id === usuarioActual()?.id;
+  const orden = ordenando === lista && id === usuarioActual()?.id;
   const modo = orden ? 'completa' : modoTiers();
   return `
     <p class="tiers-sub">${t.total} ${t.total === 1 ? 'juego' : 'juegos'}, según sus notas${datos.usuario(id)?.tiers_orden ? ' y su orden' : ''}</p>
@@ -151,7 +167,24 @@ export function htmlTiersGrupo() {
     ${botonImagen('grupo')}`;
 }
 
-function fila(l, lista, modo, items) {
+/** Una tier list de otra fuente (CP): mismo aspecto, vistas, Ordenar y compartir como imagen. */
+export function htmlTiersFuente(lista) {
+  const f = fuenteDe(lista);
+  const t = f.datos(lista);
+  const orden = ordenando === lista && f.esMia(lista);
+  const modo = orden ? 'completa' : modoTiers();
+  let n = 0;
+  if (!t.total) return `<p class="historial-tab-vacia">${esc(f.vacio)}</p>`;
+  return `
+    ${f.sub ? `<p class="tiers-sub">${f.sub(t)}</p>` : ''}
+    ${barraTiers(lista, t)}
+    <div class="tiers ${modo}${orden ? ' ordenando' : ''}">
+      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 72 : 51 })), f.vacioRango)).join('')}
+    </div>
+    ${orden ? '' : botonImagen(lista)}`;
+}
+
+function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier') {
   const llenos = items.filter(Boolean);
   const abierto = modo === 'completa' || desplegados.has(`${lista}:${l}`);
   const visibles = abierto ? llenos : llenos.slice(0, EN_FILA);
@@ -165,7 +198,7 @@ function fila(l, lista, modo, items) {
       ? `<button type="button" class="tier-letra" data-tier="${l}" data-tier-abrir="${esc(lista)}:${l}" aria-expanded="${abierto}" aria-label="${l}: ${abierto ? 'plegar' : 'ver entero'}">${letra}</button>`
       : `<div class="tier-letra" data-tier="${l}">${letra}</div>`}
     <div class="tier-juegos" data-rango="${l}">
-      ${llenos.length ? visibles.join('') : '<span class="tier-vacio">Ningún juego en este tier</span>'}
+      ${llenos.length ? visibles.join('') : `<span class="tier-vacio">${esc(vacio)}</span>`}
       ${resto > 0 ? `<button type="button" class="tier-mas" data-tier-abrir="${esc(lista)}:${l}">+${resto}</button>` : ''}
     </div>
   </div>`;
@@ -177,11 +210,11 @@ export function clicTiers(e) {
   if (ordenando && e.target.closest('.tiers.ordenando .tier-item')) { e.preventDefault(); return true; }
   const m = e.target.closest('[data-tiers-modo]');
   if (m) {
-    if (m.dataset.tiersModo !== modoTiers()) { guardarPreferencia('tiers', m.dataset.tiersModo); datos.repintar(); }
+    if (m.dataset.tiersModo !== modoTiers()) { guardarPreferencia('tiers', m.dataset.tiersModo); repintarTiers(); }
     return true;
   }
   const o = e.target.closest('[data-tiers-ordenar]');
-  if (o) { ordenando = o.dataset.tiersOrdenar === 'si'; datos.repintar(); return true; }
+  if (o) { ordenando = o.dataset.tiersOrdenar === 'si' ? (o.dataset.tiersLista || `u:${usuarioActual()?.id}`) : null; repintarTiers(); return true; }
   if (e.target.closest('[data-tiers-ordenar-por]')) { abrirOrdenarPor(); return true; }
   const img = e.target.closest('[data-tiers-imagen]');
   if (img) {
@@ -193,7 +226,7 @@ export function clicTiers(e) {
   if (a) {
     const k = a.dataset.tierAbrir;
     if (desplegados.has(k)) desplegados.delete(k); else desplegados.add(k);
-    datos.repintar();
+    repintarTiers();
     return true;
   }
   return false;
@@ -203,7 +236,7 @@ export function cambioTiers(e) {
   const c = e.target.closest?.('[data-tiers-solos]');
   if (!c) return false;
   try { localStorage.setItem(CLAVE_SOLOS, c.checked ? '1' : '0'); } catch { /* nada */ }
-  datos.repintar();
+  repintarTiers();
   return true;
 }
 
@@ -218,7 +251,9 @@ function item(j, esColeccion, nota, pie, prioridad, seleccionable = true, clave 
 
 // ---- Modo Ordenar: arrastrar dentro de un rango ------------------------------------
 /** Guarda el orden de unos rangos de MI tier list: claves en orden, por rango. */
-function guardarOrden(porRango) {
+function guardarOrden(porRango, lista = ordenando) {
+  const f = fuenteDe(lista);
+  if (f) { f.guardarOrden(porRango); return; }
   const yo = usuarioActual();
   if (!yo) return;
   const orden = { ...(datos.usuario(yo.id)?.tiers_orden ?? {}) };
@@ -299,13 +334,14 @@ function anioDe(x) {
   const anios = datos.juegosDeColeccion(x.clave.slice(2)).map((g) => datos.juegoConocido(g)?.anio).filter(Boolean);
   return anios.length ? Math.min(...anios) : 9999;
 }
-function ordenarItems(items, criterio, uid) {
+function ordenarItems(items, criterio, uid, fuente = null) {
   const nombre = (a, b) => a.juego.nombre.localeCompare(b.juego.nombre, 'es');
+  const cuando = fuente?.cuando ?? ((x) => cuandoJugado(x, uid));
   const f = {
     nota: (a, b) => (b.nota ?? -1) - (a.nota ?? -1) || nombre(a, b),
     nombre,
     salida: (a, b) => anioDe(a) - anioDe(b) || nombre(a, b),
-    jugado: (a, b) => cuandoJugado(b, uid) - cuandoJugado(a, uid) || nombre(a, b),
+    jugado: (a, b) => cuando(b) - cuando(a) || nombre(a, b),
     horas: (a, b) => (b.horas ?? 0) - (a.horas ?? 0) || nombre(a, b),
   }[criterio];
   return [...items].sort(f);
@@ -314,8 +350,11 @@ function ordenarItems(items, criterio, uid) {
 function abrirOrdenarPor() {
   const yo = usuarioActual();
   if (!yo) return;
-  datos.actividadAnual(yo.id); // para "Cuándo lo jugué" (se pide si aún no está)
-  const t = datosTiers(`u:${yo.id}`);
+  const lista = ordenando ?? `u:${yo.id}`;
+  const f = fuenteDe(lista);
+  const criterios = f?.criterios ?? CRITERIOS;
+  if (!f) datos.actividadAnual(yo.id); // para "Cuándo lo jugué" (se pide si aún no está)
+  const t = datosTiers(lista);
   const conJuegos = LETRAS.filter((l) => t.filas[l].length);
   let criterio = 'nota';
   let alcance = 'todos';
@@ -324,7 +363,7 @@ function abrirOrdenarPor() {
     html: `
       <div class="ordenar-por" data-ref="caja">
         <div class="ordenar-criterios" role="radiogroup" aria-label="Criterio">
-          ${CRITERIOS.map(([id, n, d]) => `
+          ${criterios.map(([id, n, d]) => `
             <label class="ordenar-opcion"><input type="radio" name="ord-criterio" value="${id}"${id === criterio ? ' checked' : ''}><span><strong>${n}</strong><small>${d}</small></span></label>`).join('')}
         </div>
         <label class="campo-titulo" for="ord-alcance">Dónde</label>
@@ -357,12 +396,12 @@ function abrirOrdenarPor() {
         }
         if (e.target.closest('[data-ref="cancelar"]')) { $('paso').innerHTML = '<button type="button" class="boton-principal" data-ref="ordenar">Ordenar</button>'; return; }
         if (e.target.closest('[data-ref="confirmar"]')) {
-          const fresco = datosTiers(`u:${yo.id}`);
+          const fresco = datosTiers(lista);
           const rangos = alcance === 'todos' ? conJuegos : [alcance];
-          const porRango = Object.fromEntries(rangos.map((l) => [l, ordenarItems(fresco.filas[l], criterio, yo.id).map((x) => x.clave)]));
-          guardarOrden(porRango);
+          const porRango = Object.fromEntries(rangos.map((l) => [l, ordenarItems(fresco.filas[l], criterio, yo.id, f).map((x) => x.clave)]));
+          guardarOrden(porRango, lista);
           cerrar();
-          aviso(`Ordenado por ${CRITERIOS.find((c) => c[0] === criterio)[1].toLowerCase()}`);
+          aviso(`Ordenado por ${criterios.find((c) => c[0] === criterio)[1].toLowerCase()}`);
         }
       });
     },

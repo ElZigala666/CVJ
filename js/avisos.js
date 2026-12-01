@@ -32,6 +32,8 @@ export const GRUPOS = [
   { id: 'completo', nombre: 'Juegos completados', tipos: ['completo'] },
   { id: 'evento', nombre: 'Eventos (Game Awards...)', tipos: ['evento_resultados', 'evento_cierra'] },
   { id: 'admin', nombre: 'Del Dictador (apelaciones, reanimaciones, propuestas con apoyo)', tipos: ['apelacion', 'reanimacion_pronto', 'reanimacion_sin_codigo', 'propuesta_apoyo'], admin: true },
+  // CP · Críticas de Películas: en CVJ, como mucho un aviso agrupado (el detalle, dentro de CP).
+  { id: 'cp', nombre: 'Novedades en CP (Críticas de Películas)', tipos: ['cp'], cp: true },
 ];
 const grupoDe = (tipo) => GRUPOS.find((g) => g.tipos.includes(tipo))?.id ?? tipo;
 
@@ -40,7 +42,7 @@ const ICONO = {
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
   propuesta: 'urna', propuesta_apoyo: 'urna', apelacion: 'sello', completo: 'completado',
-  evento_resultados: 'trofeo', evento_cierra: 'trofeo',
+  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera',
 };
 
 const mias = () => {
@@ -212,6 +214,7 @@ export function describir(n) {
     case 'completo': titulo = `${b(quienes(A))} ${ha(A)} completado ${b(juego?.nombre ?? (d.coleccion_id ? datos.coleccion(d.coleccion_id)?.nombre : '') ?? 'un juego')}`; extra = d.tambien ? 'Tú también lo has jugado.' : ''; break;
     case 'evento_resultados': titulo = `Ya hay resultados: ${b(ev?.titulo ?? 'el evento')}`; extra = 'Mira cómo ha quedado la porra.'; break;
     case 'evento_cierra': titulo = `La votación de ${b(ev?.titulo ?? 'el evento')} cierra pronto`; extra = 'Revisa tu papeleta y vota en la web oficial.'; break;
+    case 'cp': titulo = `Novedades en ${b('CP')} (${n.n ?? 1})`; extra = 'Reseñas, reacciones y lo que el grupo quiere ver.'; break;
     default: titulo = esc(n.tipo);
   }
   return { titulo, extra };
@@ -228,6 +231,7 @@ function visual(n, tam = 40) {
   if ((n.tipo === 'insignia' || n.tipo === 'insignia_perdida') && d.insignia && definicion(d.insignia)) {
     return `<span class="aviso-visual medalla">${medalla(definicion(d.insignia), { nivel: d.nivel ?? 1, tam, bloqueada: n.tipo === 'insignia_perdida' })}</span>`;
   }
+  if (n.tipo === 'cp') return '<span class="aviso-visual aviso-cp" aria-hidden="true"><span class="cp-marquesina cp-marquesina-xs"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span></span>';
   const quien = d.sujeto ?? (n.actores ?? [])[0];
   const u = quien ? datos.usuario(quien) : null;
   const muerto = ['muerte', 'apelacion', 'reanimacion', 'reanimacion_pronto', 'reanimacion_respondida', 'reanimacion_sin_codigo', 'reanimacion_caducada'].includes(n.tipo);
@@ -335,6 +339,7 @@ export function revisarResumen() {
   if (!toca || mostrando || !yo || !datos.datosFrescos()) return;
   if (document.body.classList.contains('hoja-abierta') || document.body.classList.contains('celebrando')) return;
   if (document.querySelector('.tut-capa')) return; // un tutorial abierto: luego
+  if (document.documentElement.hasAttribute('data-cp')) return; // dentro de CP, nada de CVJ: al volver
   toca = false;
   const lista = pendientesResumen();
   if (!lista.length) return;
@@ -395,7 +400,7 @@ export function bloqueAjustes(u) {
       <span class="campo-titulo">Notificaciones</span>
       <p class="ajustes-nota">Qué sale en «Mientras no estabas» al abrir la app. En Avisos se ve siempre todo.</p>
       <div class="avisos-ajustes">
-        ${GRUPOS.filter((g) => !g.admin || u.es_admin).map((g) => `
+        ${GRUPOS.filter((g) => (!g.admin || u.es_admin) && (!g.cp || u.cp_activo)).map((g) => `
           <label class="interruptor mini">
             <input type="checkbox" data-aviso-grupo="${g.id}"${apagados[g.id] === false ? '' : ' checked'}>
             <span>${esc(g.nombre)}</span>

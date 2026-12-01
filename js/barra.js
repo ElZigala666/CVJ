@@ -19,6 +19,8 @@ export const OPCIONES = [
   { id: 'cementerio', texto: 'Cementerio', icono: 'lapida' },
   { id: 'propuestas', texto: 'Propuestas', icono: 'urna' },
   { id: 'avisos', texto: 'Avisos', icono: 'aviso' },
+  // CP · Críticas de Películas: solo para quien lo tiene activado (y nunca se desliza hasta ella).
+  { id: 'cp', texto: 'Pelis', icono: 'cartelera', cp: true },
 ];
 export const INICIO = { id: 'inicio', texto: 'Inicio', icono: 'inicio' };
 export const MIN = 2;
@@ -38,6 +40,17 @@ export function normalizar(c) {
 const leerLocal = () => { try { return JSON.parse(localStorage.getItem('cvj.barra') || 'null'); } catch { return null; } };
 const guardarLocal = (c) => { try { localStorage.setItem('cvj.barra', JSON.stringify(c)); } catch { /* nada */ } };
 
+/** ¿Tengo CP activado? (sin él, la pestaña CP no existe) */
+export const conCp = () => datos.usuario(usuarioActual()?.id)?.cp_activo === true;
+/** Las opciones que puedo elegir (CP, solo con CP activado). */
+export const opciones = () => OPCIONES.filter((o) => !o.cp || conCp());
+
+/** Sin CP activado, fuera la pestaña CP (aunque siga guardada en la cuenta). */
+function sinCp(c) {
+  if (conCp() || !c.pestanas.includes('cp')) return c;
+  return { pestanas: c.pestanas.filter((x) => x !== 'cp'), inicio: c.inicio === 'cp' ? 'inicio' : c.inicio };
+}
+
 /** La configuración de ahora: la de la cuenta (o, mientras llega, la de este dispositivo). */
 export function config() {
   const u = datos.usuario(usuarioActual()?.id);
@@ -45,13 +58,15 @@ export function config() {
     const c = normalizar(u.barra);
     const l = leerLocal();
     if (JSON.stringify(l) !== JSON.stringify(c)) guardarLocal(c);
-    return c;
+    return sinCp(c);
   }
-  return normalizar(leerLocal() ?? DEFECTO);
+  return sinCp(normalizar(leerLocal() ?? DEFECTO));
 }
 
-/** Las pestañas principales, en orden (Inicio la primera): las de la barra y las de deslizar. */
-export const principales = () => ['inicio', ...config().pestanas];
+/** Las pestañas de la barra del móvil, en orden (Inicio la primera). */
+export const enBarra = () => ['inicio', ...config().pestanas];
+/** Las principales: las de la barra que se quedan montadas y entre las que se desliza (CP no: es otro portal). */
+export const principales = () => enBarra().filter((x) => x !== 'cp');
 
 /** Guardar (en este dispositivo al momento y en la cuenta). */
 export function guardar(c, onError) {

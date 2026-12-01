@@ -11,21 +11,24 @@ export function cerrarHoja() {
 }
 
 /**
- * @param {{ titulo: string, antetitulo?: string, html: string, alMontar?: (cuerpo: HTMLElement, cerrar: Function) => void }} op
+ * @param {{ titulo: string, antetitulo?: string, subtitulo?: string, previa?: string, clase?: string, html: string, alMontar?: (cuerpo: HTMLElement, cerrar: Function) => void }} op
+ *   previa: HTML a la izquierda del título (un póster); clase: para vestir la hoja (CP).
  */
-export function abrirHoja({ titulo, antetitulo = '', html, alMontar, alCerrar }) {
+export function abrirHoja({ titulo, antetitulo = '', subtitulo = '', previa = '', clase = '', html, alMontar, alCerrar }) {
   abierta?.(true, true);
   const capa = document.createElement('div');
-  capa.className = 'capa-hoja';
+  capa.className = `capa-hoja${clase ? ` ${clase}` : ''}`;
   capa.innerHTML = `
     <div class="hoja-fondo" data-cerrar></div>
     <div class="hoja" role="dialog" aria-modal="true" aria-labelledby="hoja-gen-titulo">
       <div class="hoja-arrastre">
         <div class="hoja-asa" aria-hidden="true"></div>
         <div class="hoja-cab">
+          ${previa}
           <div class="hoja-cab-texto">
             ${antetitulo ? `<span class="hoja-antetitulo">${esc(antetitulo)}</span>` : ''}
             <span class="hoja-titulo" id="hoja-gen-titulo">${esc(titulo)}</span>
+            ${subtitulo ? `<span class="hoja-subtitulo">${esc(subtitulo)}</span>` : ''}
           </div>
           <button type="button" class="boton-cuadrado" data-cerrar aria-label="Cerrar">
             ${icono('cerrar', { tam: 18, color: 'var(--texto)' })}

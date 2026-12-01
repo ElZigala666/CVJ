@@ -27,6 +27,7 @@ import { imagenPlataforma } from '../portadas.js';
 import { perfilDe, cabeceraEfectiva, capasCabecera } from '../perfil-personal.js';
 import { padrino } from '../propuestas.js';
 import { htmlTiers, htmlEstadisticas, htmlColumna, clicEstadisticas, clicTiers, cambioTiers, observarGraficos } from '../vistas-perfil.js';
+import { puertaCp } from '../cp/puerta.js';
 
 // Pestañas del perfil (la de Columna, solo si tiene). La última elegida se recuerda aquí.
 const PESTANAS_PERFIL = [
@@ -227,6 +228,7 @@ function renderPerfil(el, id, alSalir, pedida = null) {
               </div>
             </div>` : ''}
           <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
+          ${puertaCp(u, esMio)}
           ${esMio && conPerfil && (mia.bio || mia.estado || mia.plataforma) ? '<button type="button" class="enlace-discreto perfil-editar-enlace" data-accion="editar-perfil">Editar perfil</button>' : ''}
         </div>
 

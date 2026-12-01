@@ -9,7 +9,7 @@ import { esc, aviso } from './ui.js';
 import { urlPortada } from './portadas.js';
 import { abrirHoja } from './hoja.js';
 import { icono } from './icons.js';
-import { datosTiers } from './vistas-perfil.js';
+import { datosTiers, fuenteTiers } from './vistas-perfil.js';
 import * as metricas from './metricas.js';
 
 const ANCHO = 540;         // ancho lógico; la imagen sale a ESCALA (1080 px)
@@ -144,7 +144,7 @@ async function dibujar(canvas, t, op, autor) {
   // Portadas (en paralelo) antes de pintar nada: el dibujo sale de una vez.
   const imgs = new Map();
   await Promise.all(filas.flatMap((f) => f.vis).map(async (x) => {
-    imgs.set(x.clave, await cargar(urlPortada(x.juego.cover_id, 'cover_big')));
+    imgs.set(x.clave, await cargar(x.imagen ?? urlPortada(x.juego.cover_id, 'cover_big')));
   }));
   const fotoAutor = autor?.foto_url ? await cargar(autor.foto_url) : null;
 
@@ -184,7 +184,7 @@ async function dibujar(canvas, t, op, autor) {
   ctx.fillStyle = col.texto2;
   ctx.font = `500 13px ${texto}`;
   const n = filas.reduce((a, f) => a + f.vis.length + f.resto, 0);
-  ctx.fillText(`${n} ${n === 1 ? 'juego' : 'juegos'}`, ax + 66, ay + 46);
+  ctx.fillText(`${n} ${n === 1 ? op.unidad[0] : op.unidad[1]}`, ax + 66, ay + 46);
 
   // Filas (en los formatos fijos, centradas en el hueco que queda)
   const zonaArriba = PAD + CAB;
@@ -241,6 +241,8 @@ async function dibujar(canvas, t, op, autor) {
       ctx.clip();
       const img = imgs.get(x.clave);
       if (img) cubrir(ctx, img, px, py, w, m.h);
+      // Franja dorada (las series de CP).
+      if (img && x.franja) { ctx.fillStyle = '#C9973F'; ctx.fillRect(px, py + m.h - Math.max(3, w / 16), w, Math.max(3, w / 16)); }
       else {
         ctx.fillStyle = col.superficie2;
         ctx.fillRect(px, py, w, m.h);
@@ -294,10 +296,12 @@ const esEscritorio = () => window.matchMedia?.('(hover: hover) and (pointer: fin
 
 export function abrirExportar(lista) {
   const t = datosTiers(lista);
-  const autor = lista === 'grupo' ? null : datos.usuario(lista.slice(2));
+  const f = fuenteTiers(lista);
+  const autor = f ? f.autor(lista) : lista === 'grupo' ? null : datos.usuario(lista.slice(2));
   const op = {
     formato: 'historia', max: 8, ocultarVacios: true, nota: true, horas: false, fondo: 'tema',
-    titulo: autor ? `Tier list de ${autor.nombre}` : 'Tier list del grupo', quitados: new Set(),
+    titulo: f ? f.titulo(lista) : autor ? `Tier list de ${autor.nombre}` : 'Tier list del grupo', quitados: new Set(),
+    unidad: f?.unidad ?? ['juego', 'juegos'],
   };
   const compartir = puedeCompartirArchivos();
   const seg = (nombre, valores, actual) => `
@@ -309,10 +313,10 @@ export function abrirExportar(lista) {
     html: `
       <div class="exp">
         <div class="exp-previa" data-ref="previa"><canvas data-ref="lienzo" aria-label="Vista previa de la imagen"></canvas><span class="exp-cargando" data-ref="cargando">Preparando…</span></div>
-        <p class="ajustes-nota exp-nota" data-ref="nota">Toca un juego en la vista previa para quitarlo de la imagen (la tier list no cambia).</p>
+        <p class="ajustes-nota exp-nota" data-ref="nota">Toca ${f ? 'un título' : 'un juego'} en la vista previa para quitarlo de la imagen (la tier list no cambia).</p>
         <span class="campo-titulo">Formato</span>
         ${seg('formato', [['historia', 'Historia 9:16'], ['cuadrado', 'Cuadrado'], ['completo', 'Completo']], op.formato)}
-        <span class="campo-titulo">Juegos por rango</span>
+        <span class="campo-titulo">${f ? 'Títulos' : 'Juegos'} por rango</span>
         ${seg('max', MAXIMOS.map((x) => [x, x || 'Todos']), op.max)}
         <label class="campo-titulo" for="exp-titulo">Título</label>
         <input id="exp-titulo" class="psn-input" data-ref="titulo" maxlength="60" value="${esc(op.titulo)}">
@@ -320,7 +324,7 @@ export function abrirExportar(lista) {
         ${seg('fondo', [['tema', 'Mi tema'], ['acento', 'Color de acento']], op.fondo)}
         <div class="exp-interruptores">
           <label class="interruptor mini"><input type="checkbox" data-exp-op="nota" checked><span>Nota en cada portada</span></label>
-          <label class="interruptor mini"><input type="checkbox" data-exp-op="horas"><span>Horas en cada portada</span></label>
+          ${f ? '' : '<label class="interruptor mini"><input type="checkbox" data-exp-op="horas"><span>Horas en cada portada</span></label>'}
           <label class="interruptor mini"><input type="checkbox" data-exp-op="ocultarVacios" checked><span>Ocultar rangos vacíos</span></label>
         </div>
         <div class="fila-botones exp-botones">
@@ -348,8 +352,8 @@ export function abrirExportar(lista) {
         cajas = r.cajas;
         $('cargando').hidden = true;
         $('nota').innerHTML = op.quitados.size
-          ? `${op.quitados.size} ${op.quitados.size === 1 ? 'juego quitado' : 'juegos quitados'} de la imagen. <button type="button" class="enlace-discreto" data-ref="recuperar">Volver a ponerlos</button>`
-          : 'Toca un juego en la vista previa para quitarlo de la imagen (la tier list no cambia).';
+          ? `${op.quitados.size} ${op.quitados.size === 1 ? `${op.unidad[0]} quitado` : `${op.unidad[1]} quitados`} de la imagen. <button type="button" class="enlace-discreto" data-ref="recuperar">Volver a ponerlos</button>`
+          : `Toca ${f ? 'un título' : 'un juego'} en la vista previa para quitarlo de la imagen (la tier list no cambia).`;
       };
       const luego = () => { clearTimeout(reloj); reloj = setTimeout(pintar, 120); };
       pintar();

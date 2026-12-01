@@ -2,7 +2,8 @@
 
 App web (PWA) para un grupo pequeño de amigos: valorar juegos, llevar horas jugadas de
 PlayStation, Xbox y Steam, tier lists, rankings del grupo y columnas de opinión. Todo en
-español (código, comentarios, commits, interfaz).
+español (código, comentarios, commits, interfaz). Dentro, **CP · Críticas de Películas**: un
+portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP se mezcla con CVJ.
 
 ## Stack
 - **Web**: HTML + CSS + JavaScript vanilla (módulos ES, sin build ni npm). GitHub Pages.
@@ -20,6 +21,10 @@ español (código, comentarios, commits, interfaz).
   - `psn`: PlayStation no oficial (cada uno pega su NPSSO); trofeos y horas.
   - `xbox`: OpenXBL por gamertag con la clave del grupo (cupo en `openxbl_uso`).
   - `steam`: inicio de sesión oficial (OpenID 2.0) + GetOwnedGames.
+  - `tmdb` (CP): proxy de TMDB con el secreto `TMDB_TOKEN` (Bearer): `buscar` (search/multi, solo
+    películas y series; las 8 primeras con su ficha), `ficha` ({id: 'p603'|'s1396'}: es-ES con
+    respaldo en inglés; la guarda en `medios`) y `estrenos` (cron `cp-estrenos` diario: temporadas
+    nuevas de las series de las listas → `cp_estreno()`).
   - `admin`: gestionar el grupo (crear persona, código nuevo, editar) y el cementerio
     (expulsar, exorcizar, levantar, readmitir, vetar, permitir → `admin_vida()`), las
     apelaciones (`apelaciones` lista con texto, `apelacion_aceptar`, `apelacion_rechazar` →
@@ -213,6 +218,34 @@ español (código, comentarios, commits, interfaz).
   (login), `escribir` (editor de columna), `lectura` (#entrada/{id}), `columna`,
   `columnas` (todas; en móvil se llega desde Inicio, en escritorio desde la barra lateral),
   `cementerio` y `propuestas` (desde el final de "El grupo" en Inicio).
+- **CP · Críticas de Películas** (`js/cp/`, `css/cp.css`; diseño en `cp-diseno/`): rutas `#cp`
+  (Cartelera), `#cp/buscar`, `#cp/valorar` (Buscar para valorar, el "+"), `#cp/pelicula/{tmdb}`,
+  `#cp/serie/{tmdb}`, `#cp/avisos`, `#cp/perfil[/{id}[/tiers]]`. `js/cp/app.js` es el portal (su barra
+  inferior y, en escritorio, su barra lateral; todas sus pantallas vienen en el módulo: navegar dentro
+  es instantáneo). En CVJ, `ruta === 'cp'` va sin la barra de CVJ y nunca es pestaña principal (no se
+  queda montada ni se desliza hasta ella). `js/app.js`: al entrar o salir, el telón (`js/cp/telon.js`:
+  entrar 600 ms, montando CP a los 200; salir 250 ms, montando CVJ a los 120; "reducir movimiento" =
+  fundido) y `<html data-cp>` (la sala: variables en `body`, que ganan a las de apariencia en `<html>`;
+  también las hojas; `#barra` y `.esquina` ocultas). "‹ CVJ" (`data-cp-salir`) vuelve con
+  `history.go` a la pantalla de CVJ desde la que se entró (`sessionStorage` "cvj.cp.entrada"); atrás
+  desde la primera pantalla de CP, igual. Dentro de CP no salta "Mientras no estabas".
+  `js/cp/datos.js`: datos propios (medios, cp_valoraciones, cp_reacciones y mis cp_avisos; enteros al
+  entrar y cada minuto dentro; copia en `localStorage` "cvj.cp.v1"; escrituras optimistas); las
+  personas y `cp_activo` salen de `js/datos.js`. `js/cp/tmdb.js` (función y tamaños de
+  image.tmdb.org: `urlPoster(ruta, anchoCss)`, `urlFondo`), `js/cp/ui.js` (marquesina, póster con
+  franja dorada de las series, estados, textos), `js/cp/piezas.js` (cabecera, la entrada troquelada,
+  "Queremos ver" y las reacciones: las 5 de CVJ con su menú, sin respuestas), `js/cp/valorar.js` (hoja
+  de papel crema: `abrirHoja` con `clase`/`previa`/`subtitulo`), `js/cp/tiers.js` (la tier list con el
+  componente de CVJ: `registrarFuenteTiers('cp', …)` de `js/vistas-perfil.js`; listas
+  `cp:{uid}:{todo|pelicula|serie}`; orden en `usuarios.cp_tiers_orden` con claves 'p603'/'s1396';
+  la imagen de `js/tier-imagen.js` usa `x.imagen` y `x.franja`), `js/cp/puerta.js` (la puerta del
+  perfil de CVJ), `js/cp/pantallas/*` (cartelera, buscar, ficha, avisos, perfil).
+  Entradas desde CVJ: la puerta (tarjeta de terciopelo bajo las insignias del perfil; en el mío y en el
+  de quien lo tenga activado, si yo también), la pestaña "Pelis" de la barra del móvil (`cp` en
+  `js/barra.js`, solo con CP activado; punto dorado con novedades; `enBarra()` = la barra,
+  `principales()` = sin CP) y, en escritorio, "Críticas de Películas" al final de la barra lateral.
+  Ajustes → "CP · Críticas de Películas" (activar) y Créditos (logo y frase de TMDB, obligatorio;
+  también una línea en la Cartelera y en la barra lateral de CP).
 - `prueba-local.html` (solo en este equipo: excluido en `.git/info/exclude`): la app con
   un Supabase simulado en memoria, para probar en local
   (`.claude/launch.json` → `cvj-local`: `herramientas/servidor-local.py`, sin caché,
@@ -222,7 +255,10 @@ español (código, comentarios, commits, interfaz).
   programada), las apelaciones (`window.__apelaciones`; `localStorage['prueba.difunto'] =
   'u-gonzalo'` abre la app como ese expulsado; códigos GONZA2, NACHO2, RUBEN2), los eventos
   (`prueba-eventos.json`, también excluido: copia del evento real con sus juegos) y las propuestas (abiertas, una aparcada, Mateo entró por una, una rechazada;
-  `window.__propuestas`) salen en cualquier escenario menos `vacio`; `window.__fallar = true` simula sin red).
+  `window.__propuestas`) salen en cualquier escenario menos `vacio`; `window.__fallar = true` simula sin red). CP: catálogo y valoraciones de prueba (sin pósters,
+  bloques de color como en el diseño; la función `tmdb` simulada busca en `window.__cpCatalogo`);
+  `localStorage['prueba.cp'] = 'no'`: Marcos sin CP; Iván nunca lo tiene. `prueba-marco.html` (excluido):
+  la app en un iframe de 390 px (`?w=&h=`) para capturas de móvil.
   `localStorage['prueba.escenario'] = 'real'`: las tablas reales desde `prueba-real.json` (excluido
   de git; copia de solo lectura sin códigos ni tokens) para comprobar números con datos reales;
   entra como el admin o `localStorage['prueba.yo']`. Las capturas del panel salen recortadas en
@@ -232,7 +268,7 @@ español (código, comentarios, commits, interfaz).
   simulado no tiene `estado_servicios` ni `celebraciones_vistas` (sus 404 no son fallos).
 - `herramientas/`: restaurar copia (`RESTAURAR.md`, `restaurar-copia.sh`), `probar-emparejar.sh`, pruebas de
   PSN/Xbox/buscador, generar iconos y hash de código.
-- `cvj-diseno/`: diseño original de referencia (no se publica).
+- `cvj-diseno/`, `cvj-diseno-v2/`, `cp-diseno/`: diseños de referencia (no se publican).
 - `supabase/migrations/`: esquema numerado `2026110700NNNN_nombre.sql`; la siguiente
   usa el número siguiente. Escribirlas idempotentes (`if not exists`, `create or replace`).
 
@@ -362,7 +398,23 @@ español (código, comentarios, commits, interfaz).
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.
 
+- CP (migración 051): `usuarios.cp_activo` (sin él no se ve nada de CP en ningún sitio) y
+  `cp_tiers_orden`. `medios` (caché de TMDB, la escribe solo la función: id 'p{tmdb}' película o
+  's{tmdb}' serie, título, original, año, póster y fondo (rutas), duración o temporadas/episodios,
+  dirección o creadores, géneros, sinopsis breve). `cp_valoraciones` (una por persona y medio:
+  `estado` viendo | vista | dejada | quiero (películas solo vista/quiero), `favorita`, `nota` 0-10,
+  `resena` ≤ 280, `temporada` "vas por", `estado_en`), `cp_reacciones` (las 5 de CVJ, a una
+  valoración) y `cp_avisos` (por persona: tipo vista_quiero | quiero_tambien | favorita | resena |
+  reaccion | comun | temporada, `categoria` mi | grupo | estreno, agrupados por `clave` mientras no
+  se leen; los crean disparadores con `cp_avisar()`, solo para quien tiene CP). En CVJ, como mucho
+  UN aviso: notificaciones tipo 'cp', clave 'cp' ("Novedades en CP (n)", lleva a `#cp/avisos`;
+  `datos.notificaciones()` lo esconde sin CP activado). `cp_marcar_avisos(uid)` marca los de CP y ese.
+  Nada de CP va en `huellas()`, la actividad, insignias, rankings ni estadísticas de CVJ.
+
 ## Reglas de negocio
+- **CP**: voluntario (Ajustes). Misma escala S-F y el acento de cada uno en botones y notas; en
+  la sala de otro, su acento (como en su perfil). Favorita = vista (marcarla la da por vista).
+  Valorar exige el medio en `medios` (`tmdb.asegurar()` antes de guardar).
 - **Notas**: se guardan 0-10 con un decimal; la letra se deriva (`js/notas.js`):
   S ≥ 9 · A ≥ 8 · B ≥ 7 · C ≥ 6 · D ≥ 5 · E ≥ 3.5 · F. Elegir letra = su equivalente (S 9.5...).
 - **Contar en tier list** (`cuenta_ranking`): lo decide cada uno al valorar; si falta,

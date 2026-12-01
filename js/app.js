@@ -8,6 +8,7 @@ import { iniciarApariencia, aplicarApariencia, olvidarApariencia, aparienciaActu
 import { anotarNavegacion, corregirRuta } from './navegacion.js';
 import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
+import * as telon from './cp/telon.js';
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -41,6 +42,8 @@ const RUTAS = {
   cifras: () => import('./pantallas/rankings.js').then((m) => ({ render: (el, c) => m.render(el, { ...c, solo: 'estadisticas' }) })),
   biblioteca: () => import('./pantallas/perfil.js').then((m) => ({ render: (el, c) => m.render(el, { ...c, params: [usuarioActual()?.id, 'biblioteca'] }) })),
   avisos: () => import('./pantallas/avisos.js'),              // #avisos: el centro de avisos (notificaciones)              // #evento/{id}: evento destacado (TGA...); #evento/{id}/editar y #evento/nuevo: el admin
+  // CP · Críticas de Películas (#cp…): un portal aparte, con su barra y su telón (js/cp/app.js).
+  cp: () => import('./cp/app.js'),
 };
 const login = () => import('./pantallas/entrada.js');
 const pantallaDifunto = () => import('./pantallas/difunto.js'); // expulsado: su lápida y Apelar
@@ -63,6 +66,7 @@ function cargarSegundoPlano() {
     import('./estimaciones.js').then((m) => m.iniciarEstimaciones());
     import('./insignias.js').then((m) => m.iniciarInsignias());
     for (const r of ['inicio', 'perfil', 'buscar', 'rankings', 'juego']) RUTAS[r]().catch(() => {});
+    if (cfgBarra.conCp()) RUTAS.cp().catch(() => {}); // CP, listo para que el telón no espere
     import('./hoja-valorar.js').catch(() => {});
   }), 1200);
 }
@@ -75,7 +79,7 @@ const PESTANAS = [
   ['perfil', 'Perfil'],
 ];
 // Rutas que se ven a pantalla completa, sin la barra inferior (la ficha tiene la suya).
-const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'evento']);
+const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'evento', 'cp']);
 const REFRESCO_MS = 60_000;
 
 let datosIniciados = false;
@@ -87,7 +91,7 @@ const fotos = new Map();
 let montada = null; // { ruta, params } de la pantalla que se ve
 const esPestana = (c) => !!c?.ruta && cfgBarra.principales().includes(c.ruta) && !(c.params ?? []).filter(Boolean).length;
 /** Con barra: lo de siempre y, además, cualquier pestaña elegida (aunque normalmente vaya sin ella). */
-const conBarraEn = (ruta) => !SIN_BARRA.has(ruta) || cfgBarra.principales().includes(ruta);
+const conBarraEn = (ruta) => ruta !== 'cp' && (!SIN_BARRA.has(ruta) || cfgBarra.principales().includes(ruta));
 /** Copia de una pantalla para enseñarla quieta (sin ids, sin foco, sin animación). */
 function copiaDe(p) {
   const copia = p.cloneNode(true);
@@ -149,16 +153,21 @@ window.addEventListener('resize', () => colocarIndicador(undefined, false));
 // ---------------------------------------------------------------------------
 /** La barra del móvil: Inicio, las pestañas elegidas y el "+" en el centro (js/barra.js). */
 let barraPintada = '';
+/** CP en la barra: la marquesina en pequeño y, si hay novedades, un punto dorado. */
+const marquesinaBarra = '<span class="cp-marquesina cp-marquesina-xs" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span>';
+const cpNuevos = () => { const yo = usuarioActual()?.id; return datos.notificaciones().filter((n) => n.usuario_id === yo && n.tipo === 'cp' && !n.leida).reduce((a, n) => a + (n.n ?? 1), 0); };
+const firmaBarra = () => JSON.stringify([cfgBarra.enBarra(), cfgBarra.conCp()]);
 function barraMovil() {
-  const ids = cfgBarra.principales();
+  const ids = cfgBarra.enBarra();
   const centro = Math.ceil(ids.length / 2);
   const celdas = ids.map((id) => {
     const o = cfgBarra.opcion(id);
+    if (id === 'cp') return `<a class="barra-tab barra-movil barra-cp" href="#cp" data-ruta="cp" aria-label="CP, Críticas de Películas">${marquesinaBarra}<span>${o.texto}</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>`;
     const cont = id === 'avisos' ? '<b class="avisos-contador" data-avisos-contador hidden></b>' : '';
     return `<a class="barra-tab barra-movil" href="#${id}" data-ruta="${id}">${icono(o.icono, { tam: 24 })}<span>${o.texto}</span>${cont}</a>`;
   });
   celdas.splice(centro, 0, `<a class="barra-fab barra-movil" href="#valorar" data-ruta="valorar" aria-label="Valorar un juego">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`);
-  barraPintada = JSON.stringify(ids);
+  barraPintada = firmaBarra();
   return celdas.join('');
 }
 function pintarBarra() {
@@ -174,7 +183,9 @@ function pintarBarra() {
     const tab = `<a class="barra-tab barra-escritorio" href="#${ruta}" data-ruta="${ruta}">${icono(ruta, { tam: 24 })}<span>${texto}</span></a>`;
     // Columnas: solo en la barra lateral de escritorio (en el móvil, desde Inicio).
     return ruta === 'rankings' ? `${tab}<a class="barra-tab barra-solo-escritorio" href="#columnas" data-ruta="columnas">${icono('columnas', { tam: 24 })}<span>Columnas</span></a>` : tab;
-  }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`;
+  }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
+    // CP: en escritorio, separado del resto, al final (solo con CP activado).
+    + (cfgBarra.conCp() ? `<a class="barra-cp-lateral barra-solo-escritorio" href="#cp" data-ruta="cp">${marquesinaBarra}<span>Críticas de Películas</span><b class="cp-contador-lateral" data-cp-nuevo-n hidden></b></a>` : '');
 }
 
 // Buscador de la barra lateral (escritorio): lo que se escribe va al buscador de la app.
@@ -234,9 +245,32 @@ function fijarAcentoDeRuta() {
   if (ruta === 'perfil' || ruta === 'estadisticas') dueno = params[0] || null;
   else if (ruta === 'columna') dueno = datos.columna(params[0])?.usuario_id ?? null;
   else if (ruta === 'entrada') dueno = datos.entrada(params[0])?.usuario_id ?? null;
+  else if (ruta === 'cp' && params[0] === 'perfil') dueno = params[1] && params[1] !== 'tiers' ? params[1] : null; // su sala de CP
   // El que tiene elegido en su Apariencia; si nunca ha elegido, el de la app (nunca el mío).
   acentoVisitado(dueno && dueno !== yo ? datos.usuario(dueno)?.acento || ACENTO_DEFECTO : null);
 }
+
+// ---------------------------------------------------------------------------
+// CP: de dónde se entró, para que "‹ CVJ" vuelva justo ahí (y no se apile historial)
+// ---------------------------------------------------------------------------
+let ultimaRutaCvj = '#inicio';
+function guardarEntradaCp() {
+  const e = { prof: history.state?.cvjProf ?? null, origen: ultimaRutaCvj };
+  try { sessionStorage.setItem('cvj.cp.entrada', JSON.stringify(e)); } catch { /* nada */ }
+}
+function salirDeCp() {
+  let e = null;
+  try { e = JSON.parse(sessionStorage.getItem('cvj.cp.entrada') || 'null'); } catch { /* nada */ }
+  const p = history.state?.cvjProf;
+  // La primera pantalla de CP está en la profundidad e.prof; la de CVJ de antes, justo detrás.
+  if (e && typeof p === 'number' && typeof e.prof === 'number' && e.prof > 0 && p >= e.prof) history.go(-(p - e.prof + 1));
+  else location.hash = e?.origen && !e.origen.startsWith('#cp') ? e.origen : '#inicio';
+}
+document.addEventListener('click', (e) => {
+  if (!e.target.closest?.('[data-cp-salir]')) return;
+  e.preventDefault();
+  salirDeCp();
+});
 
 function marcarBarra(ruta, params) {
   // Perfil propio, sus tiers y estadísticas marcan "Perfil"; los de otros, nada.
@@ -277,10 +311,14 @@ document.body.appendChild(esquina);
 function pintarContadorAvisos() {
   const yo = usuarioActual();
   // Sin sesión (entrar, difunto, enlace de llamada sin sesión): nada.
-  esquina.hidden = !yo || !montada?.ruta;
+  esquina.hidden = !yo || !montada?.ruta || montada.ruta === 'cp';
   if (esquina.hidden) { esquina.innerHTML = ''; esquina.__html = ''; return; }
   const n = datos.notificaciones().filter((x) => x.usuario_id === yo.id && !x.leida).length;
   for (const b of barra.querySelectorAll('[data-avisos-contador]')) { b.hidden = !n; b.textContent = n > 99 ? '99+' : String(n); }
+  // CP: punto dorado (móvil) y número (barra lateral) con las novedades sin leer.
+  const ncp = cpNuevos();
+  for (const p of barra.querySelectorAll('[data-cp-nuevo]')) p.hidden = !ncp;
+  for (const p of barra.querySelectorAll('[data-cp-nuevo-n]')) { p.hidden = !ncp; p.textContent = ncp > 99 ? '99+' : String(ncp); }
   const html = `
     <a class="cabecera-avisos esquina-avisos" href="#avisos" data-ruta="avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
       ${icono('aviso', { tam: 24, color: 'currentColor' })}
@@ -302,16 +340,30 @@ function repintarBarra() {
 window.addEventListener('cvj:barra', repintarBarra);
 
 let turnoMontar = 0;
-async function montar(cargar, contexto, conBarra, scroll = 0) {
+/** Dentro o fuera de CP: su sala (fondo, colores y barra del sistema) o la apariencia de siempre. */
+const colorTema = document.getElementById('color-tema');
+let temaFueraDeCp = null;
+function marcarCp(dentro) {
+  const raiz = document.documentElement;
+  if (dentro === raiz.hasAttribute('data-cp')) return;
+  raiz.toggleAttribute('data-cp', dentro);
+  if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); }
+  else if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp);
+}
+async function montar(cargar, contexto, conBarra, scroll = 0, retraso = 0) {
   // La pantalla anterior se queda hasta que llega el código de la nueva (la primera vez).
   const turno = ++turnoMontar;
   let modulo;
-  try { modulo = await cargar(); } catch (e) {
+  try {
+    // Con telón (entrar o salir de CP): el cambio, cuando la pantalla ya está tapada.
+    [modulo] = await Promise.all([cargar(), retraso ? new Promise((ok) => setTimeout(ok, retraso)) : null]);
+  } catch (e) {
     console.error(e);
     if (turno === turnoMontar) import('./ui.js').then((m) => m.aviso('No se ha podido abrir. Revisa la conexión.'));
     return;
   }
   if (turno !== turnoMontar) return; // se ha ido a otra pantalla mientras tanto
+  marcarCp(contexto?.ruta === 'cp');
   guardarFoto();
   // La que se deja: si es una pestaña principal, se queda montada y oculta.
   if (actual) {
@@ -393,9 +445,21 @@ function navegar() {
   const pedida = location.hash.replace(/^#\/?/, '').split('/')[0];
   if (pedida !== ruta) corregirRuta(`#${ruta}`);
   // Título por defecto; las pantallas con nombre propio lo cambian al pintarse.
-  const TITULOS = { tierlist: 'Tier list', cifras: 'Estadísticas' };
-  document.title = `CVJ · ${TITULOS[ruta] ?? ruta[0].toUpperCase() + ruta.slice(1)}`;
-  montar(RUTAS[ruta], { ruta, params, alSalir }, conBarraEn(ruta), scroll);
+  const TITULOS = { tierlist: 'Tier list', cifras: 'Estadísticas', cp: 'Críticas de Películas' };
+  document.title = `${ruta === 'cp' ? 'CP' : 'CVJ'} · ${TITULOS[ruta] ?? ruta[0].toUpperCase() + ruta.slice(1)}`;
+  // Entrar en CP o salir de él: el telón (dentro de CP, y en CVJ, sin animación).
+  const antes = montada?.ruta;
+  let retraso = 0;
+  if (ruta === 'cp' && antes && antes !== 'cp') {
+    guardarEntradaCp();
+    retraso = telon.cambioEntrar();
+    telon.entrar(new Promise((ok) => window.addEventListener('cvj:pantalla', ok, { once: true })));
+  } else if (ruta !== 'cp' && antes === 'cp') {
+    retraso = telon.cambioSalir();
+    telon.salir();
+  }
+  if (ruta !== 'cp') ultimaRutaCvj = location.hash || '#inicio';
+  montar(RUTAS[ruta], { ruta, params, alSalir }, conBarraEn(ruta), scroll, retraso);
   marcarBarra(ruta, params);
   fijarAcentoDeRuta();
 }
@@ -472,7 +536,7 @@ function iniciarDatos() {
     } else if (fresco) aplicarAcento(fresco.acento);
     // Su color puede llegar con los datos (o cambiar mientras estoy en su perfil).
     fijarAcentoDeRuta();
-    if (JSON.stringify(cfgBarra.principales()) !== barraPintada) repintarBarra();
+    if (firmaBarra() !== barraPintada) repintarBarra();
     pintarContadorAvisos();
     // "Mientras no estabas": al abrir la app (en la pantalla que sea) y al volver tras un rato.
     if (datos.notificaciones().length) import('./avisos.js').then((m) => m.revisarResumen());

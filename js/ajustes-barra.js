@@ -27,7 +27,7 @@ export function abrirBarra() {
       const cont = cuerpo.querySelector('[data-ref="ajb"]');
       const cambiar = (nueva) => { c = barra.guardar(nueva, aviso); window.dispatchEvent(new Event('cvj:barra')); pintar(); };
       const pintar = () => {
-        const restantes = barra.OPCIONES.filter((o) => !c.pestanas.includes(o.id));
+        const restantes = barra.opciones().filter((o) => !c.pestanas.includes(o.id));
         const lleno = c.pestanas.length >= barra.MAX;
         const justo = c.pestanas.length <= barra.MIN;
         cont.innerHTML = `

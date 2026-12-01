@@ -50,9 +50,9 @@ const COLUMNAS_JUEGO = 'igdb_id, nombre, slug, cover_id, anio, plataformas, desa
  * esencial = sin ella no se puede pintar nada, q = filtros.
  */
 const TABLAS = [
-  // v3: con barra (migración 048), preferencias (049) y tiers_orden (050): la caché de antes se pide una vez.
-  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '3',
-    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden`,
+  // v4: con barra (migración 048), preferencias (049), tiers_orden (050) y CP (051): la caché de antes se pide una vez.
+  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '4',
+    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden, cp_activo, cp_tiers_orden`,
     alt: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado` },
   { k: 'valoraciones', t: 'valoraciones', orden: ['id'], esencial: true },
   // v: con arte_id (cabecera del perfil): la caché de antes se vuelve a pedir una vez.
@@ -1341,7 +1341,8 @@ export async function borrarEnEvento(clave, id, onError) {
 // ---------------------------------------------------------------------------
 // Notificaciones (migración 040). La lógica (textos, resumen, centro) está en js/avisos.js.
 // ---------------------------------------------------------------------------
-export const notificaciones = () => estado.notificaciones ?? [];
+// El aviso agrupado de CP ("Novedades en CP") solo existe para quien tiene CP activado.
+export const notificaciones = () => (estado.notificaciones ?? []).filter((n) => n.tipo !== 'cp' || usuario(n.usuario_id)?.cp_activo === true);
 /** Marcar leídas (ids o todas) o, con resumen, solo "ya salió en el resumen al entrar". */
 export function marcarAvisos(usuarioId, ids = null, { resumen = false } = {}, onError) {
   const toca = (n) => n.usuario_id === usuarioId && (!ids || ids.includes(n.id));

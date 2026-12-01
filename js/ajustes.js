@@ -15,6 +15,9 @@ import { botonFoto } from './foto-perfil.js';
 import { normalizar, FONDOS, ACENTO_DEFECTO } from './apariencia.js';
 import { avatar } from './ui.js';
 
+// Logo de TMDB (atribución obligatoria): el horizontal, con sus colores.
+const LOGO_TMDB = `<svg class="logo-tmdb" viewBox="0 0 196 36" role="img" aria-label="TMDB, The Movie Database"><defs><linearGradient id="tmdb-g" x1="0" y1="18" x2="196" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><text x="0" y="30" font-family="Space Grotesk, Inter, sans-serif" font-weight="700" font-size="35" letter-spacing="1.5" fill="url(#tmdb-g)">TMDB</text><rect x="118" y="9" width="78" height="18" rx="9" fill="url(#tmdb-g)"/></svg>`;
+
 /** Fila "Apariencia": el fondo (o la pareja del automático) y el color, y abre su pantalla. */
 function bloqueApariencia(u) {
   const ap = normalizar(u?.apariencia);
@@ -78,6 +81,7 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
             ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
           </button>
         </section>
+        <div data-ref="cp"></div>
         <div data-ref="avisos"></div>
         <section class="ajustes-bloque ajustes-plataformas" id="ajustes-plataformas">
           <span class="campo-titulo">Plataformas</span>
@@ -86,6 +90,14 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         <div data-ref="biblioteca"></div>
         <div data-ref="grupo"></div>
         <div data-ref="instalar"></div>
+        <section class="ajustes-bloque ajustes-creditos" id="ajustes-creditos">
+          <span class="campo-titulo">Créditos</span>
+          <div class="creditos-tmdb">
+            ${LOGO_TMDB}
+            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+          </div>
+          <p class="ajustes-nota">Las películas y series de CP (pósters, fondos, fichas) vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>. Los juegos, de <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</p>
+        </section>
         <button type="button" class="boton-secundario neutro ajustes-salir" data-accion="salir">Cerrar sesión en este móvil</button>
         <p class="ajustes-version">CVJ · versión ${esc(VERSION_CORTA)}</p>
       </div>`,
@@ -169,7 +181,32 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
       const pintarAvisos = () => import('./avisos.js').then((m) => { const c = cuerpo.querySelector('[data-ref="avisos"]'); if (c) pintarHtml(c, m.bloqueAjustes(datos.usuario(usuarioActual()?.id))); });
       pintarAvisos();
       cuerpo.addEventListener('change', (e) => { if (e.target.closest('[data-aviso-grupo]')) import('./avisos.js').then((m) => m.cambioAjustes(e)); });
-      const quitarFoto = datos.suscribir(() => { pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); });
+      // CP · Críticas de Películas: voluntario. Sin activarlo, nada de CP en ningún sitio.
+      const pintarCp = () => {
+        const u = datos.usuario(usuarioActual()?.id);
+        const cont = cuerpo.querySelector('[data-ref="cp"]');
+        if (!u || !('cp_activo' in u)) { cont.innerHTML = ''; return; }
+        pintarHtml(cont, `
+          <section class="ajustes-bloque ajustes-cp" id="ajustes-cp">
+            <span class="campo-titulo">CP · Críticas de Películas</span>
+            <label class="interruptor">
+              <input type="checkbox" data-cp-activo${u.cp_activo ? ' checked' : ''}>
+              <span class="interruptor-texto"><strong>Activar CP</strong><small>Un portal aparte para valorar películas y series con el grupo. No se mezcla con nada de CVJ: sin activarlo no lo verás en ningún sitio.</small></span>
+            </label>
+            ${u.cp_activo ? '<button type="button" class="enlace-fila" data-accion="entrar-cp"><span class="cp-marquesina cp-marquesina-xs" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span><span class="enlace-fila-texto">Entrar en CP<small>También desde tu perfil o con la pestaña «Pelis» de la barra</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button>' : ''}
+          </section>`);
+      };
+      pintarCp();
+      cuerpo.addEventListener('change', (e) => {
+        const c = e.target.closest('[data-cp-activo]');
+        if (!c) return;
+        const yo = usuarioActual();
+        if (!yo) return;
+        datos.actualizarUsuario(yo.id, { cp_activo: c.checked }, aviso, 'No se ha podido guardar. Se ha deshecho el cambio.');
+        window.dispatchEvent(new Event('cvj:barra'));
+        aviso(c.checked ? 'CP activado: ya tienes la puerta en tu perfil' : 'CP desactivado');
+      });
+      const quitarFoto = datos.suscribir(() => { pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); pintarCp(); });
       // PlayStation (se quita la suscripción al cerrar la hoja).
       // PSN se abre desplegada desde el aviso de "Reconectar"; Steam, al volver de su inicio de sesión.
       const quitarPlataformas = montarPlataformas(cuerpo.querySelector('[data-ref="plataformas"]'), { abrir: psn ? 'psn' : steam ? 'steam' : null });
@@ -194,6 +231,9 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         } else if (b.dataset.accion === 'barra-nav') {
           cerrar(true);
           setTimeout(() => import('./ajustes-barra.js').then((m) => m.abrirBarra()), 220);
+        } else if (b.dataset.accion === 'entrar-cp') {
+          cerrar(true);
+          location.hash = '#cp';
         } else if (b.dataset.accion === 'salir') {
           cerrar(true);
           alSalir();

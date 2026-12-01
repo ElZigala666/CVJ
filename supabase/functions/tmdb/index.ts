@@ -90,6 +90,19 @@ function nombres(lista: string[]): string | null {
   return pocos.slice(0, -1).join(", ") + " y " + pocos[pocos.length - 1];
 }
 
+// Los géneros de series que TMDB no traduce (vienen en inglés aunque se pida es-ES).
+const GENEROS: Record<string, string> = {
+  "Action & Adventure": "Acción y aventura",
+  "Sci-Fi & Fantasy": "Ciencia ficción y fantasía",
+  "War & Politics": "Bélica y política",
+  "Kids": "Infantil",
+  "News": "Noticias",
+  "Reality": "Telerrealidad",
+  "Soap": "Telenovela",
+  "Talk": "Entrevistas",
+};
+const generos = (d: Obj): string[] => (d.genres ?? []).map((g: Obj) => GENEROS[g.name] ?? g.name).filter(Boolean);
+
 function filaPelicula(d: Obj, en?: Obj | null): Obj {
   const directores = (d.credits?.crew ?? []).filter((c: Obj) => c.job === "Director").map((c: Obj) => c.name);
   return {
@@ -105,7 +118,7 @@ function filaPelicula(d: Obj, en?: Obj | null): Obj {
     temporadas: null,
     episodios: null,
     direccion: nombres(directores),
-    generos: (d.genres ?? []).map((g: Obj) => g.name).filter(Boolean),
+    generos: generos(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),
     actualizado_en: new Date().toISOString(),
   };
@@ -129,7 +142,7 @@ function filaSerie(d: Obj, en?: Obj | null): Obj {
     temporadas,
     episodios: d.number_of_episodes || null,
     direccion: nombres((d.created_by ?? []).map((c: Obj) => c.name)),
-    generos: (d.genres ?? []).map((g: Obj) => g.name).filter(Boolean),
+    generos: generos(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),
     actualizado_en: new Date().toISOString(),
   };

@@ -314,6 +314,8 @@ html[data-cp] #barra { display: none !important; }
 .cp-ficha-fondo { position: absolute; left: 0; right: 0; top: 0; height: 300px; overflow: hidden; background: linear-gradient(#3A1E14, #160C0A); }
 .cp-ficha-fondo img { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-normal) linear; }
 .cp-ficha-fondo img.ok { opacity: 1; }
+/* El fondo se funde con la sala por abajo (sin borde, mida lo que mida) */
+.cp-ficha-fondo img { -webkit-mask-image: linear-gradient(#000 50%, transparent 97%); mask-image: linear-gradient(#000 50%, transparent 97%); }
 .cp-ficha-fondo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0, 0, 0, .35) 0%, rgba(22, 12, 10, 0) 30%, rgba(22, 12, 10, .4) 65%, var(--cp-sala) 100%); }
 .cp-ficha-barra {
   position: relative; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;

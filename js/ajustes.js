@@ -15,8 +15,8 @@ import { botonFoto } from './foto-perfil.js';
 import { normalizar, FONDOS, ACENTO_DEFECTO } from './apariencia.js';
 import { avatar } from './ui.js';
 
-// Logo de TMDB (atribución obligatoria): el horizontal, con sus colores.
-const LOGO_TMDB = `<svg class="logo-tmdb" viewBox="0 0 196 36" role="img" aria-label="TMDB, The Movie Database"><defs><linearGradient id="tmdb-g" x1="0" y1="18" x2="196" y2="18" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#90cea1"/><stop offset=".56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><text x="0" y="30" font-family="Space Grotesk, Inter, sans-serif" font-weight="700" font-size="35" letter-spacing="1.5" fill="url(#tmdb-g)">TMDB</text><rect x="118" y="9" width="78" height="18" rx="9" fill="url(#tmdb-g)"/></svg>`;
+// Logo de TMDB (atribución obligatoria): el oficial, «Primary short», tal cual (img/tmdb-logo.svg).
+const LOGO_TMDB = '<img class="logo-tmdb" src="img/tmdb-logo.svg" width="120" height="16" alt="TMDB, The Movie Database">';
 
 /** Fila "Apariencia": el fondo (o la pareja del automático) y el color, y abre su pantalla. */
 function bloqueApariencia(u) {

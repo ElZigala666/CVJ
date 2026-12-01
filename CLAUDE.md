@@ -244,7 +244,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   de quien lo tenga activado, si yo también), la pestaña "Pelis" de la barra del móvil (`cp` en
   `js/barra.js`, solo con CP activado; punto dorado con novedades; `enBarra()` = la barra,
   `principales()` = sin CP) y, en escritorio, "Críticas de Películas" al final de la barra lateral.
-  Ajustes → "CP · Críticas de Películas" (activar) y Créditos (logo y frase de TMDB, obligatorio;
+  Ajustes → "CP · Críticas de Películas" (activar) y Créditos (logo OFICIAL `img/tmdb-logo.svg`, sin
+  tocar, y la frase de TMDB, obligatorio;
   también una línea en la Cartelera y en la barra lateral de CP).
 - `prueba-local.html` (solo en este equipo: excluido en `.git/info/exclude`): la app con
   un Supabase simulado en memoria, para probar en local
@@ -257,6 +258,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (`prueba-eventos.json`, también excluido: copia del evento real con sus juegos) y las propuestas (abiertas, una aparcada, Mateo entró por una, una rechazada;
   `window.__propuestas`) salen en cualquier escenario menos `vacio`; `window.__fallar = true` simula sin red). CP: catálogo y valoraciones de prueba (sin pósters,
   bloques de color como en el diseño; la función `tmdb` simulada busca en `window.__cpCatalogo`);
+  `localStorage['prueba.tmdb'] = 'real'`: la función `tmdb` de verdad (pósters, fondos y fichas reales).
   `localStorage['prueba.cp'] = 'no'`: Marcos sin CP; Iván nunca lo tiene. `prueba-marco.html` (excluido):
   la app en un iframe de 390 px (`?w=&h=`) para capturas de móvil.
   `localStorage['prueba.escenario'] = 'real'`: las tablas reales desde `prueba-real.json` (excluido

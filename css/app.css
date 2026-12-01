@@ -4127,6 +4127,17 @@ button.anillo-item { cursor: pointer; }
 .barra-tab.barra-movil .avisos-contador { top: -4px; right: calc(50% - 22px); }
 .barra-tab.barra-movil .avisos-contador[hidden] { display: none; }
 .barra-fab.barra-movil { flex: 0 0 56px; }
+/* Las pestañas en dos lados del mismo ancho: el "+" (el buscador) queda siempre en el centro,
+   aunque a un lado haya una pestaña más. Con 5 o 6 pestañas (.densa), más pequeñas. */
+.barra-lado { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: space-around; }
+.barra-lado.densa .barra-tab { font-size: 10px; gap: 3px; }
+.barra-lado.densa .barra-tab > svg { width: 22px; height: 22px; }
+.barra-lado.densa .barra-tab.barra-movil .avisos-contador { right: calc(50% - 20px); }
+@media (max-width: 359px) {
+  #barra:has(.barra-lado.densa) { padding-left: 2px; padding-right: 2px; }
+  #barra:has(.barra-lado.densa) .barra-fab.barra-movil { flex-basis: 48px; width: 48px; height: 48px; }
+  .barra-lado.densa .barra-tab { font-size: 9px; letter-spacing: -.02em; }
+}
 
 /* Ajustes → Barra de navegación */
 .ajb { display: grid; gap: 10px; }
@@ -4137,6 +4148,7 @@ button.anillo-item { cursor: pointer; }
 .barra-previa-tab { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--texto-2); font-size: 10px; font-weight: 600; }
 .barra-previa-tab small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; }
 .barra-previa-tab.al-abrir { color: var(--acento-texto); }
+.barra-previa-lado { flex: 1 1 0; min-width: 0; display: flex; }
 .barra-previa-mas { flex: 0 0 44px; height: 44px; display: grid; place-items: center; border-radius: 14px; background: var(--acento); }
 .ajb-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
 .ajb-fila {

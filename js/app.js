@@ -166,9 +166,13 @@ function barraMovil() {
     const cont = id === 'avisos' ? '<b class="avisos-contador" data-avisos-contador hidden></b>' : '';
     return `<a class="barra-tab barra-movil" href="#${id}" data-ruta="${id}">${icono(o.icono, { tam: 24 })}<span>${o.texto}</span>${cont}</a>`;
   });
-  celdas.splice(centro, 0, `<a class="barra-fab barra-movil" href="#valorar" data-ruta="valorar" aria-label="Valorar un juego">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`);
+  // El "+" (el buscador) siempre en el centro: las pestañas van en dos lados del mismo ancho,
+  // aunque a un lado haya una más. Con 5 o 6 pestañas, más pequeñas (.densa).
+  const densa = ids.length >= 5 ? ' densa' : '';
   barraPintada = firmaBarra();
-  return celdas.join('');
+  return `<span class="barra-lado barra-movil${densa}">${celdas.slice(0, centro).join('')}</span>`
+    + `<a class="barra-fab barra-movil" href="#buscar" data-ruta="buscar" aria-label="Buscar un juego (y valorarlo)">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`
+    + `<span class="barra-lado barra-movil${densa}">${celdas.slice(centro).join('')}</span>`;
 }
 function pintarBarra() {
   // En escritorio (css/escritorio.css) esta barra es la lateral: con logo, buscador y
@@ -620,8 +624,19 @@ setInterval(() => {
 }, REFRESCO_MS);
 // La caché se lee mientras llega el resto de la app: se pinta ya con datos, sin esqueleto.
 // Sin ruta: la pestaña elegida para abrir la app (Ajustes → Barra de navegación).
+// "Pestaña al abrir la app": al ABRIRLA (no al recargar ni al volver atrás) sin un enlace
+// concreto. La app instalada abría siempre start_url "./#inicio" (y en iOS la que se guardó al
+// instalarla), así que "#inicio" también cuenta como "sin enlace". La configuración ya está:
+// la copia de la cuenta en IndexedDB (alArrancar) o la de este dispositivo ("cvj.barra").
+function alAbrirSinEnlace() {
+  const tipo = performance.getEntriesByType?.('navigation')?.[0]?.type ?? 'navigate';
+  if (tipo === 'reload' || tipo === 'back_forward') return false;
+  const ruta = location.hash.replace(/^#\/?/, '');
+  return !ruta || ruta === 'inicio';
+}
+const abrirSinEnlace = alAbrirSinEnlace();
 (usuarioActual() ? datos.alArrancar() : Promise.resolve()).then(() => {
-  if (usuarioActual() && !location.hash.replace(/^#\/?/, '')) {
+  if (usuarioActual() && abrirSinEnlace) {
     const ini = cfgBarra.config().inicio;
     if (ini && ini !== 'inicio') corregirRuta(`#${ini}`);
   }

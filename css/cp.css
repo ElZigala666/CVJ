@@ -249,6 +249,17 @@ html[data-cp] #barra { display: none !important; }
   text-decoration: none; color: var(--cp-texto-2); font-size: 11px; font-weight: 600;
 }
 .cp-barra-tab.activa { color: var(--acento-base); }
+.cp-barra-lado { flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: space-around; }
+.cp-barra-lado .cp-barra-tab { flex: 1 1 0; min-width: 0; max-width: 72px; width: auto; }
+.cp-barra-tab span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cp-barra-lado.densa .cp-barra-tab { font-size: 10px; gap: 3px; }
+.cp-barra-lado.densa .cp-barra-tab > svg { width: 22px; height: 22px; }
+.cp-barra-mas { flex: 0 0 56px; }
+@media (max-width: 359px) {
+  .cp-barra:has(.densa) { padding-left: 2px; padding-right: 2px; }
+  .cp-barra:has(.densa) .cp-barra-mas { flex-basis: 48px; width: 48px; height: 48px; }
+  .cp-barra-lado.densa .cp-barra-tab { font-size: 9px; letter-spacing: -.02em; }
+}
 .cp-barra-mas {
   width: 56px; height: 56px; border-radius: 18px; background: var(--acento-base); margin-top: -16px;
   display: flex; align-items: center; justify-content: center; text-decoration: none;

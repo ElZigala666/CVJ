@@ -83,11 +83,19 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   "cvj.cita") / Reaccionar; scroll de verdad, tocar fuera o atrás la cancelan). En escritorio y
   en el editor, la selección nativa;
   `js/galeria.js`; `js/refrescar.js` tirar para refrescar; `js/celebracion.js`.
-- `js/barra.js`: barra de navegación del móvil personalizable (Inicio y "+" fijos; 2 a 4 más entre
-  Buscar, Rankings, Perfil, Columnas, Tier list `#tierlist`, Estadísticas `#cifras`, Biblioteca
-  `#biblioteca`, Cementerio, Propuestas y Avisos con contador; "Pestaña al abrir la app").
-  `principales()` = las pestañas que se quedan montadas y el orden de deslizar. Se edita en
-  `js/ajustes-barra.js` (vista previa, arrastrar, Restablecer). En escritorio, la barra lateral
+- `js/barra.js`: barra de navegación del móvil personalizable (Inicio y "+" fijos; 2 a 5 más entre
+  Rankings, Perfil, Columnas, Tier list `#tierlist`, Estadísticas `#cifras`, Biblioteca
+  `#biblioteca`, Cementerio, Propuestas, Avisos con contador y CP; "Pestaña al abrir la app").
+  El "+" del centro ES el buscador (`#buscar`: tocar un resultado abre la ficha y el "+" pequeño,
+  Valorar; `#valorar` sigue para los enlaces "Valorar un juego", donde tocar abre Valorar). Ya no hay
+  pestaña "Buscar": `normalizar()` la cambia por la primera de `SUSTITUTAS` que no esté. En la
+  barra, las pestañas van en dos `.barra-lado` del mismo ancho (el "+" siempre en el centro, aunque
+  a un lado haya una más); con 5 o 6, `.densa` (más pequeñas; < 360 px, aún más).
+  "Pestaña al abrir la app": se aplica al ABRIR (navegación nueva, no recarga ni atrás) sin enlace
+  concreto: sin ruta o con `#inicio` (la app instalada abría `start_url` "./#inicio"; ahora "./",
+  pero iOS guarda la de cuando se instaló). `principales()` = las pestañas que se quedan montadas y
+  el orden de deslizar. Se edita en `js/ajustes-barra.js` (vista previa, arrastrar, Restablecer;
+  `abrirBarra(fuente)` sirve también para la de CP). En escritorio, la barra lateral
   de siempre (`.barra-escritorio`; las del móvil, `.barra-movil`). El avatar de Inicio abre un
   menú con Mi perfil y Ajustes (que nadie se quede sin acceso).
 - `js/psn.js`, `js/xbox.js`, `js/steam.js`, `js/igdb.js` + `js/ajustes-*.js`,
@@ -248,8 +256,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,
   `--cp-butaca`, `--cp-luz` en `<html>`; todo el CSS de CP usa esas variables), la cabecera de Mi sala
   (telón, el fondo de una película o serie, lisa), la barra (`js/cp/barra.js`, con el MISMO editor de
-  CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`; Cartelera y "+" fijos; Buscar, Avisos, Mi sala,
-  Tier list, Quiero ver; la pestaña al entrar desde CVJ: `sessionStorage` "cvj.cp.recien") y las
+  CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`; Cartelera y "+" fijos (el "+" es el buscador
+  `#cp/buscar`: tocar abre la ficha, el "+" pequeño Valorar; en escritorio, "Buscar" en la lateral);
+  de 2 a 5 entre Avisos, Mi sala, Tier list, Quiero ver y Viendo; la pestaña al entrar desde CVJ:
+  `sessionStorage` "cvj.cp.recien") y las
   secciones de la Cartelera y su orden (`SECCIONES`: ahora en el grupo (con "Ver más": 4 en móvil, 9
   en escritorio), mejor valoradas (2 notas o más si hay al menos 4), más vistas, las que más queremos
   ver, quieren ver lo mismo que tú). La marquesina de escritorio de la Cartelera: entradas y personas

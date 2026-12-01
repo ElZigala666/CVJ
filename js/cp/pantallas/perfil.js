@@ -30,7 +30,7 @@ function carrusel(ms, { clave, pie = null, franja = true } = {}) {
 
 export function render(el, { params }) {
   const yo = usuarioActual();
-  const id = params[1] && !['tiers', 'quiero'].includes(params[1]) ? params[1] : yo.id;
+  const id = params[1] && !['tiers', 'quiero', 'viendo'].includes(params[1]) ? params[1] : yo.id;
   const esMio = id === yo.id;
   let primera = true;
 
@@ -116,7 +116,7 @@ export function render(el, { params }) {
             </section>
           </div>
           <div class="cp-perfil-col">
-            ${viendo.length ? `<section class="cp-seccion">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: String(viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
+            ${viendo.length ? `<section class="cp-seccion" id="cp-viendo">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: String(viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
             <section class="cp-seccion">
               ${tituloSeccion(`${sus} películas favoritas`, { icono: 'favorita', extra: String(favPelis.length) })}
               ${favPelis.length ? carrusel(favPelis, { clave: 'cp-fp' }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una película para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
@@ -133,7 +133,7 @@ export function render(el, { params }) {
         </div>
       </div>`));
     // #cp/perfil/{id}/tiers: directamente en su tier list.
-    const ancla = { tiers: '#cp-tiers', quiero: '#cp-quiere' }[params[2]];
+    const ancla = { tiers: '#cp-tiers', quiero: '#cp-quiere', viendo: '#cp-viendo' }[params[2]];
     if (primera && ancla) requestAnimationFrame(() => el.querySelector(ancla)?.scrollIntoView({ block: 'start' }));
     primera = false;
   };

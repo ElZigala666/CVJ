@@ -4,7 +4,7 @@
   "short_name": "CVJ",
   "description": "Las críticas de videojuegos del grupo: qué juega cada uno y qué opina.",
   "lang": "es",
-  "start_url": "./#inicio",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",

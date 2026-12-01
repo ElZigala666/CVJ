@@ -3,7 +3,7 @@
 // Dentro de CP, navegar es instantáneo: todas sus pantallas vienen en este módulo y se pintan
 // con lo que ya hay en memoria (o en este dispositivo) mientras llega lo nuevo.
 //   #cp                    Cartelera
-//   #cp/buscar             Buscar (#cp/valorar: Buscar para valorar, el "+")
+//   #cp/buscar             Buscar (el "+" de la barra); #cp/valorar: buscar para valorar
 //   #cp/pelicula/{tmdb}    Ficha de película;  #cp/serie/{tmdb}  ficha de serie
 //   #cp/avisos             Avisos de CP
 //   #cp/perfil[/{id}]      Mi sala o la de otro (#cp/perfil/{id}/tiers: en su tier list)
@@ -32,9 +32,8 @@ function activaDe(sub, params) {
   if (sub === '' || sub === 'cartelera') return 'cartelera';
   if (sub === 'perfil') {
     if (params[1] && params[1] !== yo) return '';
-    if (params[2] === 'tiers') return cfgBarra.config().pestanas.includes('tiers') ? 'tiers' : 'perfil';
-    if (params[2] === 'quiero') return cfgBarra.config().pestanas.includes('quiero') ? 'quiero' : 'perfil';
-    return 'perfil';
+    // #cp/perfil/{yo}/tiers|quiero|viendo: su pestaña si está en la barra; si no, Mi sala.
+    return params[2] && cfgBarra.config().pestanas.includes(params[2]) ? params[2] : 'perfil';
   }
   return sub;
 }
@@ -49,8 +48,12 @@ function barra(activa) {
     const o = cfgBarra.opcion(id);
     return `<a class="cp-barra-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${icono(o.icono, { tam: 24, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`;
   });
-  celdas.splice(Math.ceil(ids.length / 2), 0, `<a class="cp-barra-mas" href="#cp/valorar" aria-label="Valorar una película o serie">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`);
-  return celdas.join('');
+  // El "+" (el buscador) siempre en el centro: dos lados del mismo ancho; con 5 o 6, más pequeñas.
+  const centro = Math.ceil(ids.length / 2);
+  const densa = ids.length >= 5 ? ' densa' : '';
+  return `<span class="cp-barra-lado${densa}">${celdas.slice(0, centro).join('')}</span>`
+    + `<a class="cp-barra-mas${activa === 'buscar' ? ' activa' : ''}" href="#cp/buscar" aria-label="Buscar una película o serie (y valorarla)">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}</a>`
+    + `<span class="cp-barra-lado${densa}">${celdas.slice(centro).join('')}</span>`;
 }
 
 /** En escritorio, la barra lateral de CP: las mismas pestañas, en el mismo orden. */
@@ -60,7 +63,7 @@ function lateral(activa) {
   return `
     <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('atras', { tam: 16, color: 'currentColor' })}${icono('logo', { tam: 16, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
     <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('md')}</a>
-    <a class="cp-lateral-valorar" href="#cp/valorar">${icono('mas', { tam: 18, color: 'currentColor' })}<span>Valorar</span></a>
+    <a class="cp-lateral-valorar" href="#cp/buscar">${icono('buscar', { tam: 18, color: 'currentColor' })}<span>Buscar</span></a>
     <nav class="cp-lateral-nav" aria-label="CP">
       ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`; }).join('')}
     </nav>

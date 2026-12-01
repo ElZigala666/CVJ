@@ -1,6 +1,7 @@
 // Barra de navegación del móvil, personalizable (Ajustes → Barra de navegación):
-//   · fijos: Inicio (siempre, la primera) y el "+" (siempre, en el centro);
-//   · el resto, de 2 a 4 pestañas elegidas y ordenadas entre OPCIONES;
+//   · fijos: Inicio (siempre, la primera) y el "+" (siempre, en el centro: es el buscador);
+//   · el resto, de 2 a 5 pestañas elegidas y ordenadas entre OPCIONES (ya no hay "Buscar":
+//     a quien la tuviera se le cambia por la primera que no tenga de SUSTITUTAS);
 //   · "Pestaña al abrir la app": Inicio o cualquiera de las elegidas.
 // Se guarda en la cuenta (usuarios.barra, migración 048) y una copia en este dispositivo
 // ("cvj.barra") para abrir ya en la pestaña buena. El deslizamiento entre pestañas sigue
@@ -9,7 +10,6 @@ import * as datos from './datos.js';
 import { usuarioActual } from './sesion.js';
 
 export const OPCIONES = [
-  { id: 'buscar', texto: 'Buscar', icono: 'buscar' },
   { id: 'rankings', texto: 'Rankings', icono: 'rankings' },
   { id: 'perfil', texto: 'Perfil', icono: 'perfil' },
   { id: 'columnas', texto: 'Columnas', icono: 'columnas' },
@@ -24,14 +24,19 @@ export const OPCIONES = [
 ];
 export const INICIO = { id: 'inicio', texto: 'Inicio', icono: 'inicio' };
 export const MIN = 2;
-export const MAX = 4;
-export const DEFECTO = Object.freeze({ pestanas: ['buscar', 'rankings', 'perfil'], inicio: 'inicio' });
+export const MAX = 5;
+export const DEFECTO = Object.freeze({ pestanas: ['rankings', 'perfil', 'avisos'], inicio: 'inicio' });
 const IDS = new Set(OPCIONES.map((o) => o.id));
+const SUSTITUTAS = ['rankings', 'perfil', 'avisos', 'columnas', 'tierlist', 'biblioteca', 'cifras'];
 export const opcion = (id) => (id === 'inicio' ? INICIO : OPCIONES.find((o) => o.id === id) ?? null);
 
 /** Una configuración válida (lo que no lo sea, la de siempre). */
 export function normalizar(c) {
-  const pestanas = [...new Set((Array.isArray(c?.pestanas) ? c.pestanas : []).filter((x) => IDS.has(x)))].slice(0, MAX);
+  // "Buscar" ya no es pestaña (el "+" es el buscador): va la primera sustituta que no esté.
+  let lista = Array.isArray(c?.pestanas) ? [...c.pestanas] : [];
+  const i = lista.indexOf('buscar');
+  if (i >= 0) lista[i] = SUSTITUTAS.find((x) => !lista.includes(x)) ?? null;
+  const pestanas = [...new Set(lista.filter((x) => IDS.has(x)))].slice(0, MAX);
   if (pestanas.length < MIN) return { ...DEFECTO, pestanas: [...DEFECTO.pestanas] };
   const inicio = c?.inicio === 'inicio' || pestanas.includes(c?.inicio) ? c.inicio : 'inicio';
   return { pestanas, inicio };

@@ -17,7 +17,7 @@
 // En las fichas no actúa: allí el gesto es de galeria.js.
 import { SELECCIONABLE, haySeleccion } from './ui.js';
 
-let PRINCIPALES = ['inicio', 'buscar', 'rankings', 'perfil'];
+let PRINCIPALES = ['inicio', 'rankings', 'perfil', 'avisos'];
 const ARRANQUE = 10;          // px antes de decidir la dirección
 const RAPIDO = 0.45;          // px/ms: un gesto rápido termina aunque sea corto
 const DURACION = 240;

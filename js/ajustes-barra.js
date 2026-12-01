@@ -16,8 +16,8 @@ export function previaBarra(c, barra = barraCvj) {
     const o = barra.opcion(id);
     return `<span class="barra-previa-tab${id === c.inicio ? ' al-abrir' : ''}">${icono(o.icono, { tam: 20, color: 'currentColor' })}<small>${esc(o.texto)}</small></span>`;
   });
-  celdas.splice(centro, 0, `<span class="barra-previa-mas">${icono('mas', { tam: 20, color: 'var(--sobre-acento)' })}</span>`);
-  return `<div class="barra-previa" aria-hidden="true">${celdas.join('')}</div>`;
+  // Como en la barra de verdad: dos lados del mismo ancho y el "+" en el centro.
+  return `<div class="barra-previa" aria-hidden="true"><span class="barra-previa-lado">${celdas.slice(0, centro).join('')}</span><span class="barra-previa-mas">${icono('mas', { tam: 20, color: 'var(--sobre-acento)' })}</span><span class="barra-previa-lado">${celdas.slice(centro).join('')}</span></div>`;
 }
 
 export function abrirBarra(barra = barraCvj) {
@@ -35,7 +35,7 @@ export function abrirBarra(barra = barraCvj) {
         const justo = c.pestanas.length <= barra.MIN;
         cont.innerHTML = `
           ${previaBarra(c, barra)}
-          <p class="ajustes-nota">${barra.nota ?? `En el móvil. Inicio y el botón "+" van siempre; elige de ${barra.MIN} a ${barra.MAX} pestañas más y ordénalas arrastrando. En escritorio, la barra lateral no cambia.`}</p>
+          <p class="ajustes-nota">${barra.nota ?? `En el móvil. Inicio y el botón "+" (el buscador) van siempre; elige de ${barra.MIN} a ${barra.MAX} pestañas más y ordénalas arrastrando. En escritorio, la barra lateral no cambia.`}</p>
           <span class="campo-titulo">En la barra</span>
           <ol class="ajb-lista" data-ref="lista">
             <li class="ajb-fila fija">${icono(barra.INICIO.icono, { tam: 20, color: 'currentColor' })}<span>${esc(barra.INICIO.texto)}</span><small>Siempre</small></li>

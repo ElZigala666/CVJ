@@ -23,8 +23,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   - `steam`: inicio de sesión oficial (OpenID 2.0) + GetOwnedGames.
   - `tmdb` (CP): proxy de TMDB con el secreto `TMDB_TOKEN` (Bearer): `buscar` (search/multi, solo
     películas y series; las 8 primeras con su ficha), `ficha` ({id: 'p603'|'s1396'}: es-ES con
-    respaldo en inglés; la guarda en `medios`) y `estrenos` (cron `cp-estrenos` diario: temporadas
-    nuevas de las series de las listas → `cp_estreno()`).
+    respaldo en inglés; la guarda en `medios`), `descubrir` (populares o mejor valoradas: tipo,
+    página, década, género; sin guardar), `generos`, `emparejar` (importar: por id de IMDb exacto o
+    título + año; ≤ 60), `guardar_medios` (ids, ≤ 60) y `estrenos` (cron `cp-estrenos` diario:
+    temporadas nuevas de las series de las listas → `cp_estreno()`).
   - `admin`: gestionar el grupo (crear persona, código nuevo, editar) y el cementerio
     (expulsar, exorcizar, levantar, readmitir, vetar, permitir → `admin_vida()`), las
     apelaciones (`apelaciones` lista con texto, `apelacion_aceptar`, `apelacion_rechazar` →
@@ -250,7 +252,25 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   componente de CVJ: `registrarFuenteTiers('cp', …)` de `js/vistas-perfil.js`; listas
   `cp:{uid}:{todo|pelicula|serie}`; orden en `usuarios.cp_tiers_orden` con claves 'p603'/'s1396';
   la imagen de `js/tier-imagen.js` usa `x.imagen` y `x.franja`), `js/cp/puerta.js` (la puerta del
-  perfil de CVJ), `js/cp/pantallas/*` (cartelera, buscar, ficha, avisos, perfil).
+  perfil de CVJ), `js/cp/pantallas/*` (cartelera, buscar, ficha, avisos, perfil, aldia).
+  Marcar rápido (`js/cp/marcar.js`): en cualquier lista de pósters (Buscar, carteles de la Cartelera,
+  salas y biblioteca de otros), `marcas(m)` = "Vista" y "Quiero verla" de un toque (`<span
+  role="button">` dentro del enlace; delegado en captura), con "Deshacer" (`avisoDeshacer`) y, tras
+  "Vista" sin nota, la fila de letras S-F unos segundos (`mostrarLetras(rect, id)`, fija en `body`:
+  medir el botón ANTES de marcar, que la lista se repinta). Guardar es instantáneo: si el medio aún
+  no está en `medios`, `datos.guardarValoracion` lo asegura por detrás (`datos.alAsegurar`, lo
+  registra `js/cp/tmdb.js`). "Ponerse al día" (`#cp/aldia`, desde la Cartelera y Mi sala): tarjetas
+  de `descubrir` sin lo ya marcado ni lo saltado en la sesión; derecha vista, izquierda no (nada se
+  guarda), arriba quiero verla; botones, flechas del teclado y Deshacer el último. Biblioteca
+  (`js/cp/biblioteca.js`, pestaña "Biblioteca" de Mi sala y de la sala de otro,
+  `#cp/perfil/{id}/biblioteca`): Vistas, Viendo, Quiero ver, La dejé, Favoritas; tipo, buscador y
+  orden; "Sin nota" discreto. Tier list: solo `cuenta_ranking` (interruptor en Valorar); en la mía,
+  la bandeja "Vistas sin nota" (arrastrar a un rango = su letra, `letraANota`; táctil con pulsación
+  larga de 260 ms) y, en Ordenar, cambiar de rango cambia la nota con confirmación (fuente con
+  `entreRangos` + `cambiarRango` en `js/vistas-perfil.js`; CVJ no lo tiene). Importar
+  (`js/cp/importar.js`, Ajustes de CP): Letterboxd (ZIP o CSV: watched, ratings ×2, diary, watchlist;
+  solo los de la raíz del ZIP, no `deleted/` ni `lists/`) e IMDb (CSV de valoraciones o watchlist; sin
+  episodios), emparejar, revisar en una hoja y guardar con `cp_importar()`.
   Ajustes PROPIOS de CP (`js/cp/ajustes.js`, el icono de arriba a la derecha de Mi sala; en
   `usuarios.cp_preferencias`, `js/cp/preferencias.js`): acento (null = el de CVJ; en la sala de otro, su
   acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,
@@ -284,6 +304,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `window.__propuestas`) salen en cualquier escenario menos `vacio`; `window.__fallar = true` simula sin red). CP: catálogo y valoraciones de prueba (sin pósters,
   bloques de color como en el diseño; la función `tmdb` simulada busca en `window.__cpCatalogo`);
   `localStorage['prueba.tmdb'] = 'real'`: la función `tmdb` de verdad (pósters, fondos y fichas reales).
+  En `prueba-importar/` (excluido): un ZIP de Letterboxd y un CSV de IMDb de prueba
+  (`importarArchivos(servicio, [File])` de `js/cp/importar.js`).
   `localStorage['prueba.cp'] = 'no'`: Marcos sin CP; `'mucho'`: más títulos (ids reales) y muchas
   entradas de todos; Iván nunca lo tiene. `prueba-marco.html` (excluido):
   la app en un iframe de 390 px (`?w=&h=`) para capturas de móvil.
@@ -427,7 +449,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `openxbl_uso`.
 
 - CP (migración 051): `usuarios.cp_activo` (sin él no se ve nada de CP en ningún sitio),
-  `cp_tiers_orden` y `cp_preferencias` (migración 053: acento, sala, cabecera, barra, cartelera). `medios` (caché de TMDB, la escribe solo la función: id 'p{tmdb}' película o
+  `cp_tiers_orden` y `cp_preferencias` (migración 053: acento, sala, cabecera, barra, cartelera).
+  `cp_valoraciones.cuenta_ranking` (migración 054; por defecto sí) y `cp_importar(uid, filas)`: guarda
+  lo importado sin avisos (`set_config('cp.importando')`; el disparador `cp_aviso_valoracion_si()` lo
+  salta) y sin tocar lo ya marcado. `medios` (caché de TMDB, la escribe solo la función: id 'p{tmdb}' película o
   's{tmdb}' serie, título, original, año, póster y fondo (rutas), duración o temporadas/episodios,
   dirección o creadores, géneros, sinopsis breve). `cp_valoraciones` (una por persona y medio:
   `estado` viendo | vista | dejada | quiero (películas solo vista/quiero), `favorita`, `nota` 0-10,

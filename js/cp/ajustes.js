@@ -73,6 +73,20 @@ function html() {
           </li>`).join('')}
       </ol>
       ${ocultas.length ? `<div class="ajb-anadir">${ocultas.map((x) => `<button type="button" class="ajb-chip" data-cpa-poner="${x.id}">${icono('mas', { tam: 14, color: 'currentColor' })}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
+    </section>
+    <section class="ajustes-bloque">
+      <span class="campo-titulo">Importar</span>
+      <p class="ajustes-nota">Lo que ya tengas marcado no se toca, y nadie recibe avisos. Antes de guardar, lo revisas.</p>
+      <button type="button" class="enlace-fila" data-cpa-importar="letterboxd">
+        ${icono('instalar', { tam: 20, color: 'var(--acento)' })}
+        <span class="enlace-fila-texto">Importar de Letterboxd<small>El ZIP de Ajustes → Data → Export your data (o sus CSV)</small></span>
+        ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
+      </button>
+      <button type="button" class="enlace-fila" data-cpa-importar="imdb">
+        ${icono('instalar', { tam: 20, color: 'var(--acento)' })}
+        <span class="enlace-fila-texto">Importar de IMDb<small>El CSV de tus valoraciones (o de tu watchlist)</small></span>
+        ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
+      </button>
     </section>`;
 }
 
@@ -126,6 +140,8 @@ export function abrirAjustesCp() {
           return;
         }
         if (t.closest('[data-cpa-elegir]')) { cerrar(true); elegirArte(); return; }
+        const imp = t.closest('[data-cpa-importar]');
+        if (imp) { cerrar(true); import('./importar.js').then((m) => m.abrirImportar(imp.dataset.cpaImportar)); return; }
         if (t.closest('[data-cpa-barra]')) { cerrar(true); setTimeout(() => import('../ajustes-barra.js').then((m) => m.abrirBarra(cfgBarra)), 220); return; }
         const sec = [...p.cartelera];
         const sub = t.closest('[data-cpa-subir], [data-cpa-bajar]');

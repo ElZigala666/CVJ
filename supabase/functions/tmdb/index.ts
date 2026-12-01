@@ -10,6 +10,13 @@
 //         temporadas). No se guardan en la caché.
 //   { "accion": "ficha", "id": "p693134" }   (p = película, s = serie)
 //       → { medio } y lo guarda en la tabla medios (la caché que lee la app).
+//   { "accion": "descubrir", "tipo": "pelicula"|"serie", "orden": "populares"|"mejores",
+//     "pagina": 1, "decada": 1990 | null, "genero": 18 | null }
+//       → { resultados: [medio…], paginas } ("Ponerse al día"; no se guardan)
+//   { "accion": "generos" }   → { pelicula: [{id, nombre}], serie: [...] }
+//   { "accion": "emparejar", "filas": [{ imdb?, titulo?, anio?, tipo? }] }   (importar; ≤ 60)
+//       → { resultados: [medio | null] } en el mismo orden
+//   { "accion": "guardar_medios", "ids": ["p603", ...] }   (≤ 60) → los guarda en medios
 //   { "accion": "estrenos" }   (tarea cp-estrenos, cada día)
 //       → revisa las series de las listas y avisa de las temporadas nuevas (cp_estreno()).
 // Todo en español (es-ES), con el título original y la sinopsis en inglés de respaldo.
@@ -202,6 +209,117 @@ async function buscar(texto: string): Promise<Obj> {
   return { resultados };
 }
 
+// -----------------------------------------------------------------------------
+// Ponerse al día: populares y mejor valoradas (con filtros), sin ficha (rápido)
+// -----------------------------------------------------------------------------
+function basico(x: Obj, peli: boolean): Obj {
+  return {
+    id: `${peli ? "p" : "s"}${x.id}`,
+    tipo: peli ? "pelicula" : "serie",
+    tmdb_id: x.id,
+    titulo: limpio(peli ? x.title : x.name) ?? limpio(peli ? x.original_title : x.original_name) ?? "Sin título",
+    titulo_original: limpio(peli ? x.original_title : x.original_name),
+    anio: anioDe(peli ? x.release_date : x.first_air_date),
+    poster: x.poster_path ?? null,
+    fondo: x.backdrop_path ?? null,
+    duracion: null, temporadas: null, episodios: null, direccion: null,
+    generos: [], sinopsis: breve(x.overview),
+    parcial: true,
+  };
+}
+
+async function descubrir(c: Obj): Promise<Obj> {
+  const peli = c.tipo !== "serie";
+  const pagina = String(Math.min(500, Math.max(1, Number(c.pagina) || 1)));
+  const p: Record<string, string> = {
+    language: "es-ES", include_adult: "false", page: pagina,
+    sort_by: c.orden === "mejores" ? "vote_average.desc" : "popularity.desc",
+    "vote_count.gte": c.orden === "mejores" ? (peli ? "2000" : "800") : "150",
+  };
+  const decada = Number(c.decada);
+  if (decada >= 1900 && decada <= 2030) {
+    const campo = peli ? "primary_release_date" : "first_air_date";
+    p[`${campo}.gte`] = `${decada}-01-01`;
+    p[`${campo}.lte`] = `${decada + 9}-12-31`;
+  }
+  if (Number(c.genero) > 0) p.with_genres = String(Number(c.genero));
+  // Series: sin los programas de entrevistas, noticias ni realities.
+  if (!peli) p.without_genres = "10763,10767,10764";
+  const r = await tmdb(peli ? "/discover/movie" : "/discover/tv", p);
+  return { resultados: (r.results ?? []).filter((x: Obj) => x.poster_path).map((x: Obj) => basico(x, peli)), paginas: Math.min(500, r.total_pages ?? 1) };
+}
+
+async function listaGeneros(): Promise<Obj> {
+  const [p, s] = await Promise.all([tmdb("/genre/movie/list", { language: "es-ES" }), tmdb("/genre/tv/list", { language: "es-ES" })]);
+  const fuera = new Set([10763, 10767, 10764, 10766]);
+  const map = (l: Obj[]) => l.filter((g) => !fuera.has(g.id)).map((g) => ({ id: g.id, nombre: GENEROS[g.name] ?? g.name }));
+  return { pelicula: map(p.genres ?? []), serie: map(s.genres ?? []) };
+}
+
+// -----------------------------------------------------------------------------
+// Importar (Letterboxd, IMDb): emparejar con TMDB y guardar los medios de golpe
+// -----------------------------------------------------------------------------
+const normal = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+async function emparejarUna(f: Obj): Promise<Obj | null> {
+  const imdb = String(f.imdb ?? "").match(/^tt\d{5,10}$/)?.[0];
+  if (imdb) {
+    const r = await tmdb(`/find/${imdb}`, { external_source: "imdb_id", language: "es-ES" });
+    const m = r.movie_results?.[0];
+    if (m) return basico(m, true);
+    const t = r.tv_results?.[0];
+    if (t) return basico(t, false);
+  }
+  const titulo = String(f.titulo ?? "").trim().slice(0, 120);
+  if (!titulo) return null;
+  const anio = Number(f.anio) || null;
+  const serie = f.tipo === "serie";
+  const buscarEn = async (peli: boolean, conAnio: boolean) => {
+    const p: Record<string, string> = { query: titulo, language: "es-ES", include_adult: "false" };
+    if (conAnio && anio) p[peli ? "year" : "first_air_date_year"] = String(anio);
+    const r = await tmdb(peli ? "/search/movie" : "/search/tv", p);
+    return (r.results ?? []) as Obj[];
+  };
+  for (const peli of serie ? [false, true] : [true, false]) {
+    let l = await buscarEn(peli, true);
+    if (!l.length && anio) l = await buscarEn(peli, false);
+    if (!l.length) continue;
+    // El que coincide en título (español u original) y año; si no, el primero con el año más cercano.
+    const n = normal(titulo);
+    const fecha = (x: Obj) => anioDe(peli ? x.release_date : x.first_air_date);
+    const exacto = l.find((x) => [x.title, x.original_title, x.name, x.original_name].filter(Boolean).some((t: string) => normal(t) === n) && (!anio || Math.abs((fecha(x) ?? 0) - anio) <= 1));
+    const elegido = exacto ?? (anio ? l.find((x) => Math.abs((fecha(x) ?? 0) - anio) <= 1) : l[0]);
+    if (elegido) return basico(elegido, peli);
+  }
+  return null;
+}
+
+async function enLotes<T, R>(lista: T[], n: number, fn: (x: T) => Promise<R>): Promise<R[]> {
+  const salida: R[] = new Array(lista.length);
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, lista.length) }, async () => {
+    while (i < lista.length) { const k = i++; salida[k] = await fn(lista[k]); }
+  }));
+  return salida;
+}
+
+async function emparejar(filas: unknown): Promise<Obj> {
+  const lista = Array.isArray(filas) ? filas.slice(0, 60) : [];
+  const resultados = await enLotes(lista as Obj[], 8, (f) => emparejarUna(f).catch(() => null));
+  return { resultados };
+}
+
+async function guardarMedios(ids: unknown): Promise<Obj> {
+  const lista = [...new Set((Array.isArray(ids) ? ids : []).map(String))].slice(0, 60);
+  const filas = await enLotes(lista, 8, (id) => { const { tipo, tmdbId } = partirId(id); return fichaTmdb(tipo, tmdbId).catch(() => null); });
+  const buenas = filas.filter(Boolean) as Obj[];
+  if (buenas.length) {
+    const { error } = await sb.from("medios").upsert(buenas, { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  return { guardados: buenas.map((m) => m.id), medios: buenas };
+}
+
 async function ficha(id: unknown): Promise<Obj> {
   const { tipo, tmdbId } = partirId(id);
   const fila = await fichaTmdb(tipo, tmdbId);
@@ -252,6 +370,14 @@ Deno.serve(async (req) => {
         return json(await ficha(cuerpo.id));
       case "estrenos":
         return json(await estrenos());
+      case "descubrir":
+        return json(await descubrir(cuerpo));
+      case "generos":
+        return json(await listaGeneros());
+      case "emparejar":
+        return json(await emparejar(cuerpo.filas));
+      case "guardar_medios":
+        return json(await guardarMedios(cuerpo.ids));
       default:
         throw new ErrorPublico("Acción desconocida");
     }

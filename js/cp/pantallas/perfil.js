@@ -11,28 +11,33 @@ import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
 import { botonCvj } from '../piezas.js';
-import { htmlTiersCp } from '../tiers.js';
+import { htmlTiersCp, bandeja } from '../tiers.js';
+import { montarBiblioteca } from '../biblioteca.js';
 import * as prefs from '../preferencias.js';
 import { urlFondo } from '../tmdb.js';
 import { esc, poster, rutaMedio, tituloSeccion, visto } from '../ui.js';
+import { marcas } from '../marcar.js';
 
 let filtro = 'todo'; // de la tier list, mientras la app está abierta
 
 const inicialDe = (u) => esc(u?.inicial || u?.nombre?.[0] || '?');
 
-function carrusel(ms, { clave, pie = null, franja = true } = {}) {
+function carrusel(ms, { clave, pie = null, franja = true, conMarcas = false } = {}) {
   return `<div class="cp-carrusel" data-scroll="${esc(clave)}">${ms.map((m) => `
     <a class="cp-mini" href="${rutaMedio(m.medio ?? m)}" data-k="${esc(clave)}-${esc((m.medio ?? m).id)}">
       ${poster(m.medio ?? m, { ancho: 96, clase: 'cp-poster-mini', franja })}
+      ${conMarcas ? marcas(m.medio ?? m, { clase: 'en-poster' }) : ''}
       ${pie ? `<span class="cp-mini-pie">${pie(m)}</span>` : ''}
     </a>`).join('')}</div>`;
 }
 
 export function render(el, { params }) {
   const yo = usuarioActual();
-  const id = params[1] && !['tiers', 'quiero', 'viendo'].includes(params[1]) ? params[1] : yo.id;
+  const id = params[1] && !['tiers', 'quiero', 'viendo', 'biblioteca'].includes(params[1]) ? params[1] : yo.id;
   const esMio = id === yo.id;
   let primera = true;
+  let pestana = params[2] === 'biblioteca' ? 'biblioteca' : 'sala';
+  const bib = { caja: null, quitar: null };
 
   const pintar = () => {
     const u = datos.usuario(id);
@@ -103,11 +108,18 @@ export function render(el, { params }) {
             <div>${g.media != null ? `<b>${formatearNota(g.media)}${chipLetra(notaALetra(g.media), 'md2')}</b>` : '<b>—</b>'}<small>Nota media</small></div>
           </div>
         </section>
-        <div class="cp-perfil-cuerpo">
+        <div class="cp-perfil-pestanas">
+          <div class="cp-segmentado" role="tablist" aria-label="Sala">
+            ${[['sala', esMio ? 'Mi sala' : 'Su sala'], ['biblioteca', 'Biblioteca']].map(([v, t]) => `<button type="button" role="tab" class="${pestana === v ? 'activo' : ''}" aria-selected="${pestana === v}" data-cp-ppestana="${v}">${t}</button>`).join('')}
+          </div>
+          ${esMio ? `<a class="cp-aldia-atajo" href="#cp/aldia">${icono('vista', { tam: 18, color: 'currentColor' })}<span>Ponerse al día</span></a>` : ''}
+        </div>
+        ${pestana === 'biblioteca' ? '<div class="cp-biblioteca" data-propio data-k="bib"></div>' : `<div class="cp-perfil-cuerpo">
           <div class="cp-perfil-col">
             ${comunes}
             <section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
               ${tituloSeccion(esMio ? 'Mi tier list' : 'Su tier list')}
+              ${esMio ? bandeja(id) : ''}
               <div class="cp-segmentado" role="tablist" aria-label="Qué enseñar">
                 ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="${filtro === v ? 'activo' : ''}" aria-selected="${filtro === v}" data-cp-tfiltro="${v}">${t}</button>`).join('')}
               </div>
@@ -116,22 +128,26 @@ export function render(el, { params }) {
             </section>
           </div>
           <div class="cp-perfil-col">
-            ${viendo.length ? `<section class="cp-seccion" id="cp-viendo">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: String(viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
+            ${viendo.length ? `<section class="cp-seccion" id="cp-viendo">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: String(viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', conMarcas: !esMio, pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
             <section class="cp-seccion">
               ${tituloSeccion(`${sus} películas favoritas`, { icono: 'favorita', extra: String(favPelis.length) })}
-              ${favPelis.length ? carrusel(favPelis, { clave: 'cp-fp' }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una película para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
+              ${favPelis.length ? carrusel(favPelis, { clave: 'cp-fp', conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una película para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
             </section>
             <section class="cp-seccion">
               ${tituloSeccion(`${sus} series favoritas`, { icono: 'favorita', extra: String(favSeries.length) })}
-              ${favSeries.length ? carrusel(favSeries, { clave: 'cp-fs', franja: false }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una serie para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
+              ${favSeries.length ? carrusel(favSeries, { clave: 'cp-fs', franja: false, conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una serie para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
             </section>
             <section class="cp-seccion" id="cp-quiere">
               ${tituloSeccion(esMio ? 'Quiero ver' : 'Quiere ver', { icono: 'quiero', extra: String(quiere.length) })}
-              ${quiere.length ? carrusel(quiere, { clave: 'cp-quiere' }) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
+              ${quiere.length ? carrusel(quiere, { clave: 'cp-quiere', conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
             </section>
           </div>
-        </div>
+        </div>`}
       </div>`));
+    // Biblioteca: la pinta js/cp/biblioteca.js (con su buscador y filtros).
+    const caja = el.querySelector('.cp-biblioteca');
+    if (caja && caja !== bib.caja) { bib.quitar?.(); bib.caja = caja; bib.quitar = montarBiblioteca(caja, id); }
+    if (!caja && bib.caja) { bib.quitar?.(); bib.caja = null; bib.quitar = null; }
     // #cp/perfil/{id}/tiers: directamente en su tier list.
     const ancla = { tiers: '#cp-tiers', quiero: '#cp-quiere', viendo: '#cp-viendo' }[params[2]];
     if (primera && ancla) requestAnimationFrame(() => el.querySelector(ancla)?.scrollIntoView({ block: 'start' }));
@@ -141,6 +157,8 @@ export function render(el, { params }) {
   const clic = (e) => {
     if (e.target.closest('[data-cp-atras]')) { volver('#cp'); return; }
     if (e.target.closest('[data-cp-ajustes]')) { import('../ajustes.js').then((m) => m.abrirAjustesCp()); return; }
+    const pp = e.target.closest('[data-cp-ppestana]');
+    if (pp) { pestana = pp.dataset.cpPpestana; pintar(); return; }
     const f = e.target.closest('[data-cp-tfiltro]');
     if (f) { filtro = f.dataset.cpTfiltro; pintar(); return; }
     clicTiers(e);
@@ -151,7 +169,7 @@ export function render(el, { params }) {
   pintar();
   const quitar = datos.suscribir(pintar);
   const quitarCvj = cvj.suscribir(pintar);
-  return () => { quitar(); quitarCvj(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); };
+  return () => { quitar(); quitarCvj(); bib.quitar?.(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); };
 }
 
 /** La cabecera de la sala: el telón (por defecto), el fondo de una película o serie, o lisa. */

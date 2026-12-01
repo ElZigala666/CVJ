@@ -36,6 +36,7 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
     nota: antes?.nota != null ? Number(antes.nota) : null,
     resena: antes?.resena ?? '',
     temporada: antes?.temporada ?? null,
+    cuenta: antes?.cuenta_ranking !== false,
     modo: leerModo(),
     guardando: false,
     confirmandoQuitar: false,
@@ -76,6 +77,10 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
           <div class="cp-val-pie"><span data-ref="pista"></span><button type="button" class="enlace-discreto" data-accion="quitar-nota">Quitar nota</button></div>
         </div>
         <button type="button" class="cp-val-favorita" data-accion="favorita" aria-pressed="false">${icono('favorita', { tam: 20, color: 'currentColor' })}<span>Es una de mis favoritas</span></button>
+        <label class="interruptor cp-val-cuenta" data-ref="bloque-cuenta">
+          <input type="checkbox" data-cuenta${s.cuenta ? ' checked' : ''}>
+          <span class="interruptor-texto"><strong>Contar en mi tier list</strong><small>Si no, se queda en tu biblioteca pero no sale en la tier list.</small></span>
+        </label>
         <div class="cp-val-resena" data-ref="bloque-resena">
           <label for="cp-resena" class="cp-val-titulo">Reseña corta <span>(opcional)</span></label>
           <textarea id="cp-resena" rows="2" maxlength="${MAX_RESENA}" placeholder="Una o dos frases para el grupo">${esc(s.resena)}</textarea>
@@ -107,6 +112,7 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
         $('[data-ref="bloque-nota"]').hidden = quiero;
         $('[data-ref="bloque-resena"]').hidden = quiero;
         $('[data-accion="favorita"]').hidden = quiero;
+        $('[data-ref="bloque-cuenta"]').hidden = quiero;
         $('[data-ref="titulo-nota"]').innerHTML = s.estado === 'viendo' ? 'Tu nota <span>(provisional)</span>' : 'Tu nota';
         for (const b of cuerpo.querySelectorAll('[data-modo]')) b.classList.toggle('activo', b.dataset.modo === s.modo);
         $('[data-panel="nota"]').hidden = s.modo !== 'nota';
@@ -153,6 +159,7 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
           nota: quiero ? null : s.nota,
           resena: quiero ? null : (resena.value.trim() || null),
           temporada: m.tipo === 'serie' && (s.estado === 'viendo' || s.estado === 'dejada') ? s.temporada : null,
+          cuenta_ranking: s.cuenta,
         };
         // Las valoraciones apuntan a la tabla medios: primero, que esté (la guarda la función).
         if (!datos.enTabla(medioId)) {
@@ -196,6 +203,7 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
       });
       slider.addEventListener('input', () => { s.nota = redondear(slider.value); pintarNota(); });
       resena.addEventListener('input', pintarContador);
+      $('[data-cuenta]').addEventListener('change', (e) => { s.cuenta = e.target.checked; });
       pintar();
       pintarContador();
     },

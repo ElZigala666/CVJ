@@ -267,15 +267,29 @@ document.addEventListener('pointerdown', (e) => {
   if (!it || (e.pointerType === 'mouse' && e.button !== 0)) return;
   e.preventDefault();
   const r = it.getBoundingClientRect();
-  arrastre = { it, caja: it.parentElement, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId, movido: false };
+  arrastre = { it, caja: it.parentElement, siguiente: it.nextSibling, dx: e.clientX - r.left, dy: e.clientY - r.top, id: e.pointerId, movido: false };
   it.classList.add('arrastrando');
   try { it.setPointerCapture(e.pointerId); } catch { /* nada */ }
   try { navigator.vibrate?.(10); } catch { /* nada */ }
 });
 document.addEventListener('pointermove', (e) => {
   if (!arrastre || e.pointerId !== arrastre.id) return;
-  const { it, caja } = arrastre;
-  // ¿Sobre qué hermano está el dedo? (solo dentro de su rango)
+  const { it } = arrastre;
+  // Fuentes que lo permiten (CP): también a otro rango (cambia la nota, con confirmación).
+  let caja = it.parentElement;
+  if (fuenteDe(ordenando)?.entreRangos) {
+    const otra = [...it.closest('.tiers').querySelectorAll('.tier-juegos[data-rango]')].find((c) => {
+      const r = c.getBoundingClientRect();
+      return e.clientY >= r.top && e.clientY <= r.bottom;
+    });
+    if (otra && otra !== caja) {
+      const vacio = otra.querySelector(':scope > .tier-vacio');
+      otra.insertBefore(it, vacio ?? null);
+      caja = otra;
+      arrastre.movido = true;
+    }
+  }
+  // ¿Sobre qué hermano está el dedo? (dentro de su rango)
   const hermanos = [...caja.querySelectorAll(':scope > .tier-item')].filter((x) => x !== it);
   let destino = null;
   let antes = true;
@@ -298,11 +312,22 @@ document.addEventListener('pointermove', (e) => {
 });
 const soltarArrastre = (e) => {
   if (!arrastre || (e && e.pointerId !== arrastre.id)) return;
-  const { it, caja, movido } = arrastre;
+  const { it, caja, siguiente, movido } = arrastre;
   arrastre = null;
   it.classList.remove('arrastrando');
   it.style.transform = '';
-  if (movido) guardarOrden({ [caja.dataset.rango]: [...caja.querySelectorAll(':scope > .tier-item[data-orden]')].map((x) => x.dataset.orden) });
+  if (!movido) return;
+  const claves = (c) => [...c.querySelectorAll(':scope > .tier-item[data-orden]')].map((x) => x.dataset.orden);
+  const nueva = it.parentElement;
+  const f = fuenteDe(ordenando);
+  if (nueva !== caja && f?.cambiarRango) {
+    f.cambiarRango({
+      clave: it.dataset.orden, de: caja.dataset.rango, a: nueva.dataset.rango, claves: claves(nueva), clavesDe: claves(caja),
+      deshacer: () => { caja.insertBefore(it, siguiente?.parentElement === caja ? siguiente : null); },
+    });
+    return;
+  }
+  guardarOrden({ [caja.dataset.rango]: claves(caja) });
 };
 document.addEventListener('pointerup', soltarArrastre);
 document.addEventListener('pointercancel', soltarArrastre);

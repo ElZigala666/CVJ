@@ -20,9 +20,10 @@ import * as buscar from './pantallas/buscar.js';
 import * as ficha from './pantallas/ficha.js';
 import * as avisos from './pantallas/avisos.js';
 import * as perfil from './pantallas/perfil.js';
+import * as aldia from './pantallas/aldia.js';
 
-const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil };
-const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala' };
+const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil, aldia };
+const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día' };
 
 let ultimoRefresco = 0;
 
@@ -85,7 +86,7 @@ export function render(el, { params = [] } = {}) {
   const activa = activaDe(sub, params);
   el.classList.add('cp-pantalla');
   el.innerHTML = `
-    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
+    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ' sin-barra-cp es-aldia' : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
       <aside class="cp-lateral" data-ref="lateral">${lateral(activa)}</aside>
       <div class="cp-contenido" data-ref="contenido"></div>
       <nav class="cp-barra" data-ref="barra" aria-label="CP">${barra(activa)}</nav>

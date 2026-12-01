@@ -9,6 +9,7 @@ import * as tmdb from '../tmdb.js';
 import { cabecera } from '../piezas.js';
 import { esc, poster, metaMedio, chipTipo, rutaMedio, visto, tituloSeccion } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
+import { marcas } from '../marcar.js';
 
 let ultimo = { texto: '', filtro: 'todo', resultados: [] }; // se recuerda mientras la app está abierta
 
@@ -35,6 +36,7 @@ function fila(m, valorar) {
           ${opinion(m)}
         </span>
       </a>
+      ${marcas(m)}
       <button type="button" class="cp-busq-mas" data-cp-valorar-id="${esc(m.id)}" aria-label="Valorar ${esc(m.titulo)}">${icono('mas', { tam: 22, color: 'var(--acento-base)' })}</button>
     </li>`;
 }

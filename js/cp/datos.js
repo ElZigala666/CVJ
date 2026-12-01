@@ -160,10 +160,14 @@ export function recordarMedio(m) {
   parciales.set(m.id, m);
 }
 /** Ya guardado en la tabla (la función tmdb lo hace al pedir la ficha). */
-export function medioGuardado(m) {
-  if (!m?.id) return;
-  parciales.delete(m.id);
-  estado.medios = [...estado.medios.filter((x) => x.id !== m.id), m];
+export function medioGuardado(m) { mediosGuardados([m]); }
+/** Varios a la vez (importar): un solo repintado. */
+export function mediosGuardados(lista) {
+  const buenos = (lista ?? []).filter((m) => m?.id);
+  if (!buenos.length) return;
+  const ids = new Set(buenos.map((m) => m.id));
+  for (const id of ids) parciales.delete(id);
+  estado.medios = [...estado.medios.filter((x) => !ids.has(x.id)), ...buenos];
   avisar();
 }
 
@@ -171,6 +175,11 @@ export function medioGuardado(m) {
 // Escritura
 // ---------------------------------------------------------------------------
 const comprobar = (r) => { if (r?.error) throw r.error; return r; };
+
+// Marcar tiene que ser instantáneo: se ve al momento y, por detrás, si el medio aún no está en
+// la tabla medios (viene de Buscar o de "Ponerse al día"), se guarda primero (js/cp/tmdb.js).
+let asegurarMedio = null;
+export const alAsegurar = (fn) => { asegurarMedio = fn; };
 
 async function optimista(aplicar, guardar, onError, mensaje) {
   const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos };
@@ -202,7 +211,7 @@ export function guardarValoracion(uid, medioId, cambios, onError) {
   const antes = miValoracion(uid, medioId);
   const fila = {
     id: antes?.id ?? crypto.randomUUID(), usuario_id: uid, medio_id: medioId,
-    estado: null, favorita: false, nota: null, resena: null, temporada: null,
+    estado: null, favorita: false, nota: null, resena: null, temporada: null, cuenta_ranking: true,
     creado_en: antes?.creado_en ?? ahora, estado_en: antes?.estado_en ?? ahora,
     ...(antes ?? {}), ...cambios, actualizado_en: ahora,
   };
@@ -212,8 +221,9 @@ export function guardarValoracion(uid, medioId, cambios, onError) {
   return optimista(
     (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
     async (sb) => {
-      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en } = fila;
-      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en }, { onConflict: 'usuario_id,medio_id' }));
+      if (!indices.medios.has(medioId) && asegurarMedio) await asegurarMedio(medioId);
+      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking } = fila;
+      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false }, { onConflict: 'usuario_id,medio_id' }));
     },
     onError,
     'No se ha podido guardar. Se ha deshecho el cambio.',
@@ -246,6 +256,17 @@ export function reaccionar(uid, valoracionId, tipo, onError) {
     onError,
     'No se ha podido guardar la reacción.',
   );
+}
+
+/** Importar (Letterboxd, IMDb): filas { medio_id, estado, nota, estado_en } ya con su medio en la
+ * tabla. Lo que ya estaba marcado no se toca y no avisa a nadie. → cuántas se han guardado. */
+export async function importar(uid, filas) {
+  const r = await fetch(`${SUPABASE_URL}rpc/cp_importar`, {
+    method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_usuario: uid, p_filas: filas }), signal: cvj.senalConLimite(60000),
+  });
+  if (!r.ok) throw new Error(`Importar: ${r.status}`);
+  return Number(await r.json()) || 0;
 }
 
 /** Todos mis avisos de CP leídos (y el agrupado de CVJ, "Novedades en CP"). */

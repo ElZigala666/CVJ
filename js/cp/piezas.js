@@ -9,6 +9,7 @@ import { abrirHoja } from '../hoja.js';
 import { REACCIONES, reaccion } from '../social.js';
 import * as datos from './datos.js';
 import { marquesina, esc, poster, matriz, verbo, rutaMedio, rutaPerfil, tipoTexto, cuando, avatares, ESTADOS } from './ui.js';
+import { marcas } from './marcar.js';
 
 /** "‹ CVJ": vuelve a la pantalla de CVJ desde la que se entró (js/app.js). */
 export const botonCvj = (clase = '') => `
@@ -88,6 +89,7 @@ export function tarjetaQuiero({ medio: m, quienes }) {
   return `
     <a class="cp-quiero" href="${rutaMedio(m)}" data-k="q-${esc(m.id)}">
       ${poster(m, { ancho: 128, clase: 'cp-poster-quiero' })}
+      ${marcas(m, { clase: 'en-poster' })}
       ${m.tipo === 'serie' ? '<span class="cp-sello-serie">Serie</span>' : ''}
       <span class="cp-quiero-pie">${avatares(quienes, 20, 3)}<small>${quienes.length} ${quienes.length === 1 ? 'quiere' : 'quieren'}</small></span>
     </a>`;

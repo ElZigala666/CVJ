@@ -34,9 +34,36 @@ export async function ficha(id, signal) {
 }
 
 /** Que esté en la tabla medios antes de valorarlo (las valoraciones apuntan a ella). */
+const pidiendo = new Map();
 export async function asegurar(id) {
   if (datos.enTabla(id)) return datos.medio(id);
-  return ficha(id);
+  if (!pidiendo.has(id)) pidiendo.set(id, ficha(id).finally(() => pidiendo.delete(id)));
+  return pidiendo.get(id);
+}
+datos.alAsegurar(asegurar);
+
+/** "Ponerse al día": populares o mejor valoradas (tipo, orden, pagina, decada, genero). */
+export async function descubrir(op, signal) {
+  const d = await llamar({ accion: 'descubrir', ...op }, signal);
+  for (const m of d?.resultados ?? []) datos.recordarMedio(m);
+  return { resultados: d?.resultados ?? [], paginas: d?.paginas ?? 1 };
+}
+
+let generosPromesa = null;
+/** Géneros de TMDB en español: { pelicula: [{id, nombre}], serie: [...] } (una vez). */
+export const generos = () => (generosPromesa ??= llamar({ accion: 'generos' }).catch((e) => { generosPromesa = null; throw e; }));
+
+/** Importar: emparejar filas { imdb?, titulo?, anio?, tipo? } (de 60 en 60) → [medio | null]. */
+export async function emparejar(filas, signal) {
+  const d = await llamar({ accion: 'emparejar', filas }, signal);
+  return d?.resultados ?? [];
+}
+
+/** Importar: guardar en la tabla medios (de 60 en 60). → ids guardados. */
+export async function guardarMedios(ids, signal) {
+  const d = await llamar({ accion: 'guardar_medios', ids }, signal);
+  datos.mediosGuardados(d?.medios ?? []);
+  return d?.guardados ?? [];
 }
 
 // Tamaños de image.tmdb.org: pósters w92…w780, fondos w300…w1280.

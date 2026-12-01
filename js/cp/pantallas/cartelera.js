@@ -13,6 +13,7 @@ import * as cvj from '../../datos.js';
 import * as prefs from '../preferencias.js';
 import { cabecera, entrada, tarjetaQuiero } from '../piezas.js';
 import { tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
+import { marcas } from '../marcar.js';
 
 const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
 let cuantas = 0; // "Ver más" de Ahora en el grupo (las de más), mientras la app está abierta
@@ -74,6 +75,7 @@ function juntos(yoId) {
 const cartel = (m, pie, { clave, extra = '' } = {}) => `
   <a class="cp-quiero cp-cartel" href="${rutaMedio(m)}" data-k="${esc(clave)}-${esc(m.id)}">
     ${poster(m, { ancho: 128, clase: 'cp-poster-quiero', franja: true })}
+    ${marcas(m, { clase: 'en-poster' })}
     ${extra}
     <span class="cp-quiero-pie">${pie}</span>
   </a>`;
@@ -152,6 +154,11 @@ export function render(el, { yo }) {
           <div><small>Sala del grupo</small><h1>Cartelera</h1></div>
           <dl><div><dt>${vistos.length}</dt><dd>${vistos.length === 1 ? 'entrada' : 'entradas'}</dd></div><div><dt>${personas}</dt><dd>${personas === 1 ? 'persona' : 'personas'} en la sala</dd></div></dl>
         </div>
+        <a class="cp-aldia-entrada" href="#cp/aldia">
+          ${icono('vista', { tam: 22, color: 'currentColor' })}
+          <span><strong>Ponerse al día</strong><small>Marca de un vistazo lo que ya has visto</small></span>
+          ${icono('adelante', { tam: 18, color: 'currentColor' })}
+        </a>
         ${vacio ? `
           <div class="cp-vacio">
             ${marquesina('xl')}

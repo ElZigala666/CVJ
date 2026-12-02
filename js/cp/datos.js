@@ -12,7 +12,7 @@ import { usuarioActual } from '../sesion.js';
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
 
-const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [] };
+const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [] };
 let indices = construir(estado);
 let cargadoPara = null; // usuario de la copia en memoria
 let frescos = false;
@@ -58,7 +58,7 @@ function leerCache(uid) {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
     if (c?.uid !== uid) return false;
-    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [] });
+    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [] });
     return true;
   } catch { return false; }
 }
@@ -84,7 +84,7 @@ function prepararPara(uid) {
   if (cargadoPara === uid) return;
   cargadoPara = uid;
   frescos = false;
-  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [] });
+  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [] });
   indices = construir(estado);
 }
 
@@ -96,15 +96,16 @@ export function refrescar() {
   if (cargando) return cargando;
   cargando = (async () => {
     try {
-      const [medios, valoraciones, reacciones, avisos] = await Promise.all([
+      const [medios, valoraciones, reacciones, avisos, sagas] = await Promise.all([
         leer('medios', '&order=id'),
         leer('cp_valoraciones', '&order=id'),
         leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
         leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
+        leer('cp_sagas', '&order=id').catch(() => estado.sagas), // no es esencial
       ]);
       if (cargadoPara !== uid) return;
       const antes = JSON.stringify(estado);
-      Object.assign(estado, { medios, valoraciones, reacciones, avisos });
+      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas });
       frescos = true;
       fallo = false;
       if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
@@ -137,6 +138,12 @@ export const usuario = (id) => cvj.usuario(id);
 export const cpActivo = (id) => cvj.usuario(id)?.cp_activo === true;
 
 export const medio = (id) => indices.medios.get(id) ?? parciales.get(id) ?? null;
+export const saga = (id) => estado.sagas.find((x) => x.id === id) ?? null;
+export function sagaGuardada(g) {
+  if (!g?.id) return;
+  estado.sagas = [...estado.sagas.filter((x) => x.id !== g.id), g];
+  avisar();
+}
 export const enTabla = (id) => indices.medios.has(id);
 export const valoracionesDe = (medioId) => indices.porMedio.get(medioId) ?? [];
 export const valoracionesDeUsuario = (uid) => indices.porUsuario.get(uid) ?? [];

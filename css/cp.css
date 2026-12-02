@@ -468,6 +468,23 @@ body.cp-arrastrando { cursor: grabbing; }
 .tier-juegos:has(.tier-item, .cp-hueco) > .tier-vacio { display: none; }
 .cp-val-cuenta { margin-top: -4px; }
 
+/* La saga de una película, al final de su ficha */
+.cp-saga-lista { list-style: none; margin: 0; padding: 0; }
+.cp-saga-parte { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; }
+.cp-saga-parte.esta { background: var(--cp-fila); }
+.cp-saga-parte > a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.cp-saga-parte.sin-ver > a { opacity: .5; }
+.cp-saga-texto { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.cp-saga-texto strong { font-family: var(--fuente-titulos); font-size: 15px; line-height: 1.2; }
+.cp-saga-texto small { font-size: 12px; color: var(--cp-texto-2); }
+.cp-saga-notas { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--cp-texto-2); }
+.cp-saga-notas > span { display: inline-flex; align-items: center; gap: 4px; }
+.cp-saga-notas b { color: var(--cp-crema); }
+.cp-vista-boton {
+  flex: 0 0 auto; height: 44px; padding: 0 14px; border-radius: 14px; display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255, 236, 210, .1); font-size: 14px; font-weight: 700; cursor: pointer;
+}
+
 /* Importar (Letterboxd, IMDb): progreso y revisión */
 .cpi { display: flex; flex-direction: column; gap: 12px; }
 .cpi-progreso { display: flex; flex-direction: column; gap: 10px; padding: 20px 0; }
@@ -919,6 +936,7 @@ body.cp-arrastrando { cursor: grabbing; }
   .cp-ficha-acciones::after { content: ''; order: 9; flex-basis: 100%; }
   .cp-ficha-sinopsis, .cp-ficha-generos { grid-column: 2; margin-left: 0; margin-right: 0; max-width: 640px; }
   .cp-ficha-vistos { padding: 120px 0 0; }
+  .cp-saga { grid-column: 1 / -1; padding: 0; max-width: 760px; }
 
   /* Mi sala: dos columnas */
   .cp-perfil { margin: 0 -32px; }

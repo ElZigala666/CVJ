@@ -49,6 +49,13 @@ export async function descubrir(op, signal) {
   return { resultados: d?.resultados ?? [], paginas: d?.paginas ?? 1 };
 }
 
+/** Una saga (colección oficial de TMDB): { id, nombre, partes } en orden de estreno. */
+export async function saga(id) {
+  const d = await llamar({ accion: 'saga', id });
+  if (d?.saga) datos.sagaGuardada(d.saga);
+  return d?.saga ?? null;
+}
+
 let generosPromesa = null;
 /** Géneros de TMDB en español: { pelicula: [{id, nombre}], serie: [...] } (una vez). */
 export const generos = () => (generosPromesa ??= llamar({ accion: 'generos' }).catch((e) => { generosPromesa = null; throw e; }));

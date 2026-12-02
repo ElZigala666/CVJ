@@ -23,6 +23,9 @@ export function marcas(m, { clase = '' } = {}) {
   return `<span class="cp-marcas ${clase}">${b('vista', vista, 'vista', vista ? 'Vista (quitar)' : 'La he visto')}${b('quiero', quiero, 'quiero', quiero ? 'En Quiero ver (quitar)' : 'Quiero verla')}</span>`;
 }
 
+/** Solo "Vista", con su texto (las películas de una saga que no he visto). */
+export const botonVista = (id) => `<span role="button" tabindex="0" class="cp-vista-boton" data-cp-marcar="vista" data-medio="${esc(id)}" aria-label="La he visto">${icono('vista', { tam: 18, color: 'currentColor' })}Vista</span>`;
+
 const copia = (v) => (v ? { estado: v.estado, favorita: v.favorita, nota: v.nota, resena: v.resena, temporada: v.temporada, cuenta_ranking: v.cuenta_ranking } : null);
 
 /** Volver a como estaba (antes = copia o null si no había nada). */

@@ -11,6 +11,7 @@ import * as tmdb from '../tmdb.js';
 import { botonCvj, entrada } from '../piezas.js';
 import { esc, poster, chipTipo, metaMedio, tituloSeccion, ESTADOS, estadosDe, visto, idDeRuta, nombres } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
+import { botonVista } from '../marcar.js';
 
 const VIEJA = 7 * 86400000; // la ficha guardada se actualiza en segundo plano pasada una semana
 
@@ -25,6 +26,15 @@ export function render(el, { sub, params, yo }) {
     refrescada = true;
     pidiendo = tmdb.ficha(id).catch((e) => { error = e?.estado === 404 ? 'No existe' : 'No se ha podido cargar la ficha.'; }).finally(() => { pidiendo = null; pintar(); });
     pintar();
+  };
+
+  // La saga: la guardada y, si no está o es de hace una semana, se pide (una vez por visita).
+  let sagaPedida = false;
+  let sagaFallo = false;
+  const pedirSaga = (sid) => {
+    sagaPedida = true;
+    sagaFallo = false;
+    tmdb.saga(sid).catch(() => { sagaFallo = true; pintar(); });
   };
 
   const pintar = () => {
@@ -92,15 +102,19 @@ export function render(el, { sub, params, yo }) {
             ${tituloSeccion('Quién la ha visto', { extra: vistos.length ? String(vistos.length) : '' })}
             ${vistos.length ? vistos.map((v) => entrada(v, { yoId: yo.id, modo: 'ficha' })).join('') : `<p class="cp-pista">Nadie del grupo la ha visto todavía.${mia?.estado === 'quiero' ? ' Cuando la veas, serás la primera entrada.' : ''}</p>`}
           </section>
+          ${htmlSaga(m, yo.id, sagaFallo)}
         </div>
       </div>`);
+    const sid = m.saga?.id;
+    if (sid && !sagaPedida && Date.now() - new Date(datos.saga(sid)?.actualizado_en || 0).getTime() > VIEJA) pedirSaga(sid);
     // Ficha guardada hace tiempo (o solo lo de la búsqueda): se actualiza sin esperar.
-    if (!pidiendo && !refrescada && (!datos.enTabla(id) || m.parcial || Date.now() - new Date(m.actualizado_en || 0).getTime() > VIEJA)) pedir();
+    if (!pidiendo && !refrescada && (!datos.enTabla(id) || m.parcial || (m.tipo === 'pelicula' && !m.saga) || Date.now() - new Date(m.actualizado_en || 0).getTime() > VIEJA)) pedir();
   };
 
   const clic = (e) => {
     if (e.target.closest('[data-cp-atras]')) { volver('#cp'); return; }
     if (e.target.closest('[data-cp-reintentar]')) { pedir(); return; }
+    if (e.target.closest('[data-cp-saga-otra]')) { pedirSaga(datos.medio(id)?.saga?.id); pintar(); return; }
     if (e.target.closest('[data-cp-valorar]')) { abrirValorar(id); return; }
     const est = e.target.closest('[data-cp-estado]');
     const fav = e.target.closest('[data-cp-favorita]');
@@ -137,4 +151,37 @@ function textoFavorita(ids, yoId) {
   if (!otros.length) return 'Tu favorita';
   const n = nombres(otros, yoId);
   return mia ? `Favorita tuya y de ${n}` : `Favorita de ${n}`;
+}
+
+/** "Parte de la saga …": sus películas en orden de estreno, con mi estado, mi nota y la del grupo. */
+function htmlSaga(m, yoId, fallo) {
+  if (!m.saga?.id) return '';
+  const g = datos.saga(m.saga.id);
+  const titulo = tituloSeccion(`Parte de la saga ${g?.nombre ?? m.saga.nombre ?? ''}`, { extra: g ? String(g.partes.length) : '' });
+  if (!g) return `<section class="cp-seccion cp-saga">${titulo}<p class="cp-pista">${fallo ? 'No se ha podido cargar la saga. <button type="button" class="enlace-discreto" data-cp-saga-otra>Reintentar</button>' : 'Cargando…'}</p></section>`;
+  const hoy = new Date().toISOString().slice(0, 10);
+  return `
+    <section class="cp-seccion cp-saga" data-k="saga">
+      ${titulo}
+      <ol class="cp-saga-lista">${g.partes.map((p) => {
+        // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
+        const base = { ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true };
+        if (!datos.medio(p.id)) datos.recordarMedio(base);
+        const v = datos.miValoracion(yoId, p.id);
+        const vista = visto(v);
+        const grupo = mediaGrupo(datos.valoracionesDe(p.id).filter((x) => datos.cpActivo(x.usuario_id) && visto(x)));
+        const estrenada = p.fecha && p.fecha <= hoy;
+        const mia = vista
+          ? `<span>${v.nota != null ? `Tú <b>${formatearNota(v.nota)}</b>${chipLetra(notaALetra(v.nota), 'mini')}` : 'Vista, sin nota'}</span>`
+          : v?.estado === 'quiero' ? '<span>Quieres verla</span>' : estrenada ? '<span>Sin ver</span>' : '<span>Aún sin estrenar</span>';
+        return `
+          <li class="cp-saga-parte${vista ? '' : ' sin-ver'}${p.id === m.id ? ' esta' : ''}" data-k="sp-${esc(p.id)}">
+            <a href="#cp/pelicula/${base.tmdb_id}"${p.id === m.id ? ' aria-current="page"' : ''}>
+              ${poster(base, { ancho: 52, clase: 'cp-poster-fila' })}
+              <span class="cp-saga-texto"><strong>${esc(p.titulo)}</strong><small>${p.anio ?? ''}</small><span class="cp-saga-notas">${mia}${grupo.media != null ? `<span>Grupo <b>${formatearNota(grupo.media)}</b>${chipLetra(notaALetra(grupo.media), 'mini')}</span>` : ''}</span></span>
+            </a>
+            ${!vista && estrenada ? botonVista(p.id) : ''}
+          </li>`;
+      }).join('')}</ol>
+    </section>`;
 }

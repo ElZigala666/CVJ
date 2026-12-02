@@ -271,6 +271,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (`js/cp/importar.js`, Ajustes de CP): Letterboxd (ZIP o CSV: watched, ratings ×2, diary, watchlist;
   solo los de la raíz del ZIP, no `deleted/` ni `lists/`) e IMDb (CSV de valoraciones o watchlist; sin
   episodios), emparejar, revisar en una hoja y guardar con `cp_importar()`.
+  Sagas (`htmlSaga` de `js/cp/pantallas/ficha.js`): la colección oficial de TMDB (`medios.saga` =
+  {id, nombre} | {id: null}; null = sin mirar, la ficha la pide) y sus películas en `cp_sagas`
+  (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
   Ajustes PROPIOS de CP (`js/cp/ajustes.js`, el icono de arriba a la derecha de Mi sala; en
   `usuarios.cp_preferencias`, `js/cp/preferencias.js`): acento (null = el de CVJ; en la sala de otro, su
   acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,

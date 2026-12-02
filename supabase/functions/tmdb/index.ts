@@ -479,11 +479,12 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     const ya = (hay ?? []).find((x: Obj) => !usados.has(x.id) && (x.alias ?? []).some((a: string) => p.alias.includes(a)));
     if (ya) usados.add(ya.id);
     // Un fotograma ya encontrado no se cambia por la foto del actor.
-    const foto = ya?.foto_tipo === "fotograma" ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    const foto: Obj = ya?.foto_tipo === "fotograma" ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
     return {
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
       foto_auto: p.foto_auto ?? null, foto_tipo: p.foto_tipo ?? null, foto_mirada: p.foto_mirada ?? false, manual: ya?.manual ?? false, ...foto,
+      encuadre: ya && (ya.foto || ya.foto_auto === (foto.foto_auto ?? p.foto_auto ?? null)) ? ya.encuadre : null, // de otra foto ya no vale
     };
   });
   for (let i = 0; i < filas.length; i += 100) {

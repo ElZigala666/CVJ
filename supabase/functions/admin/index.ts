@@ -28,7 +28,7 @@
 //   { "accion": "apelacion_aceptar", "admin_id", "apelacion_id" }
 //   { "accion": "apelacion_rechazar", "admin_id", "apelacion_id", "respuesta"? }
 // "Soy ese" (migración 061):
-//   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null }
+//   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null, "encuadre"?: {x, y, zoom} }
 //   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
 // El WhatsApp del Dictador (migración 043, privado: solo sale en las páginas de enlace):
 //   { "accion": "whatsapp", "admin_id" }                → { numero }
@@ -217,6 +217,12 @@ async function sePersonaje(c: Record<string, unknown>): Promise<{ ok: true; id: 
   if (c.foto !== undefined) {
     if (c.foto !== null && !FOTO.test(String(c.foto))) throw new ErrorAdmin("parametros", "Esa imagen no vale.");
     cambios.foto = c.foto === null ? null : { url: String(c.foto) };
+    cambios.encuadre = null; // el de la foto de antes no vale para otra
+  }
+  if (c.encuadre && typeof c.encuadre === "object") {
+    const e = c.encuadre as Record<string, unknown>;
+    const entre = (v: unknown, a: number, b: number, d: number) => { const n = Number(v); return Number.isFinite(n) ? Math.min(b, Math.max(a, Math.round(n * 100) / 100)) : d; };
+    cambios.encuadre = { x: entre(e.x, 0, 100, 50), y: entre(e.y, 0, 100, 20), zoom: entre(e.zoom, 1, 8, 1) };
   }
   if (c.personaje_id) {
     if (!UUID.test(String(c.personaje_id))) throw new ErrorAdmin("parametros", "Ese personaje no existe.", 404);
@@ -238,7 +244,7 @@ async function seSolicitud(c: Record<string, unknown>) {
   const { data: s } = await sb.from("se_solicitudes").select("*").eq("id", c.solicitud_id).maybeSingle();
   if (!s || s.estado !== "pendiente") throw new ErrorAdmin("resuelta", "Esa solicitud ya está resuelta.");
   if (c.aprobar === true) {
-    await sePersonaje({ personaje_id: s.tipo === "foto" ? s.personaje_id : undefined, grupo: s.grupo, nombre: c.nombre ?? (s.tipo === "crear" ? s.nombre : undefined), foto: c.foto });
+    await sePersonaje({ personaje_id: s.tipo === "foto" ? s.personaje_id : undefined, grupo: s.grupo, nombre: c.nombre ?? (s.tipo === "crear" ? s.nombre : undefined), foto: c.foto, encuadre: c.encuadre });
   }
   const { error } = await sb.rpc("se_resolver_solicitud", { p_admin: c.admin_id, p_id: s.id, p_aprueba: c.aprobar === true });
   if (error) throw new ErrorAdmin("bd", error.message, 500);

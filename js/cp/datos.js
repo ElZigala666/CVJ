@@ -12,7 +12,7 @@ import { usuarioActual } from '../sesion.js';
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
 
-const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [] };
+const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [], recomendaciones: [] };
 let indices = construir(estado);
 let cargadoPara = null; // usuario de la copia en memoria
 let frescos = false;
@@ -58,7 +58,7 @@ function leerCache(uid) {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
     if (c?.uid !== uid) return false;
-    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [], temporadas: c.temporadas ?? [], descartadas: c.descartadas ?? [] });
+    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [], temporadas: c.temporadas ?? [], descartadas: c.descartadas ?? [], recomendaciones: c.recomendaciones ?? [] });
     return true;
   } catch { return false; }
 }
@@ -84,7 +84,7 @@ function prepararPara(uid) {
   if (cargadoPara === uid) return;
   cargadoPara = uid;
   frescos = false;
-  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [] });
+  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [], recomendaciones: [] });
   indices = construir(estado);
 }
 
@@ -100,7 +100,7 @@ export function refrescar() {
   llegados.clear();
   cargando = (async () => {
     try {
-      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas, descartadas] = await Promise.all([
+      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas, descartadas, recomendaciones] = await Promise.all([
         leer('medios', '&order=id'),
         leer('cp_valoraciones', '&order=id'),
         leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
@@ -108,11 +108,12 @@ export function refrescar() {
         leer('cp_sagas', '&order=id').catch(() => estado.sagas), // no es esencial
         leer('cp_temporadas', '&order=usuario_id,medio_id,temporada').catch(() => estado.temporadas),
         leer('cp_descartadas', `&usuario_id=eq.${uid}&order=medio_id`).catch(() => estado.descartadas),
+        leer('cp_recomendaciones', '&order=creado_en,id').catch(() => estado.recomendaciones),
       ]);
       if (cargadoPara !== uid) return;
       const medios = llegados.size ? [...leidos.filter((m) => !llegados.has(m.id)), ...llegados.values()] : leidos;
       const antes = JSON.stringify(estado);
-      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas, descartadas });
+      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas, descartadas, recomendaciones });
       frescos = true;
       fallo = false;
       if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
@@ -197,7 +198,7 @@ let asegurarMedio = null;
 export const alAsegurar = (fn) => { asegurarMedio = fn; };
 
 async function optimista(aplicar, guardar, onError, mensaje) {
-  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas, descartadas: estado.descartadas };
+  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas, descartadas: estado.descartadas, recomendaciones: estado.recomendaciones };
   aplicar(estado);
   avisar();
   try {
@@ -310,6 +311,30 @@ export function borrarValoracion(uid, medioId, onError) {
     async (sb) => { comprobar(await sb.from('cp_valoraciones').delete().eq('id', antes.id)); },
     onError,
     'No se ha podido quitar. Se ha deshecho el cambio.',
+  );
+}
+
+/** Recomendaciones de películas y series (migración 059): js/cp/recomendaciones.js. */
+export const recomendaciones = () => estado.recomendaciones;
+/** filas { id, de, para, medio_id, mensaje }. */
+export function recomendar(filas, onError) {
+  const ahora = new Date().toISOString();
+  return optimista(
+    (s) => { s.recomendaciones = [...s.recomendaciones, ...filas.map((f) => ({ ...f, respuesta: null, creado_en: ahora }))]; },
+    async (sb) => {
+      if (!indices.medios.has(filas[0].medio_id) && asegurarMedio) await asegurarMedio(filas[0].medio_id);
+      comprobar(await sb.from('cp_recomendaciones').upsert(filas, { onConflict: 'de,para,medio_id', ignoreDuplicates: true }));
+    },
+    onError,
+    'No se ha podido recomendar. Se ha deshecho el cambio.',
+  );
+}
+export function responderRecomendacion(id, respuesta, onError) {
+  return optimista(
+    (s) => { s.recomendaciones = s.recomendaciones.map((r) => (r.id === id ? { ...r, respuesta } : r)); },
+    async (sb) => { comprobar(await sb.from('cp_recomendaciones').update({ respuesta }).eq('id', id)); },
+    onError,
+    'No se ha podido responder. Se ha deshecho el cambio.',
   );
 }
 

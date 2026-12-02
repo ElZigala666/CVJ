@@ -4274,3 +4274,45 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 }
 .horas-sin-id small { font-size: 12px; color: var(--texto-2); }
 .horas-sin-id:active { opacity: .8; }
+
+/* Recomendaciones a amigos (js/recomendar.js), en CVJ y en CP */
+.rec-seccion { display: flex; flex-direction: column; gap: var(--esp-2); }
+.perfil-lado > .rec-seccion { margin: 0 20px; }
+.rec-sub { font-size: 13px; font-weight: 600; color: var(--texto-2); display: flex; align-items: center; gap: 8px; }
+.rec-contador { min-width: 20px; padding: 2px 6px; border-radius: 10px; background: var(--acento-base, var(--acento)); color: var(--sobre-acento); font-size: 12px; text-align: center; }
+.rec-fila { padding: 10px; border-radius: 14px; background: var(--superficie); display: flex; flex-direction: column; gap: 10px; }
+.rec-enlace { display: flex; align-items: center; gap: 12px; color: var(--texto); text-decoration: none; min-width: 0; }
+.rec-enviada { padding: 6px 0; }
+.rec-portada { width: 44px; flex: 0 0 auto; border-radius: 7px; }
+.rec-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.rec-texto strong { font-size: 15px; overflow-wrap: anywhere; }
+.rec-texto small { font-size: 12.5px; color: var(--texto-2); display: flex; align-items: center; gap: 6px; }
+.rec-mensaje { display: block; font-size: 13.5px; line-height: 1.4; color: var(--texto-2); overflow-wrap: anywhere; }
+.rec-botones { display: flex; gap: var(--esp-2); }
+.rec-boton { flex: 1; min-height: 40px; padding: 0 12px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--superficie-2); color: var(--texto); }
+.rec-boton.si { background: var(--acento-base, var(--acento)); color: var(--sobre-acento); }
+.aviso-fila-texto .rec-botones, .cp-aviso-texto .rec-botones { margin: 6px 0 4px; max-width: 320px; }
+.rec-dicho { font-size: 12.5px; font-weight: 600; color: var(--texto-2); }
+.rec-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--esp-2); }
+.rec-cifras > div { padding: 10px; border-radius: 14px; background: var(--superficie); display: flex; flex-direction: column; gap: 2px; }
+.rec-cifras b, .rec-media b { font-family: var(--fuente-titulos); font-size: 20px; }
+.rec-cifras small, .rec-media small { font-size: 12px; color: var(--texto-2); }
+.rec-puesto { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.rec-puesto > b { width: 18px; text-align: center; color: var(--texto-2); }
+.rec-media { display: flex; flex-direction: column; align-items: flex-end; }
+.rec-ficha { padding: 12px; margin-bottom: 10px; border-radius: 14px; background: var(--acento-suave); color: var(--texto); display: flex; flex-direction: column; gap: 10px; }
+.rec-ficha-quien { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.rec-abrir { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.cp-ficha-rec { margin: 12px 16px 0; }
+.cp-rec-boton { min-height: 44px; border: 1px solid var(--cp-linea); border-radius: 14px; background: transparent; color: var(--cp-crema); font-size: 14px; font-weight: 700; }
+.cp-pantalla .rec-seccion { padding: 26px 16px 0; }
+.rec-hoja { display: flex; flex-direction: column; gap: var(--esp-3); }
+.rec-gente { display: flex; flex-direction: column; gap: 4px; }
+.rec-persona { display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 14px; background: none; color: var(--texto); font: inherit; }
+.rec-persona[aria-pressed="true"] { background: var(--acento-suave); }
+.rec-persona:disabled { opacity: .5; }
+.rec-check { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--borde); display: flex; align-items: center; justify-content: center; color: transparent; }
+.rec-persona[aria-pressed="true"] .rec-check { background: var(--acento-base, var(--acento)); border-color: transparent; color: var(--sobre-acento); }
+.rec-persona:disabled .rec-check { visibility: hidden; }
+.rec-campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--texto-2); }
+.rec-campo textarea { padding: 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 16px; resize: none; }

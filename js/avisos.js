@@ -13,6 +13,9 @@ import * as datos from './datos.js';
 import { icono } from './icons.js';
 import { esc, avatar, portada, tiempoRelativo, aviso } from './ui.js';
 import { usuarioActual } from './sesion.js';
+import { formatearNota, notaALetra } from './notas.js';
+import './recomendaciones.js';
+import { respuestaEnAviso } from './recomendar.js';
 import { definicion, medalla, NIVELES, NOMBRE_NIVEL } from './insignias.js';
 
 const DIA = 86400000;
@@ -23,6 +26,7 @@ const DIAS_RESUMEN = 14; // más antiguos ya no salen en el resumen (sí en el c
 export const GRUPOS = [
   { id: 'reaccion', nombre: 'Reacciones a lo tuyo', tipos: ['reaccion'] },
   { id: 'respuesta', nombre: 'Respuestas a lo tuyo', tipos: ['respuesta'] },
+  { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_hecha'] },
   { id: 'lectura', nombre: 'Lecturas de tu columna', tipos: ['lectura'] },
   { id: 'insignia', nombre: 'Insignias', tipos: ['insignia', 'insignia_perdida'] },
   { id: 'entrada', nombre: 'Entradas nuevas en las columnas', tipos: ['entrada'] },
@@ -42,7 +46,7 @@ const ICONO = {
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
   propuesta: 'urna', propuesta_apoyo: 'urna', apelacion: 'sello', completo: 'completado',
-  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera',
+  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
 };
 
 const mias = () => {
@@ -175,6 +179,9 @@ export function describir(n) {
   switch (n.tipo) {
     case 'reaccion': titulo = `${b(quienes(A))} ${ha(A)} reaccionado a ${cosa(d)}`; break;
     case 'respuesta': titulo = `${b(quienes(A))} ${ha(A)} respondido a ${cosa(d)}`; extra = d.texto ? `«${esc(d.texto)}»` : ''; break;
+    case 'rec': titulo = `${b(quienes(A))} te recomienda ${b(juego?.nombre ?? 'un juego')}`; extra = d.texto ? `«${esc(d.texto)}»` : ''; break;
+    case 'rec_no': titulo = `${b(quienes(A))} ha rechazado tu recomendación`; extra = esc(juego?.nombre ?? ''); break;
+    case 'rec_hecha': titulo = `${b(quienes(A))} jugó por fin a ${b(juego?.nombre ?? 'un juego')} (tu recomendación) y le puso ${b(`${formatearNota(d.nota)} ${notaALetra(d.nota)}`)}`; break;
     case 'lectura': titulo = `${b(quienes(A))} ${ha(A)} leído ${cosa({ entrada_id: d.entrada_id })}`; break;
     case 'insignia':
       titulo = d.grupo ? `Ahora es tuya: ${b(ins?.nombre ?? 'una insignia')}` : d.sube && ins?.umbrales ? `${b(ins?.nombre ?? 'Tu insignia')} sube a ${NOMBRE_NIVEL[d.nivel] ?? 'otro nivel'}` : `Nueva insignia: ${b(ins?.nombre ?? '')}`;
@@ -251,6 +258,7 @@ export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
       <span class="aviso-fila-texto">
         <span class="aviso-fila-titulo">${titulo}</span>
         ${extra ? `<span class="aviso-fila-extra">${extra}</span>` : ''}
+        ${n.tipo === 'rec' ? respuestaEnAviso('cvj', n.datos?.rec_id) : ''}
         <span class="aviso-fila-tiempo">${tiempoRelativo(n.actualizado_en ?? n.creado_en, ahora)}</span>
       </span>
       ${nueva ? '<span class="aviso-punto" aria-label="Nuevo"></span>' : ''}

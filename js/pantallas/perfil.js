@@ -27,6 +27,8 @@ import { imagenPlataforma } from '../portadas.js';
 import { perfilDe, cabeceraEfectiva, capasCabecera } from '../perfil-personal.js';
 import { padrino } from '../propuestas.js';
 import { htmlTiers, htmlEstadisticas, htmlColumna, clicEstadisticas, clicTiers, cambioTiers, observarGraficos } from '../vistas-perfil.js';
+import '../recomendaciones.js';
+import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../recomendar.js';
 import { puertaCp } from '../cp/puerta.js';
 
 // Pestañas del perfil (la de Columna, solo si tiene). La última elegida se recuerda aquí.
@@ -240,6 +242,8 @@ function renderPerfil(el, id, alSalir, pedida = null) {
             <span>Revisa ${bib.porRevisar.length} ${bib.porRevisar.length === 1 ? 'juego nuevo' : 'juegos nuevos'} de tu biblioteca</span>
             ${icono('adelante', { tam: 16, color: 'var(--texto-2)' })}
           </a>` : ''}
+        ${esMio ? htmlTeRecomiendan('cvj', (t) => `<h2 class="seccion-titulo">${t}</h2>`) : ''}
+        ${htmlMisRecomendaciones('cvj', id, (t) => `<h2 class="seccion-titulo">${t}</h2>`)}
 
         </div>
         <div class="perfil-principal" data-subdeslizar data-sub-i="${pestanas.findIndex((x) => x.id === pestana)}" data-sub-n="${pestanas.length}">

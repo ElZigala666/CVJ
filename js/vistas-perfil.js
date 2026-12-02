@@ -1,6 +1,8 @@
 // Lo que se ve dentro del perfil (pestañas Tier list, Estadísticas y Columna) y también en
 // Rankings (Tier list y Estadísticas, con la fila de personas y "Grupo"): el HTML del
 // contenido, sin cabecera. La columna suelta (#columna/{id}) usa htmlColumna.
+import './recomendaciones.js';
+import { htmlMejorRecomendador } from './recomendar.js';
 import { icono } from './icons.js';
 import * as datos from './datos.js';
 import * as metricas from './metricas.js';
@@ -568,6 +570,7 @@ export function htmlEstadisticasGrupo() {
               </button>` : ''; }).join('')}
           </div>
         </section>` : ''}
+      ${htmlMejorRecomendador('cvj', (t) => `<h2 class="stats-titulo">${t}</h2>`)}
       ${curiosidades.length ? `
         <section class="stats-seccion">
           <h2 class="stats-titulo">Curiosidades</h2>

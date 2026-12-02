@@ -221,6 +221,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Notificaciones. `js/pantallas/avisos.js` (#avisos): por días y filtros; al entrar se marcan
   todos como leídos y los que eran nuevos siguen resaltados durante esa visita.
   En Inicio ya no van avisos sueltos (solo el del Dictador con Vetar / Permitir ya).
+- `js/recomendar.js`: recomendaciones a amigos, común a CVJ (`js/recomendaciones.js`, fuente 'cvj') y CP
+  (`js/cp/recomendaciones.js`, fuente 'cp'): "Recomendar a…" en las fichas, respuestas (también en los
+  avisos), "Te recomiendan" y "Mis recomendaciones" en el perfil / Mi sala, "Mejor recomendador"
+  (estadísticas del grupo en Rankings; al final de la Cartelera en CP; 2 notas o más).
 - `js/social.js`: reacciones y respuestas (tira bajo reseñas y entradas, menú, hilo y
   filas de actividad).
 - `js/pantallas/`: `inicio`, `buscar`, `juego`, `perfil`, `rankings`
@@ -464,6 +468,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   con `notificar()` / `notificar_todos()`; lo del reloj, la tarea `cvj-avisos` (15 min). La app
   solo lee las suyas y marca con `marcar_avisos()`. `usuarios.avisos_resumen` = grupos apagados
   en el resumen al entrar. Un tipo nuevo de aviso: disparador + texto en `js/avisos.js`.
+- `recomendaciones` (juego) y `cp_recomendaciones` (medio), migración 059: de, para, mensaje ≤ 200,
+  `respuesta` null/si/no (lo único que cambia la app), `hecha_en` y `nota` (disparadores al puntuar).
+  Lo ya jugado o visto por esa persona no se inserta. Avisos rec, rec_no y rec_hecha (notificaciones
+  o cp_avisos). Sin huella.
 - `actividad` (feed: valoro/empezo/completo/abandono/pendiente/rejuega, `lote`,
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.

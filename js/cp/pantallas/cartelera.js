@@ -14,6 +14,8 @@ import * as prefs from '../preferencias.js';
 import { cabecera, entrada, tarjetaQuiero } from '../piezas.js';
 import { rutaPerfil, tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
 import { marcas } from '../marcar.js';
+import '../recomendaciones.js';
+import { htmlMejorRecomendador } from '../../recomendar.js';
 
 const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
 let cuantas = 0; // "Ver más" de Ahora en el grupo (las de más), mientras la app está abierta
@@ -178,7 +180,7 @@ export function render(el, { yo }) {
             <h1>La sala está vacía</h1>
             <p>Aquí saldrá lo que vea el grupo. Empieza buscando una película o una serie que hayas visto, o una que quieras ver.</p>
             <a class="cp-boton-acento" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
-          </div>` : cuerpo}
+          </div>` : `${cuerpo}${htmlMejorRecomendador('cp', (t) => tituloSeccion(t, { icono: 'compartir' }))}`}
         ${datos.estadoCarga() === 'fallo' && vacio ? '<p class="cp-error">No se ha podido cargar la sala. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
         <p class="cp-tmdb-linea">Datos e imágenes de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </div>`));

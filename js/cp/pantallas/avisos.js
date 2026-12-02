@@ -8,10 +8,12 @@ import { formatearNota, notaALetra } from '../../notas.js';
 import { reaccion } from '../../social.js';
 import * as datos from '../datos.js';
 import { cabecera } from '../piezas.js';
+import '../recomendaciones.js';
+import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
 const FILTROS = [['todo', 'Todo'], ['mi', 'Mi lista'], ['grupo', 'Grupo'], ['estreno', 'Estrenos']];
-const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo' };
+const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista' };
 let filtro = 'todo';
 
 const notaTexto = (n) => (n != null ? ` Le pone ${formatearNota(n)} ${notaALetra(n)}.` : '');
@@ -45,6 +47,9 @@ export function textoAviso(a, yoId) {
       const otro = a.actores?.[0];
       return `${esc(datos.usuario(otro)?.nombre ?? 'Alguien')} y tú habéis visto ${d.n} películas y series en común. Mirad dónde no estáis de acuerdo en <strong>su sala</strong>.`;
     }
+    case 'rec': return `${quien} te recomienda ${t}${d.texto ? `: «${esc(d.texto)}»` : '.'}`;
+    case 'rec_no': return `${quien} ha rechazado tu recomendación: ${t}.`;
+    case 'rec_hecha': return `${quien} vio por fin ${t} (tu recomendación) y le puso <strong>${formatearNota(d.nota)} ${notaALetra(d.nota)}</strong>.`;
     case 'temporada': {
       const viendo = (d.viendo ?? []).filter((x) => x !== yoId);
       const yoViendo = (d.viendo ?? []).includes(yoId);
@@ -112,7 +117,7 @@ export function render(el) {
                 return `
                   <li data-k="a-${esc(a.id)}"><a class="cp-aviso${nuevo ? ' nuevo' : ''}" href="${esc(destinoAviso(a, yo.id))}">
                     <span class="cp-aviso-icono">${icono(ICONO[a.tipo] ?? 'campana', { tam: 20, color: 'var(--cp-bombilla)', trazo: 'var(--cp-terciopelo)' })}</span>
-                    <span class="cp-aviso-texto"><span>${textoAviso(a, yo.id)}</span><small>${esc(cuando(a.actualizado_en)[0].toUpperCase() + cuando(a.actualizado_en).slice(1))}</small></span>
+                    <span class="cp-aviso-texto"><span>${textoAviso(a, yo.id)}</span>${a.tipo === 'rec' ? respuestaEnAviso('cp', a.datos?.rec_id) : ''}<small>${esc(cuando(a.actualizado_en)[0].toUpperCase() + cuando(a.actualizado_en).slice(1))}</small></span>
                     ${m ? poster(m, { ancho: 40, clase: 'cp-poster-aviso' }) : ''}
                   </a></li>`;
               }).join('')}

@@ -13,6 +13,8 @@ import { yaCargada, tamPara, ANCHOS } from '../portadas.js';
 import { volver, reemplazarRuta } from '../navegacion.js';
 import * as metricas from '../metricas.js';
 import { abrirValorar } from '../hoja-valorar.js';
+import '../recomendaciones.js';
+import { htmlEnFicha } from '../recomendar.js';
 import { colorDominante, hexAHsl } from '../color-dominante.js';
 import { tarjetaFusion, clicFusion } from '../fusiones.js';
 import { activarDeslizar } from '../galeria.js';
@@ -328,6 +330,7 @@ export function render(el, { params }) {
     const hayGrupo = filas.length || soloBiblioteca.length;
     $('cuerpo').innerHTML = `
       <div class="ficha-izq">
+      ${datos.juegoConocido(id) ? `<section class="ficha-rec">${htmlEnFicha('cvj', id, 'boton-secundario neutro')}</section>` : ''}
       ${bloqueMetricas(st)}
       ${bloqueTusHoras()}
       </div>

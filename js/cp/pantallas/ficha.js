@@ -12,6 +12,8 @@ import * as tmdb from '../tmdb.js';
 import { botonCvj, entrada } from '../piezas.js';
 import { esc, poster, chipTipo, metaMedio, tituloSeccion, ESTADOS, estadosDe, visto, idDeRuta, nombres } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
+import '../recomendaciones.js';
+import { htmlEnFicha } from '../../recomendar.js';
 import { botonVista } from '../marcar.js';
 import { htmlMatiz, cambiosMatiz } from '../matiz.js';
 import { htmlTemporadas, abrirTemporada } from '../temporadas.js';
@@ -99,6 +101,7 @@ export function render(el, { sub, params, yo }) {
               <button type="button" class="cp-ficha-valorar" data-cp-valorar>${icono('mas', { tam: 20, color: 'currentColor' })}<span>${mia?.nota != null || mia?.resena ? 'Editar mi entrada' : 'Valorar'}</span></button>
             </section>
             ${mia?.estado === 'vista' ? htmlMatiz(mia.matiz, 'en-ficha') : ''}
+            <div class="cp-ficha-rec" data-k="rec">${htmlEnFicha('cp', id, 'cp-rec-boton')}</div>
             ${m.sinopsis ? `<p class="cp-ficha-sinopsis">${esc(m.sinopsis)}</p>` : ''}
             ${m.generos?.length ? `<p class="cp-ficha-generos">${m.generos.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}
           </div>

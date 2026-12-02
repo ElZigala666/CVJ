@@ -978,7 +978,9 @@ body.cp-arrastrando { cursor: grabbing; }
   .cp-perfil-cab { padding: 30px 32px 0; }
   .cp-perfil-datos { max-width: 560px; }
   .cp-perfil-cuerpo { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 32px; padding: 0 32px; max-width: 1320px; margin: 0 auto; }
-  .cp-perfil-cuerpo .cp-seccion { padding-left: 0; padding-right: 0; }
+  .cp-perfil-cuerpo .cp-seccion, .cp-perfil-cuerpo .rec-seccion, .cp-cartelera .rec-seccion { padding-left: 0 !important; padding-right: 0 !important; }
+  .cp-cartelera .rec-seccion { max-width: 560px; }
+  .cp-ficha-rec { grid-column: 2; margin: 12px 0 0; max-width: 420px; }
   .cp-perfil-cuerpo .cp-carrusel { margin: 0; padding: 0 0 6px; flex-wrap: wrap; }
 
   /* CP en la barra lateral de CVJ: discreto, con Propuestas y Cementerio */

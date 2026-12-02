@@ -12,6 +12,8 @@ import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
 import { botonCvj, botonAvisos } from '../piezas.js';
 import { htmlTiersCp, bandeja } from '../tiers.js';
+import '../recomendaciones.js';
+import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../../recomendar.js';
 import { htmlComparar, htmlAfinidad } from '../afinidad.js';
 import { montarBiblioteca } from '../biblioteca.js';
 import * as prefs from '../preferencias.js';
@@ -93,6 +95,7 @@ export function render(el, { params }) {
           : pestana === 'comparar' ? htmlComparar(cvj.usuario(yo.id) ?? yo, u)
           : pestana === 'afinidad' ? htmlAfinidad(yo) : `<div class="cp-perfil-cuerpo">
           <div class="cp-perfil-col">
+            ${esMio ? htmlTeRecomiendan('cp', (t) => tituloSeccion(t, { icono: 'quiero' })) : ''}
             <section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
               ${tituloSeccion(esMio ? 'Mi tier list' : 'Su tier list')}
               ${esMio ? bandeja(id) : ''}
@@ -117,6 +120,7 @@ export function render(el, { params }) {
               ${tituloSeccion(esMio ? 'Quiero ver' : 'Quiere ver', { icono: 'quiero', extra: String(quiere.length) })}
               ${quiere.length ? carrusel(quiere, { clave: 'cp-quiere', conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
             </section>
+            ${htmlMisRecomendaciones('cp', id, (t) => tituloSeccion(t, { icono: 'compartir' }))}
           </div>
         </div>`}
       </div>`));

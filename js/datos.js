@@ -95,6 +95,8 @@ const TABLAS = [
   { k: 'propuestasVotos', t: 'propuestas_votos', orden: ['propuesta_id', 'usuario_id'] },
   // Encuestas de las entradas de columnas (migración 047): un voto por persona y entrada.
   { k: 'encuestasVotos', t: 'encuestas_votos', orden: ['entrada_id', 'usuario_id'] },
+  // Recomendaciones de juegos entre amigos (migración 059): js/recomendaciones.js.
+  { k: 'recomendaciones', t: 'recomendaciones', orden: ['creado_en', 'id'] },
   // Apelaciones de los expulsados (migración 038): lo público; el texto, solo el admin.
   { k: 'apelaciones', t: 'apelaciones', orden: ['creado_en', 'id'] },
   // Eventos destacados (migración 039): galas, sus categorías, nominados y lo que elige cada uno.
@@ -281,6 +283,8 @@ export function refrescar() {
     const nuevo = {};
     for (const { def, filas } of resultados) {
       if (!filas) continue;
+      // Las tablas sin huella se piden siempre: si llegan igual, no se repinta nada.
+      if (nuevas && !nuevas[def.t] && JSON.stringify(filas) === JSON.stringify(estado[def.k])) continue;
       nuevo[def.k] = filas;
       if (nuevas?.[def.t]) huellas[def.t] = huellaDe(def); else delete huellas[def.t];
     }
@@ -1470,6 +1474,7 @@ async function escribirOptimista(aplicar, guardar, onError, mensajeError = 'No s
     eventosElecciones: estado.eventosElecciones, eventosVotado: estado.eventosVotado,
     notificaciones: estado.notificaciones,
     encuestasVotos: estado.encuestasVotos,
+    recomendaciones: estado.recomendaciones,
   };
   escriturasEnCurso++;
   aplicar(estado);
@@ -1613,6 +1618,33 @@ export function guardarValoracion(v, onError) {
       }
     },
     onError,
+  );
+}
+
+/** Recomendar un juego a una o varias personas: filas { id, de, para, juego_id, mensaje }. */
+export function recomendar(filas, onError) {
+  const conocido = juegoConocido(filas[0].juego_id);
+  const faltaJuego = conocido && !juego(filas[0].juego_id);
+  const ahora = new Date().toISOString();
+  return escribirOptimista(
+    (s) => {
+      if (faltaJuego) s.juegos = [...s.juegos, filaJuego(conocido)];
+      s.recomendaciones = [...(s.recomendaciones ?? []), ...filas.map((f) => ({ ...f, respuesta: null, creado_en: ahora }))];
+    },
+    async (sb) => {
+      if (faltaJuego) comprobar(await sb.from('juegos').upsert(filaJuego(conocido), { onConflict: 'igdb_id', ignoreDuplicates: true }));
+      comprobar(await sb.from('recomendaciones').upsert(filas, { onConflict: 'de,para,juego_id', ignoreDuplicates: true }));
+    },
+    onError,
+    'No se ha podido recomendar. Se ha deshecho el cambio.',
+  );
+}
+export function responderRecomendacion(id, respuesta, onError) {
+  return escribirOptimista(
+    (s) => { s.recomendaciones = (s.recomendaciones ?? []).map((r) => (r.id === id ? { ...r, respuesta } : r)); },
+    async (sb) => { comprobar(await sb.from('recomendaciones').update({ respuesta }).eq('id', id)); },
+    onError,
+    'No se ha podido responder. Se ha deshecho el cambio.',
   );
 }
 

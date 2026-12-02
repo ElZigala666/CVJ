@@ -482,6 +482,9 @@ async function personajes(id: unknown): Promise<Obj> {
       g.personas.set(x.persona, { ...x, veces: (g.personas.get(x.persona)?.veces ?? 0) + 1 });
     } else grupos.push({ alias, peso: x.peso, obras: new Set([x.obra]), veces: new Map([[x.papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
   }
+  // Fuera los papeles genéricos ("Reporter", "Opponent"): una palabra común o muchos actores.
+  const generico = /^(reporter|opponent|challenger|fight commentator|commentator|announcer|ring announcer|referee|policeman|police officer|officer|cop|nurse|doctor|waiter|waitress|bartender|guard|soldier|student|teacher|man|woman|boy|girl|driver|party guest|dancer|fan|thug|boxer|fighter|extra|crowd|customer|death eater|detective|judge|secretary|photographer|journalist|newscaster|news anchor|priest|receptionist|singer|agent|security guard)( ?#? ?\d+)?$/;
+  for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].alias.every((a: string) => generico.test(a)) || grupos[i].personas.size >= 5) grupos.splice(i, 1);
   grupos.sort((a, b) => b.peso - a.peso);
   const lista: Obj[] = grupos.slice(0, MAX_PERSONAJES).map((g, i) => {
     // deno-lint-ignore no-explicit-any
@@ -513,7 +516,8 @@ async function fotograma(p: Obj): Promise<Obj> {
   return f ? { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma", foto_mirada: true } : { foto_mirada: true };
 }
 /** Al elegir un personaje que aún no se ha mirado. */
-async function fotoPersonaje(id: unknown): Promise<Obj> {
+async function fotoPersonaje(id: unknown, depurar = false): Promise<Obj> {
+  if (depurar) { const r = await tmdb(`/person/${Number(id)}/tagged_images`, { page: "1" }); return { total: r.total_results, tipos: (r.results ?? []).map((x: Obj) => [x.media_type, x.image_type, x.media?.id, x.media?.title ?? x.media?.name]).slice(0, 25) }; }
   const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
   if (!p) throw new ErrorPublico("No existe", 404);
   if (p.foto_mirada) return { ok: true };
@@ -628,7 +632,7 @@ Deno.serve(async (req) => {
       case "personajes":
         return json(await personajes(cuerpo.grupo));
       case "foto_personaje":
-        return json(await fotoPersonaje(cuerpo.id));
+        return json(await fotoPersonaje(cuerpo.id, cuerpo.depurar === true));
       case "guardar_medios":
         return json(await guardarMedios(cuerpo.ids));
       default:

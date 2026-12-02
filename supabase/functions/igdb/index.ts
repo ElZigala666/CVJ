@@ -1435,7 +1435,7 @@ async function personajesDe(grupo: unknown) {
   const dentro = new Set(ids);
   const veces = (c: Obj) => (c.games ?? []).filter((g: number) => dentro.has(g)).length;
   const vistos = new Map<string, Obj>();
-  for (const c of lista.filter((x) => x.name).sort((a, b) => veces(b) - veces(a) || Number(!!b.mug_shot) - Number(!!a.mug_shot) || String(a.name).localeCompare(b.name))) {
+  for (const c of lista.filter((x) => x.name && !/^(cast|voices?|character voices?|narrator|player)$/i.test(x.name)).sort((a, b) => veces(b) - veces(a) || Number(!!b.mug_shot) - Number(!!a.mug_shot) || String(a.name).localeCompare(b.name))) {
     const k = norm(c.name);
     if (!k) continue;
     const ya = vistos.get(k);

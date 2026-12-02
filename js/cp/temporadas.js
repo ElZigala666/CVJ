@@ -8,6 +8,7 @@ import { aviso, chipLetra } from '../ui.js';
 import { abrirHoja } from '../hoja.js';
 import { LETRAS, letraANota, notaALetra, formatearNota, mediaGrupo } from '../notas.js';
 import * as datos from './datos.js';
+import { cambiosMatiz } from './matiz.js';
 import { esc, poster, tituloSeccion } from './ui.js';
 
 const lista = (m) => (m?.tipo === 'serie' && Array.isArray(m.temporadas_info) ? m.temporadas_info : []);
@@ -18,7 +19,7 @@ const mia = (uid, m, n) => datos.temporadasDe(m.id).find((x) => x.usuario_id ===
 /** Hasta qué temporada la he visto (0 = ninguna). */
 function hasta(uid, m) {
   const v = datos.miValoracion(uid, m.id);
-  if (v?.estado === 'vista') return ultima(m);
+  if (v?.estado === 'vista') return v.matiz === 'ratos' ? 0 : ultima(m); // a ratos: no se sabe cuáles
   return v?.estado === 'viendo' || v?.estado === 'dejada' ? v.temporada ?? 0 : 0;
 }
 
@@ -92,7 +93,7 @@ export function abrirTemporada(m, n) {
         if (e.target.closest('[data-t-hasta]')) {
           const v = datos.miValoracion(yo.id, m.id);
           // La última = vista; si no, viendo por ahí (o dejada ahí, si ya estaba dejada).
-          const cambios = fin ? { estado: 'vista', temporada: null } : { estado: v?.estado === 'dejada' ? 'dejada' : 'viendo', temporada: n };
+          const cambios = fin ? { estado: 'vista', temporada: null, ...(v?.matiz === 'ratos' ? cambiosMatiz(null) : {}) } : { estado: v?.estado === 'dejada' ? 'dejada' : 'viendo', temporada: n };
           datos.guardarValoracion(yo.id, m.id, cambios, aviso);
           cerrar();
         }

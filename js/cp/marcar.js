@@ -9,6 +9,7 @@ import { aviso, avisoDeshacer } from '../ui.js';
 import { LETRAS, letraANota } from '../notas.js';
 import * as datos from './datos.js';
 import { esc } from './ui.js';
+import { htmlMatiz, cambiosMatiz, textoMatiz } from './matiz.js';
 import './tmdb.js'; // registra cómo asegurar el medio antes de guardar
 
 const SEG_LETRAS = 6000;
@@ -26,7 +27,7 @@ export function marcas(m, { clase = '' } = {}) {
 /** Solo "Vista", con su texto (las películas de una saga que no he visto). */
 export const botonVista = (id) => `<span role="button" tabindex="0" class="cp-vista-boton" data-cp-marcar="vista" data-medio="${esc(id)}" aria-label="La he visto">${icono('vista', { tam: 18, color: 'currentColor' })}Vista</span>`;
 
-const copia = (v) => (v ? { estado: v.estado, favorita: v.favorita, nota: v.nota, resena: v.resena, temporada: v.temporada, cuenta_ranking: v.cuenta_ranking } : null);
+const copia = (v) => (v ? { estado: v.estado, favorita: v.favorita, nota: v.nota, resena: v.resena, temporada: v.temporada, cuenta_ranking: v.cuenta_ranking, matiz: v.matiz ?? null } : null);
 
 /** Volver a como estaba (antes = copia o null si no había nada). */
 export function restaurar(medioId, antes) {
@@ -76,7 +77,7 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
   fila.className = 'cp-letras-rapidas';
   fila.setAttribute('role', 'group');
   fila.setAttribute('aria-label', 'Ponle nota (opcional)');
-  fila.innerHTML = `<span class="cp-letras-texto">Nota</span>${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-cp-letra="${l}">${l}</button>`).join('')}<i class="cp-letras-tiempo" style="animation-duration:${segundos}ms"></i>`;
+  fila.innerHTML = `<div class="cp-letras-fila"><span class="cp-letras-texto">Nota</span>${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-cp-letra="${l}">${l}</button>`).join('')}</div>${htmlMatiz(datos.miValoracion(usuarioActual()?.id, medioId)?.matiz)}<i class="cp-letras-tiempo" style="animation-duration:${segundos}ms"></i>`;
   document.body.appendChild(fila);
   // Encima del botón (o debajo si no cabe), dentro de la pantalla.
   const ancho = fila.offsetWidth;
@@ -87,6 +88,16 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
   requestAnimationFrame(() => fila?.classList.add('visible'));
   const esta = fila;
   esta.addEventListener('click', (e) => {
+    const mz = e.target.closest('[data-matiz]');
+    if (mz) {
+      // "A ratos" o "Hace mucho": sin nota ni tier list, y listo.
+      e.stopPropagation();
+      const uid = usuarioActual()?.id;
+      if (uid) datos.guardarValoracion(uid, medioId, cambiosMatiz(mz.dataset.matiz), aviso);
+      cerrarLetras();
+      aviso(`Vista: ${textoMatiz(mz.dataset.matiz).toLowerCase()}`, 1400);
+      return;
+    }
     const b = e.target.closest('[data-cp-letra]');
     if (!b) return;
     e.stopPropagation();

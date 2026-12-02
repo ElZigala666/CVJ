@@ -49,6 +49,13 @@ export async function descubrir(op, signal) {
   return { resultados: d?.resultados ?? [], paginas: d?.paginas ?? 1 };
 }
 
+/** Recomendaciones de TMDB a partir de varios títulos (cada una lleva "por" = de cuál sale). */
+export async function recomendar(ids, pagina = 1) {
+  const d = await llamar({ accion: 'recomendar', ids, pagina });
+  for (const m of d?.resultados ?? []) datos.recordarMedio(m);
+  return d?.resultados ?? [];
+}
+
 /** Una saga (colección oficial de TMDB): { id, nombre, partes } en orden de estreno. */
 export async function saga(id) {
   const d = await llamar({ accion: 'saga', id });

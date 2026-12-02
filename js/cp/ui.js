@@ -70,6 +70,7 @@ export const visto = (v) => v && ['vista', 'viendo', 'dejada'].includes(v.estado
 /** "la vio", "terminó la 3.ª temporada de", "va por la 2.ª temporada de", "dejó". */
 export function verbo(v, m) {
   const serie = m?.tipo === 'serie';
+  if (v.estado === 'vista' && v.matiz) return `${serie ? '' : 'la '}vio ${v.matiz === 'hace' ? 'hace mucho' : 'a ratos'}`;
   if (v.estado === 'viendo') return serie && v.temporada ? `va por la ${v.temporada}.ª temporada de` : 'está viendo';
   if (v.estado === 'dejada') return 'dejó';
   if (v.estado === 'quiero') return 'quiere ver';

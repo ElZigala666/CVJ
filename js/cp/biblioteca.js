@@ -9,6 +9,7 @@ import { icono } from '../icons.js';
 import * as datos from './datos.js';
 import { esc, poster, rutaMedio } from './ui.js';
 import { marcas } from './marcar.js';
+import { textoMatiz } from './matiz.js';
 
 const ESTADOS = [
   ['vista', 'Vistas', (v) => v.estado === 'vista'],
@@ -68,7 +69,7 @@ export function montarBiblioteca(cont, uid, inicial = null) {
             ${poster(m, { ancho: 110, clase: 'cp-poster-bib', franja: true })}
             ${esMia ? '' : marcas(m, { clase: 'en-poster' })}
             ${v.nota != null ? `<span class="cp-bib-nota"><b>${formatearNota(v.nota)}</b>${chipLetra(notaALetra(v.nota), 'mini')}</span>`
-              : v.estado === 'vista' || v.estado === 'dejada' ? '<span class="cp-bib-sin">Sin nota</span>' : ''}
+              : v.estado === 'vista' || v.estado === 'dejada' ? `<span class="cp-bib-sin">${v.matiz ? textoMatiz(v.matiz) : 'Sin nota'}</span>` : ''}
             ${v.favorita && s.estado !== 'favoritas' ? `<span class="cp-bib-fav">${icono('favorita', { tam: 14, color: 'var(--cp-bombilla)' })}</span>` : ''}
             <span class="cp-bib-titulo">${esc(m.titulo)}<small>${m.anio ?? ''}</small></span>
           </a>`).join('')}

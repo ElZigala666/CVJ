@@ -1,27 +1,38 @@
-// "Ponerse al día" (#cp/aldia; desde la Cartelera y Mi sala): tarjetas grandes de películas y
-// series populares o mejor valoradas de TMDB (filtros: película o serie, década y género), sin
-// repetir lo que ya tengo marcado. Gestos (la tarjeta sigue al dedo y gira un poco):
-//   derecha = vista · izquierda = no la he visto (no se guarda nada) · arriba = quiero verla.
+// "Ponerse al día" (#cp/aldia; desde la Cartelera y Mi sala): tarjetas grandes de películas o
+// series, sin lo ya marcado ni lo descartado (cp_descartadas). "Para ti" mezcla, según PATRON:
+//   g) lo que ha visto el grupo y yo no ("Lo vio Javi · S");
+//   r) recomendaciones de TMDB a partir de lo que me ha gustado;
+//   c) populares y mejor valoradas de los géneros, idiomas y países que más veo.
+// Lo de r y c pasa por mis gustos (js/cp/gustos.js). No se acaba: cada fuente agotada deja sitio a
+// las demás y c va abriendo la mano (variantes). Gestos (la tarjeta sigue al dedo y gira un poco):
+//   derecha = vista · izquierda = no la he visto · arriba = quiero verla · tocar = Valorar.
 // Con botones equivalentes abajo (y flechas del teclado) y "Deshacer" el último. Tras "Vista",
-// la fila de letras S-F opcional (js/cp/marcar.js).
+// la fila de letras S-F y "¿Cómo la viste?" (js/cp/marcar.js).
 import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import { aviso } from '../../ui.js';
 import { volver } from '../../navegacion.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
+import * as gustos from '../gustos.js';
+import { notaALetra } from '../../notas.js';
+import { abrirValorar } from '../valorar.js';
 import { esc, tipoTexto } from '../ui.js';
 import { marcar, restaurar, mostrarLetras, cerrarLetras } from '../marcar.js';
 
 const DECADAS = [['', 'Década'], ['2020', '2020s'], ['2010', '2010s'], ['2000', '2000s'], ['1990', '90s'], ['1980', '80s'], ['1970', '70s'], ['1960', '60s'], ['1950', '50s']];
 const UMBRAL = 110;
-const saltadas = new Set(); // "no la he visto" en esta sesión: no vuelven a salir
-const filtros = { tipo: 'pelicula', orden: 'populares', decada: '', genero: '' };
+const AYUDA = 'Derecha, vista · izquierda, no · arriba, quiero verla · toca para valorar';
+const PATRON = ['g', 'r', 'c', 'r', 'g', 'c'];
+const saltadas = new Set(); // las de esta sesión (por si aún no se han guardado)
+export const olvidarSaltadas = () => saltadas.clear();
+const filtros = { tipo: 'pelicula', orden: 'ti', decada: '', genero: '' };
 
 export function render(el, { yo }) {
   let cola = [];
-  let pagina = 0;
-  let paginas = 1;
+  let fuentes = null; // { g, r, c }: lo que queda por sacar de cada una
+  let turno = 0; // cambia con los filtros: lo pedido antes ya no vale
+  let saliendo = false;
   let cargando = false;
   let error = null;
   let generos = null;
@@ -34,7 +45,7 @@ export function render(el, { yo }) {
     <div class="cp-aldia">
       <header class="cp-aldia-cab">
         <button type="button" class="cp-ficha-atras" data-aldia-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
-        <div><h1>Ponerse al día</h1><small data-ref="cuenta">Desliza: derecha, vista · izquierda, no · arriba, quiero verla</small></div>
+        <div><h1>Ponerse al día</h1><small data-ref="cuenta">${AYUDA}</small></div>
       </header>
       <div class="cp-aldia-filtros" data-ref="filtros"></div>
       <div class="cp-aldia-pila" data-ref="pila"></div>
@@ -52,7 +63,7 @@ export function render(el, { yo }) {
     $('filtros').innerHTML = `
       <div class="cp-segmentado">${[['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" class="${filtros.tipo === v ? 'activo' : ''}" data-f-tipo="${v}">${t}</button>`).join('')}</div>
       <div class="cp-aldia-selects">
-        <select data-f="orden" aria-label="Cuáles"><option value="populares"${filtros.orden === 'populares' ? ' selected' : ''}>Populares</option><option value="mejores"${filtros.orden === 'mejores' ? ' selected' : ''}>Mejor valoradas</option></select>
+        <select data-f="orden" aria-label="Cuáles"><option value="ti"${filtros.orden === 'ti' ? ' selected' : ''}>Para ti</option><option value="populares"${filtros.orden === 'populares' ? ' selected' : ''}>Populares</option><option value="mejores"${filtros.orden === 'mejores' ? ' selected' : ''}>Mejor valoradas</option></select>
         <select data-f="decada" aria-label="Década">${DECADAS.map(([v, t]) => `<option value="${v}"${filtros.decada === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
         <select data-f="genero" aria-label="Género"><option value="">Género</option>${lista.map((g) => `<option value="${g.id}"${String(filtros.genero) === String(g.id) ? ' selected' : ''}>${esc(g.nombre)}</option>`).join('')}</select>
       </div>`;
@@ -62,85 +73,193 @@ export function render(el, { yo }) {
     <div class="cp-aldia-carta${i === 0 ? ' arriba' : ''}" data-id="${esc(m.id)}" style="--i:${i}">
       ${m.poster ? `<img src="${esc(tmdb.urlPoster(m.poster, 360))}" alt="" draggable="false" decoding="async">` : ''}
       <span class="cp-aldia-sello vista">Vista</span><span class="cp-aldia-sello no">No la he visto</span><span class="cp-aldia-sello quiero">Quiero verla</span>
-      <div class="cp-aldia-pie"><strong>${esc(m.titulo)}</strong><small>${[m.anio, tipoTexto(m)].filter(Boolean).join(' · ')}</small></div>
+      <div class="cp-aldia-pie">${m.etiqueta ? `<em>${esc(m.etiqueta)}</em>` : ''}<strong>${esc(m.titulo)}</strong><small>${[m.anio, tipoTexto(m)].filter(Boolean).join(' · ')}</small></div>
     </div>`;
 
   const pintarPila = () => {
     const visibles = cola.slice(0, 3);
     const pila = $('pila');
     if (!visibles.length) {
-      pila.innerHTML = `<div class="cp-aldia-vacio">${cargando ? '<p class="cp-cargando">Buscando películas y series…</p>' : error ? `<p>${esc(error)}</p><button type="button" class="cp-boton-acento" data-aldia="reintentar">Reintentar</button>` : '<p>No quedan más con estos filtros. Prueba con otra década o género.</p>'}</div>`;
+      pila.innerHTML = `<div class="cp-aldia-vacio">${cargando ? '<p class="cp-cargando">Buscando películas y series…</p>' : error ? `<p>${esc(error)}</p><button type="button" class="cp-boton-acento" data-aldia="reintentar">Reintentar</button>` : '<p>Nada nuevo por ahora.</p><button type="button" class="cp-boton-acento" data-aldia="reintentar">Buscar más</button>'}</div>`;
     } else pila.innerHTML = visibles.map(carta).reverse().join('');
     const marcadas = historial.filter((h) => h.accion !== 'no').length;
-    $('cuenta').textContent = marcadas ? `${marcadas} ${marcadas === 1 ? 'marcada' : 'marcadas'} en esta tanda` : 'Desliza: derecha, vista · izquierda, no · arriba, quiero verla';
+    $('cuenta').textContent = marcadas ? `${marcadas} ${marcadas === 1 ? 'marcada' : 'marcadas'} en esta tanda` : AYUDA;
     el.querySelector('[data-aldia="deshacer"]').disabled = !historial.length;
     for (const b of el.querySelectorAll('.cp-aldia-boton')) b.disabled = !visibles.length;
     // Los siguientes pósters, ya pedidos.
     for (const m of cola.slice(3, 7)) if (m.poster) { const im = new Image(); im.src = tmdb.urlPoster(m.poster, 360); }
   };
 
+  const libre = (id) => !marcado(id) && !saltadas.has(id) && !datos.descartadas().some((d) => d.medio_id === id);
+  const enDecada = (m) => !filtros.decada || (m.anio >= Number(filtros.decada) && m.anio <= Number(filtros.decada) + 9);
+  const nombreGenero = () => generos?.[filtros.tipo]?.find((g) => String(g.id) === String(filtros.genero))?.nombre;
+  const enFiltros = (m) => enDecada(m) && (!filtros.genero || (m.generos ?? []).includes(nombreGenero()));
+
+  function etiquetaGrupo({ v, n }) {
+    const nombre = datos.usuario(v.usuario_id)?.nombre ?? '';
+    return `${n > 1 ? `Lo vieron ${nombre} y ${n - 1} más` : `Lo vio ${nombre}`}${v.nota != null ? ` · ${notaALetra(v.nota)}` : ''}`;
+  }
+
+  function prepararFuentes() {
+    const p = gustos.perfil(yo.id);
+    const ti = filtros.orden === 'ti';
+    const grupo = gustos.delGrupo(yo.id, filtros.tipo);
+    // Cada variante de c se recorre entera antes de pasar a la siguiente, cada vez más amplia.
+    const ordenes = filtros.orden === 'mejores' ? ['mejores', 'populares'] : ['populares', 'mejores'];
+    const f = { decada: filtros.decada || null, genero: filtros.genero || null };
+    const deGusto = { generos: gustos.idsGenero(p, generos?.[filtros.tipo]), idiomas: p.idiomas, paises: p.paises };
+    const variantes = [
+      ...ordenes.map((orden) => ({ ...f, ...deGusto, orden })),
+      ...ordenes.map((orden) => ({ ...f, idiomas: p.idiomas, orden })),
+      { ...f, ...deGusto, orden: 'populares', amplio: true },
+      ...(f.decada || f.genero ? [...ordenes.map((orden) => ({ ...deGusto, orden, fuera: true })), { ...deGusto, orden: 'populares', amplio: true, fuera: true }] : []),
+    ].map((v) => ({ ...v, pagina: 0, paginas: 1 }));
+    return {
+      p,
+      vistas: new Set(),
+      delGrupo: new Map(grupo.map((x) => [x.m.id, etiquetaGrupo(x)])),
+      g: ti ? grupo.filter((x) => enFiltros(x.m)).map((x) => x.m) : [],
+      r: [],
+      c: [],
+      semillas: ti ? gustos.semillas(yo.id, filtros.tipo) : [],
+      i: 0,
+      pagR: 1,
+      variantes,
+      v: 0,
+      paso: 0,
+    };
+  }
+
+  const quedaR = (f) => f.semillas.length > 0 && f.pagR <= 5;
+  const quedaC = (f) => f.v < f.variantes.length;
+  // Lo que ha visto alguien del grupo vale aunque no sea de mis gustos.
+  const vale = (f, m, sinGenero) => f.delGrupo.has(m.id) || gustos.encaja(f.p, m, { sinGenero });
+
+  async function pedirR(f) {
+    const l = await tmdb.recomendar(f.semillas.slice(f.i, f.i + 4), f.pagR);
+    f.i += 4;
+    if (f.i >= f.semillas.length) { f.i = 0; f.pagR += 1; }
+    const de = {}; // como mucho 4 de cada título por tanda: más variedad
+    f.r.push(...l.filter((m) => m.tipo === filtros.tipo && enFiltros(m) && libre(m.id) && !f.vistas.has(m.id) && vale(f, m, !!filtros.genero))
+      .filter((m) => (de[m.por] = (de[m.por] ?? 0) + 1) <= 4)
+      .map((m) => ({ ...m, etiqueta: datos.miValoracion(yo.id, m.por) ? `Porque viste ${datos.medio(m.por)?.titulo ?? ''}` : '' })));
+  }
+
+  async function pedirC(f) {
+    const v = f.variantes[f.v];
+    const { pagina, paginas, fuera, ...op } = v;
+    const r = await tmdb.descubrir({ ...op, tipo: filtros.tipo, pagina: pagina + 1 });
+    v.pagina += 1;
+    v.paginas = r.paginas;
+    if (v.pagina >= v.paginas) f.v += 1;
+    f.c.push(...r.resultados.filter((m) => vale(f, m, !!op.genero)).map((m) => (fuera ? { ...m, etiqueta: 'Fuera de tus filtros' } : m)));
+  }
+
+  /** La siguiente según PATRON, sin repetir ni lo ya marcado o descartado. */
+  function sacar(f) {
+    for (let k = 0; k < PATRON.length; k++) {
+      const l = f[PATRON[(f.paso + k) % PATRON.length]];
+      while (l.length) {
+        const m = l.shift();
+        if (f.vistas.has(m.id) || !libre(m.id)) continue;
+        f.paso += k + 1;
+        f.vistas.add(m.id);
+        return { ...m, etiqueta: f.delGrupo.get(m.id) ?? m.etiqueta };
+      }
+    }
+    return null;
+  }
+
   async function cargar() {
-    if (cargando || pagina >= paginas) return;
+    if (cargando) return;
     cargando = true;
     error = null;
+    const mio = turno;
+    const f = fuentes;
     if (!cola.length) pintarPila();
-    const pedidos = { ...filtros };
-    try {
-      for (let vueltas = 0; vueltas < 4 && cola.length < 8 && pagina < paginas; vueltas++) {
-        const r = await tmdb.descubrir({ tipo: pedidos.tipo, orden: pedidos.orden, pagina: pagina + 1, decada: pedidos.decada || null, genero: pedidos.genero || null });
-        if (!vivo || JSON.stringify(pedidos) !== JSON.stringify(filtros)) return;
-        pagina += 1;
-        paginas = r.paginas;
-        const ya = new Set(cola.map((m) => m.id));
-        cola.push(...r.resultados.filter((m) => !marcado(m.id) && !saltadas.has(m.id) && !ya.has(m.id)));
-      }
-    } catch (e) {
-      error = e?.estado ? 'No se ha podido cargar.' : 'Sin conexión con TMDB.';
-    } finally {
-      cargando = false;
-      if (vivo) pintarPila();
+    for (let vueltas = 0; vueltas < 25 && cola.length < 8; vueltas++) {
+      const pedidos = [];
+      if (f.r.length < 4 && quedaR(f)) pedidos.push(pedirR(f));
+      if (f.c.length < 4 && quedaC(f)) pedidos.push(pedirC(f));
+      const res = await Promise.allSettled(pedidos);
+      if (!vivo || mio !== turno) return;
+      const antes = cola.length;
+      let m;
+      while (cola.length < 8 && (m = sacar(f))) cola.push(m);
+      if (!antes && cola.length && !saliendo) pintarPila(); // las primeras, sin esperar a las ocho
+      const fallo = res.find((x) => x.status === 'rejected')?.reason;
+      if (fallo) console.warn('[cp] Ponerse al día:', fallo?.message || fallo);
+      if (fallo && !cola.length) error = fallo.estado ? 'No se ha podido cargar.' : 'Sin conexión con TMDB.';
+      if (fallo || !pedidos.length) break;
     }
+    cargando = false;
+    // Agotado todo (rarísimo): la próxima vez, desde el principio.
+    if (!quedaR(f) && !quedaC(f)) fuentes = prepararFuentes();
+    if (!saliendo) pintarPila();
   }
 
   function reiniciar() {
+    turno += 1;
+    cargando = false;
+    error = null;
     cola = [];
-    pagina = 0;
-    paginas = 1;
+    fuentes = prepararFuentes();
     pintarFiltros();
-    pintarPila();
     cargar();
+  }
+
+  /** La de arriba sale volando hacia su lado y entra la siguiente. */
+  function pasar(carta, x, y, despues) {
+    saliendo = true;
+    if (carta) {
+      carta.style.transition = 'transform 220ms ease-out, opacity 220ms ease-out';
+      carta.style.transform = `translate(${x * window.innerWidth}px, ${y}px) rotate(${x * 24}deg)`;
+      carta.style.opacity = '0';
+    }
+    setTimeout(() => {
+      saliendo = false;
+      if (!vivo) return;
+      pintarPila();
+      if (cola.length < 5) cargar();
+      despues?.();
+    }, carta ? 200 : 0);
+  }
+
+  /** Tocar la tarjeta: Valorar completa; al guardar, la siguiente. */
+  function valorar() {
+    const m = cola[0];
+    if (!m || saliendo) return;
+    cerrarLetras();
+    abrirValorar(m.id, {
+      alGuardar: () => {
+        if (!vivo || cola[0]?.id !== m.id) return;
+        historial.push({ m: cola.shift(), accion: 'valorada', antes: null });
+        pasar(el.querySelector('.cp-aldia-carta.arriba'), 1, 40);
+      },
+    });
   }
 
   /** Decidir la de arriba: 'vista' | 'quiero' | 'no'. */
   function decidir(accion, carta = el.querySelector('.cp-aldia-carta.arriba')) {
     const m = cola[0];
-    if (!m) return;
+    if (!m || saliendo) return;
     cerrarLetras();
     let antes = null;
-    if (accion === 'no') saltadas.add(m.id);
+    if (accion === 'no') { saltadas.add(m.id); datos.descartar(yo.id, m.id, true, aviso); }
     else antes = marcar(m.id, accion, { conDeshacer: false })?.antes ?? null;
     historial.push({ m, accion, antes });
-    // Sale volando hacia su lado y entra la siguiente.
-    if (carta) {
-      const x = accion === 'vista' ? 1 : accion === 'no' ? -1 : 0;
-      carta.style.transition = 'transform 220ms ease-out, opacity 220ms ease-out';
-      carta.style.transform = `translate(${x * window.innerWidth}px, ${accion === 'quiero' ? -window.innerHeight * 0.8 : 40}px) rotate(${x * 24}deg)`;
-      carta.style.opacity = '0';
-    }
-    setTimeout(() => {
-      cola.shift();
-      pintarPila();
-      if (cola.length < 5) cargar();
-      if (accion === 'vista') mostrarLetras(el.querySelector('.cp-aldia-botones'), m.id, { segundos: 4500 });
-    }, carta ? 200 : 0);
+    cola.shift();
+    pasar(carta, accion === 'vista' ? 1 : accion === 'no' ? -1 : 0, accion === 'quiero' ? -window.innerHeight * 0.8 : 40,
+      () => { if (accion === 'vista') mostrarLetras(el.querySelector('.cp-aldia-botones'), m.id, { segundos: 4500 }); });
     try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); } catch { /* nada */ }
   }
 
   function deshacer() {
+    if (saliendo) return;
     const h = historial.pop();
     if (!h) return;
     cerrarLetras();
-    if (h.accion === 'no') saltadas.delete(h.m.id);
+    if (h.accion === 'no') { saltadas.delete(h.m.id); datos.descartar(yo.id, h.m.id, false, aviso); }
     else restaurar(h.m.id, h.antes);
     cola.unshift(h.m);
     pintarPila();
@@ -170,12 +289,14 @@ export function render(el, { yo }) {
   const soltar = (e) => {
     if (!g || e.pointerId !== g.id) return;
     const { c, dx, dy } = g;
+    const toque = e.type === 'pointerup' && Math.hypot(dx, dy) < 8;
     g = null;
     const accion = -dy > UMBRAL && -dy > Math.abs(dx) ? 'quiero' : dx > UMBRAL ? 'vista' : dx < -UMBRAL ? 'no' : null;
     if (accion) { decidir(accion, c); return; }
     c.style.transition = 'transform 240ms cubic-bezier(.2, 1.4, .4, 1)';
     c.style.transform = '';
     for (const v of ['--vista', '--no', '--quiero']) c.style.setProperty(v, '0');
+    if (toque) setTimeout(valorar, 30); // tras el clic: que no caiga en la hoja
   };
   pila.addEventListener('pointerup', soltar);
   pila.addEventListener('pointercancel', soltar);
@@ -188,7 +309,7 @@ export function render(el, { yo }) {
     if (!b || b.disabled) return;
     const a = b.dataset.aldia;
     if (a === 'deshacer') deshacer();
-    else if (a === 'reintentar') { pagina = Math.max(0, pagina); cargar(); }
+    else if (a === 'reintentar') cargar();
     else decidir(a);
   };
   const cambio = (e) => {
@@ -208,7 +329,12 @@ export function render(el, { yo }) {
   document.addEventListener('keydown', tecla);
   if (!el.hidden) document.title = 'CP · Ponerse al día';
   pintarFiltros();
-  reiniciar();
-  tmdb.generos().then((gs) => { generos = gs; if (vivo) pintarFiltros(); }).catch(() => {});
+  // Entrando directo, las personas del grupo pueden tardar un momento más (6 s como mucho).
+  const hayGrupo = async () => { for (let i = 0; i < 30 && vivo && !datos.activos().length; i++) await new Promise((ok) => setTimeout(ok, 200)); };
+  cargando = true;
+  pintarPila();
+  // Los géneros (para pedir los que más veo) y mis datos, antes de empezar; sin ellos, igual empieza.
+  Promise.allSettled([tmdb.generos().then((gs) => { generos = gs; }), datos.estadoCarga() === 'frescos' ? null : datos.refrescar(), hayGrupo()])
+    .then(() => { if (vivo && !turno) reiniciar(); else if (vivo) pintarFiltros(); });
   return () => { vivo = false; cerrarLetras(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); document.removeEventListener('keydown', tecla); };
 }

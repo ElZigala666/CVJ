@@ -12,6 +12,7 @@ import * as prefs from './preferencias.js';
 import * as cfgBarra from './barra.js';
 import { esc, poster, visto } from './ui.js';
 import { urlFondo } from './tmdb.js';
+import { olvidarSaltadas } from './pantallas/aldia.js';
 
 const CABECERAS = [['telon', 'Telón'], ['arte', 'Película'], ['liso', 'Lisa']];
 
@@ -75,6 +76,13 @@ function html() {
       ${ocultas.length ? `<div class="ajb-anadir">${ocultas.map((x) => `<button type="button" class="ajb-chip" data-cpa-poner="${x.id}">${icono('mas', { tam: 14, color: 'currentColor' })}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
     </section>
     <section class="ajustes-bloque">
+      <span class="campo-titulo">Ponerse al día</span>
+      <button type="button" class="enlace-fila" data-cpa-descartadas${datos.descartadas().length ? '' : ' disabled'}>
+        ${icono('deshacer', { tam: 20, color: 'var(--acento)' })}
+        <span class="enlace-fila-texto">Volver a mostrar las descartadas<small>${datos.descartadas().length ? `${datos.descartadas().length} que pasaste como «no la he visto»` : 'No has descartado ninguna'}</small></span>
+      </button>
+    </section>
+    <section class="ajustes-bloque">
       <span class="campo-titulo">Importar</span>
       <p class="ajustes-nota">Lo que ya tengas marcado no se toca, y nadie recibe avisos. Antes de guardar, lo revisas.</p>
       <button type="button" class="enlace-fila" data-cpa-importar="letterboxd">
@@ -122,7 +130,9 @@ export function abrirAjustesCp() {
       const cont = cuerpo.querySelector('[data-ref="cpa"]');
       const pintar = () => pintarHtml(cont, html());
       pintar();
-      const quitar = cvj.suscribir(pintar);
+      const quitarCvj = cvj.suscribir(pintar);
+      const quitarCp = datos.suscribir(pintar);
+      const quitar = () => { quitarCvj(); quitarCp(); };
       const vigilar = new MutationObserver(() => { if (!cuerpo.isConnected) { quitar(); vigilar.disconnect(); } });
       vigilar.observe(document.body, { childList: true });
       cont.addEventListener('click', (e) => {
@@ -140,6 +150,8 @@ export function abrirAjustesCp() {
           return;
         }
         if (t.closest('[data-cpa-elegir]')) { cerrar(true); elegirArte(); return; }
+        const desc = t.closest('[data-cpa-descartadas]');
+        if (desc) { if (!desc.disabled) datos.vaciarDescartadas(usuarioActual().id, aviso).then((ok) => { if (ok) { olvidarSaltadas(); aviso('Volverán a salir en Ponerse al día'); } }); return; }
         const imp = t.closest('[data-cpa-importar]');
         if (imp) { cerrar(true); import('./importar.js').then((m) => m.abrirImportar(imp.dataset.cpaImportar)); return; }
         if (t.closest('[data-cpa-barra]')) { cerrar(true); setTimeout(() => import('../ajustes-barra.js').then((m) => m.abrirBarra(cfgBarra)), 220); return; }

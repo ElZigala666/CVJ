@@ -274,6 +274,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Sagas (`htmlSaga` de `js/cp/pantallas/ficha.js`): la colección oficial de TMDB (`medios.saga` =
   {id, nombre} | {id: null}; null = sin mirar, la ficha la pide) y sus películas en `cp_sagas`
   (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
+  Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos',
+  'hace'; estas dos, vistas pero por defecto sin tier list ni pedir nota (Valorar, ficha y letras
+  rápidas). "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
+  la tarjeta = Valorar, y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
+  idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.
   Temporadas (`js/cp/temporadas.js`, solo en la ficha de las series con más de una):
   `medios.temporadas_info` (null = sin mirar) y notas en `cp_temporadas` (migración 056). "Vista hasta
   aquí" = `cp_valoraciones.temporada` (la última = vista). La nota de la serie va aparte.

@@ -12,7 +12,7 @@ import { usuarioActual } from '../sesion.js';
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
 
-const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [] };
+const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [] };
 let indices = construir(estado);
 let cargadoPara = null; // usuario de la copia en memoria
 let frescos = false;
@@ -58,7 +58,7 @@ function leerCache(uid) {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
     if (c?.uid !== uid) return false;
-    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [], temporadas: c.temporadas ?? [] });
+    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [], temporadas: c.temporadas ?? [], descartadas: c.descartadas ?? [] });
     return true;
   } catch { return false; }
 }
@@ -84,7 +84,7 @@ function prepararPara(uid) {
   if (cargadoPara === uid) return;
   cargadoPara = uid;
   frescos = false;
-  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [] });
+  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [], descartadas: [] });
   indices = construir(estado);
 }
 
@@ -100,18 +100,19 @@ export function refrescar() {
   llegados.clear();
   cargando = (async () => {
     try {
-      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas] = await Promise.all([
+      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas, descartadas] = await Promise.all([
         leer('medios', '&order=id'),
         leer('cp_valoraciones', '&order=id'),
         leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
         leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
         leer('cp_sagas', '&order=id').catch(() => estado.sagas), // no es esencial
         leer('cp_temporadas', '&order=usuario_id,medio_id,temporada').catch(() => estado.temporadas),
+        leer('cp_descartadas', `&usuario_id=eq.${uid}&order=medio_id`).catch(() => estado.descartadas),
       ]);
       if (cargadoPara !== uid) return;
       const medios = llegados.size ? [...leidos.filter((m) => !llegados.has(m.id)), ...llegados.values()] : leidos;
       const antes = JSON.stringify(estado);
-      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas });
+      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas, descartadas });
       frescos = true;
       fallo = false;
       if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
@@ -196,7 +197,7 @@ let asegurarMedio = null;
 export const alAsegurar = (fn) => { asegurarMedio = fn; };
 
 async function optimista(aplicar, guardar, onError, mensaje) {
-  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas };
+  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas, descartadas: estado.descartadas };
   aplicar(estado);
   avisar();
   try {
@@ -225,19 +226,24 @@ export function guardarValoracion(uid, medioId, cambios, onError) {
   const antes = miValoracion(uid, medioId);
   const fila = {
     id: antes?.id ?? crypto.randomUUID(), usuario_id: uid, medio_id: medioId,
-    estado: null, favorita: false, nota: null, resena: null, temporada: null, cuenta_ranking: true,
+    estado: null, favorita: false, nota: null, resena: null, temporada: null, cuenta_ranking: true, matiz: null,
     creado_en: antes?.creado_en ?? ahora, estado_en: antes?.estado_en ?? ahora,
     ...(antes ?? {}), ...cambios, actualizado_en: ahora,
   };
   if (!antes || antes.estado !== fila.estado) fila.estado_en = ahora;
+  // El matiz ("a ratos", "hace mucho") es solo de lo visto; al dejar de serlo, vuelve a contar.
+  if (fila.estado !== 'vista' && fila.matiz) {
+    fila.matiz = null;
+    if (cambios.cuenta_ranking === undefined) fila.cuenta_ranking = true;
+  }
   if (fila.resena != null) fila.resena = String(fila.resena).trim().slice(0, 280) || null;
   if (vacia(fila)) return antes ? borrarValoracion(uid, medioId, onError) : Promise.resolve(true);
   return optimista(
     (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
     async (sb) => {
       if (!indices.medios.has(medioId) && asegurarMedio) await asegurarMedio(medioId);
-      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking } = fila;
-      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false }, { onConflict: 'usuario_id,medio_id' }));
+      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking, matiz } = fila;
+      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false, matiz: matiz ?? null }, { onConflict: 'usuario_id,medio_id' }));
     },
     onError,
     'No se ha podido guardar. Se ha deshecho el cambio.',
@@ -255,6 +261,29 @@ export function borrarValoracion(uid, medioId, onError) {
     async (sb) => { comprobar(await sb.from('cp_valoraciones').delete().eq('id', antes.id)); },
     onError,
     'No se ha podido quitar. Se ha deshecho el cambio.',
+  );
+}
+
+/** "No la he visto" de Ponerse al día: no vuelve a salir (hasta vaciarlas en Ajustes de CP). */
+export const descartadas = () => estado.descartadas;
+export function descartar(uid, medioId, si, onError) {
+  const fila = { usuario_id: uid, medio_id: medioId, creado_en: new Date().toISOString() };
+  return optimista(
+    (s) => { s.descartadas = [...s.descartadas.filter((d) => d.medio_id !== medioId), ...(si ? [fila] : [])]; },
+    async (sb) => {
+      if (si) comprobar(await sb.from('cp_descartadas').upsert(fila, { onConflict: 'usuario_id,medio_id' }));
+      else comprobar(await sb.from('cp_descartadas').delete().match({ usuario_id: uid, medio_id: medioId }));
+    },
+    onError,
+    'No se ha podido guardar que no la has visto.',
+  );
+}
+export function vaciarDescartadas(uid, onError) {
+  return optimista(
+    (s) => { s.descartadas = []; },
+    async (sb) => { comprobar(await sb.from('cp_descartadas').delete().eq('usuario_id', uid)); },
+    onError,
+    'No se han podido recuperar las descartadas.',
   );
 }
 

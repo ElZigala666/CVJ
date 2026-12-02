@@ -8,6 +8,7 @@ import { abrirHoja } from '../hoja.js';
 import { notaALetra, letraANota, redondear, formatearNota, LETRAS } from '../notas.js';
 import * as datos from './datos.js';
 import * as tmdb from './tmdb.js';
+import { htmlMatiz, cambiosMatiz } from './matiz.js';
 import { esc, poster, ESTADOS, estadosDe, tipoTexto, metaMedio } from './ui.js';
 
 const CLAVE_MODO = 'cvj.cp.modo-nota';
@@ -16,14 +17,14 @@ const MAX_RESENA = 280;
 const leerModo = () => { try { return localStorage.getItem(CLAVE_MODO) === 'letra' ? 'letra' : 'nota'; } catch { return 'nota'; } };
 
 /** Abre Valorar para una película o serie ('p603' / 's1396'). */
-export function abrirValorar(medioId, { alFallar = aviso } = {}) {
+export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {}) {
   const yo = usuarioActual();
   if (!yo) return;
   let m = datos.medio(medioId);
   if (!m) {
     // Sin nada en memoria (enlace directo): primero la ficha.
     aviso('Cargando…', 1500);
-    tmdb.asegurar(medioId).then((x) => { if (x) abrirValorar(medioId, { alFallar }); }).catch(() => alFallar('No se ha podido cargar. Revisa la conexión.'));
+    tmdb.asegurar(medioId).then((x) => { if (x) abrirValorar(medioId, { alFallar, alGuardar }); }).catch(() => alFallar('No se ha podido cargar. Revisa la conexión.'));
     return;
   }
   // Las series de la búsqueda sin ficha no traen temporadas: se piden mientras tanto.
@@ -37,6 +38,8 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
     resena: antes?.resena ?? '',
     temporada: antes?.temporada ?? null,
     cuenta: antes?.cuenta_ranking !== false,
+    matiz: antes?.matiz ?? null, // cómo la viste (solo con "Vista")
+    conNota: false, // "a ratos" o "hace mucho": la nota no se pide, pero se puede abrir
     modo: leerModo(),
     guardando: false,
     confirmandoQuitar: false,
@@ -54,6 +57,8 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
         <div class="cp-troquel-linea" aria-hidden="true"></div>
         <div class="cp-val-estados" role="radiogroup" aria-label="Estado" data-ref="estados"></div>
         <div class="cp-val-temporadas" data-ref="temporadas"></div>
+        <div data-ref="matiz"></div>
+        <button type="button" class="enlace-discreto" data-accion="poner-nota" hidden>Ponerle nota</button>
         <div class="cp-val-nota" data-ref="bloque-nota">
           <div class="cp-val-fila">
             <span class="cp-val-titulo" data-ref="titulo-nota">Tu nota</span>
@@ -109,7 +114,13 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
           <span>${s.estado === 'dejada' ? 'La dejé en' : 'Vas por'}</span>
           <div class="cp-val-ts">${Array.from({ length: n }, (_, i) => i + 1).map((t) => `<button type="button" class="cp-val-t${s.temporada === t ? ' activo' : ''}" data-temporada="${t}" aria-pressed="${s.temporada === t}">T${t}</button>`).join('')}</div>` : '';
         const quiero = s.estado === 'quiero';
-        $('[data-ref="bloque-nota"]').hidden = quiero;
+        const vista = s.estado === 'vista';
+        $('[data-ref="matiz"]').hidden = !vista;
+        $('[data-ref="matiz"]').innerHTML = vista ? htmlMatiz(s.matiz) : '';
+        const sinPedirla = vista && !!s.matiz && s.nota === null && !s.conNota;
+        $('[data-ref="bloque-nota"]').hidden = quiero || sinPedirla;
+        $('[data-accion="poner-nota"]').hidden = !sinPedirla;
+        $('[data-cuenta]').checked = s.cuenta;
         $('[data-ref="bloque-resena"]').hidden = quiero;
         $('[data-accion="favorita"]').hidden = quiero;
         $('[data-ref="bloque-cuenta"]').hidden = quiero;
@@ -160,6 +171,7 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
           resena: quiero ? null : (resena.value.trim() || null),
           temporada: m.tipo === 'serie' && (s.estado === 'viendo' || s.estado === 'dejada') ? s.temporada : null,
           cuenta_ranking: s.cuenta,
+          matiz: s.estado === 'vista' ? s.matiz : null,
         };
         // Las valoraciones apuntan a la tabla medios: primero, que esté (la guarda la función).
         if (!datos.enTabla(medioId)) {
@@ -176,14 +188,21 @@ export function abrirValorar(medioId, { alFallar = aviso } = {}) {
         datos.guardarValoracion(yo.id, medioId, cambios, aviso).then((ok) => {
           if (ok) aviso(quiero ? 'En tu Quiero ver' : 'Entrada guardada');
         });
+        alGuardar?.(cambios);
       }
 
       cuerpo.addEventListener('click', (e) => {
         const b = e.target.closest('button');
         if (!b) return;
         const d = b.dataset;
-        if (d.estado) {
+        if (d.matiz !== undefined) {
+          const c = cambiosMatiz(d.matiz);
+          s.matiz = c.matiz;
+          s.cuenta = c.cuenta_ranking;
+        } else if (d.accion === 'poner-nota') s.conNota = true;
+        else if (d.estado) {
           s.estado = d.estado;
+          if (s.estado !== 'vista' && s.matiz) { s.matiz = null; s.cuenta = true; }
           if (s.estado === 'vista') s.temporada = null;
         } else if (d.temporada) s.temporada = s.temporada === Number(d.temporada) ? null : Number(d.temporada);
         else if (d.modo) { s.modo = d.modo; try { localStorage.setItem(CLAVE_MODO, d.modo); } catch { /* nada */ } }

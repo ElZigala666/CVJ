@@ -10,7 +10,7 @@ import { volver } from '../../navegacion.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
-import { botonCvj } from '../piezas.js';
+import { botonCvj, botonAvisos } from '../piezas.js';
 import { htmlTiersCp, bandeja } from '../tiers.js';
 import { montarBiblioteca } from '../biblioteca.js';
 import * as prefs from '../preferencias.js';
@@ -33,10 +33,10 @@ function carrusel(ms, { clave, pie = null, franja = true, conMarcas = false } = 
 
 export function render(el, { params }) {
   const yo = usuarioActual();
-  const id = params[1] && !['tiers', 'quiero', 'viendo', 'biblioteca'].includes(params[1]) ? params[1] : yo.id;
+  const id = params[1] && !['tiers', 'quiero', 'viendo', 'biblioteca', 'favoritas'].includes(params[1]) ? params[1] : yo.id;
   const esMio = id === yo.id;
   let primera = true;
-  let pestana = params[2] === 'biblioteca' ? 'biblioteca' : 'sala';
+  let pestana = ['biblioteca', 'favoritas'].includes(params[2]) ? 'biblioteca' : 'sala';
   const bib = { caja: null, quitar: null };
 
   const pintar = () => {
@@ -94,7 +94,7 @@ export function render(el, { params }) {
         <div class="cp-ficha-barra">
           ${esMio ? '' : `<button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>`}
           ${botonCvj(esMio ? '' : 'flotante')}
-          ${esMio ? `<button type="button" class="cp-ficha-atras cp-ajustes-boton" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button>` : ''}
+          ${esMio ? `${botonAvisos('en-sala')}<button type="button" class="cp-ficha-atras" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button>` : ''}
         </div>
         <section class="cp-perfil-cab">
           <div class="cp-perfil-marquesina">
@@ -146,7 +146,7 @@ export function render(el, { params }) {
       </div>`));
     // Biblioteca: la pinta js/cp/biblioteca.js (con su buscador y filtros).
     const caja = el.querySelector('.cp-biblioteca');
-    if (caja && caja !== bib.caja) { bib.quitar?.(); bib.caja = caja; bib.quitar = montarBiblioteca(caja, id); }
+    if (caja && caja !== bib.caja) { bib.quitar?.(); bib.caja = caja; bib.quitar = montarBiblioteca(caja, id, params[2] === 'favoritas' ? 'favoritas' : null); }
     if (!caja && bib.caja) { bib.quitar?.(); bib.caja = null; bib.quitar = null; }
     // #cp/perfil/{id}/tiers: directamente en su tier list.
     const ancla = { tiers: '#cp-tiers', quiero: '#cp-quiere', viendo: '#cp-viendo' }[params[2]];

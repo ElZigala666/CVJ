@@ -17,14 +17,20 @@ export const botonCvj = (clase = '') => `
     ${icono('atras', { tam: 18, color: 'currentColor' })}${icono('logo', { tam: 18, color: 'var(--acento-base)', trazo: 'transparent' })}<span><span class="cp-solo-escritorio">Volver a </span>CVJ</span>
   </button>`;
 
-/** Cabecera de Cartelera, Buscar y Avisos: ‹ CVJ · la marquesina · mi avatar. */
+/** La campana de Avisos con su contador (arriba, junto al avatar o a los ajustes). */
+export function botonAvisos(clase = '') {
+  const n = datos.avisosSinLeer();
+  return `<a class="cp-campana ${clase}" href="#cp/avisos" aria-label="Avisos">${icono('campana', { tam: 22, color: 'currentColor' })}<b class="cp-contador" data-cp-avisos-n${n ? '' : ' hidden'}>${n > 99 ? '99+' : n}</b></a>`;
+}
+
+/** Cabecera de Cartelera, Buscar y Avisos: ‹ CVJ · la marquesina · avisos y mi avatar. */
 export function cabecera() {
   const yo = usuarioActual();
   return `
     <header class="cp-cabecera">
       ${botonCvj()}
       <a class="cp-cabecera-logo" href="#cp" aria-label="CP, cartelera">${marquesina('sm')}</a>
-      <a class="cp-cabecera-yo" href="#cp/perfil" aria-label="Mi sala">${avatar(cvj.usuario(yo?.id) ?? yo, 40)}</a>
+      <span class="cp-cabecera-der">${botonAvisos()}<a class="cp-cabecera-yo" href="#cp/perfil" aria-label="Mi sala">${avatar(cvj.usuario(yo?.id) ?? yo, 40)}</a></span>
     </header>`;
 }
 

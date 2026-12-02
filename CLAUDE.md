@@ -276,9 +276,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,
   `--cp-butaca`, `--cp-luz` en `<html>`; todo el CSS de CP usa esas variables), la cabecera de Mi sala
   (telón, el fondo de una película o serie, lisa), la barra (`js/cp/barra.js`, con el MISMO editor de
-  CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`; Cartelera y "+" fijos (el "+" es el buscador
-  `#cp/buscar`: tocar abre la ficha, el "+" pequeño Valorar; en escritorio, "Buscar" en la lateral);
-  de 2 a 5 entre Avisos, Mi sala, Tier list, Quiero ver y Viendo; la pestaña al entrar desde CVJ:
+  CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`, sin pestaña fija (`INICIO` null); "+" en el
+  centro (el buscador); de 2 a 6 entre Cartelera, Biblioteca, Ponerse al día, Mi sala, Tier list,
+  Quiero ver y Favoritas; `{ v: 2 }`, lo de antes se convierte. Falta "Sagas que sigo" (va con las
+  sagas). Avisos NO es pestaña: campana arriba (`botonAvisos()` de `js/cp/piezas.js`) y, en
+  escritorio, fija en la lateral; la pestaña al entrar desde CVJ:
   `sessionStorage` "cvj.cp.recien") y las
   secciones de la Cartelera y su orden (`SECCIONES`: ahora en el grupo (con "Ver más": 4 en móvil, 9
   en escritorio), mejor valoradas (2 notas o más si hay al menos 4), más vistas, las que más queremos

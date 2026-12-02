@@ -99,7 +99,12 @@ html[data-cp] #aviso { bottom: calc(100px + env(safe-area-inset-bottom)); }
   padding: calc(16px + env(safe-area-inset-top)) 16px 8px;
 }
 .cp-cabecera-logo { justify-self: center; text-decoration: none; }
-.cp-cabecera-yo { justify-self: end; border-radius: 50%; box-shadow: 0 0 0 2px var(--cp-dorado); text-decoration: none; }
+.cp-cabecera-der { justify-self: end; display: flex; align-items: center; gap: 10px; }
+.cp-campana { position: relative; width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; text-decoration: none; }
+.cp-campana .cp-contador { top: 2px; right: 0; }
+.cp-campana .cp-contador[hidden] { display: none; }
+.cp-campana.en-sala { margin-left: auto; background: color-mix(in srgb, var(--cp-sala) 55%, transparent); }
+.cp-cabecera-yo { border-radius: 50%; box-shadow: 0 0 0 2px var(--cp-dorado); text-decoration: none; }
 .cp-volver {
   justify-self: start; height: 40px; padding: 0 12px 0 8px; border: 0; border-radius: 20px;
   background: rgba(255, 236, 210, .08); color: var(--cp-crema);
@@ -375,6 +380,7 @@ html[data-cp] #aviso { bottom: calc(100px + env(safe-area-inset-bottom)); }
 
 /* Ponerse al día: la pila de tarjetas */
 .cp.es-aldia { padding-bottom: 0; }
+.cp.es-aldia:not(.sin-barra-cp) .cp-aldia { padding-bottom: calc(108px + env(safe-area-inset-bottom)); }
 .cp-aldia { min-height: 100dvh; box-sizing: border-box; display: flex; flex-direction: column; gap: 12px; padding: calc(12px + env(safe-area-inset-top)) 16px calc(18px + env(safe-area-inset-bottom)); }
 .cp-aldia-cab { display: flex; align-items: center; gap: 12px; }
 .cp-aldia-cab h1 { margin: 0; font-family: var(--fuente-titulos); font-size: 22px; }
@@ -876,6 +882,7 @@ body.cp-arrastrando { cursor: grabbing; }
   .cp-tmdb-linea { margin: 40px 0 0; }
 
   /* Ponerse al día y la biblioteca: columnas cómodas */
+  .cp.es-aldia:not(.sin-barra-cp) .cp-aldia { padding-bottom: 24px; }
   .cp-aldia { max-width: 620px; margin: 0 auto; padding-top: 28px; }
   .cp-biblioteca { padding: 16px 0 0; }
   .cp-bib-rejilla { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }

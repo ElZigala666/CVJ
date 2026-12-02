@@ -43,11 +43,10 @@ const contador = (n) => (n ? `<b class="cp-contador">${n > 99 ? '99+' : n}</b>` 
 
 /** La barra de abajo: Cartelera, las elegidas y el "+" en el centro (js/cp/barra.js). */
 function barra(activa) {
-  const n = datos.avisosSinLeer();
-  const ids = [cfgBarra.INICIO.id, ...cfgBarra.config().pestanas];
+  const ids = cfgBarra.config().pestanas;
   const celdas = ids.map((id) => {
     const o = cfgBarra.opcion(id);
-    return `<a class="cp-barra-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${icono(o.icono, { tam: 24, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`;
+    return `<a class="cp-barra-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${icono(o.icono, { tam: 24, color: 'currentColor' })}<span>${o.texto}</span></a>`;
   });
   // El "+" (el buscador) siempre en el centro: dos lados del mismo ancho; con 5 o 6, más pequeñas.
   const centro = Math.ceil(ids.length / 2);
@@ -60,13 +59,14 @@ function barra(activa) {
 /** En escritorio, la barra lateral de CP: las mismas pestañas, en el mismo orden. */
 function lateral(activa) {
   const n = datos.avisosSinLeer();
-  const ids = [cfgBarra.INICIO.id, ...cfgBarra.config().pestanas];
+  const ids = cfgBarra.config().pestanas;
   return `
     <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('atras', { tam: 16, color: 'currentColor' })}${icono('logo', { tam: 16, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
     <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('md')}</a>
     <a class="cp-lateral-valorar" href="#cp/buscar">${icono('buscar', { tam: 18, color: 'currentColor' })}<span>Buscar</span></a>
     <nav class="cp-lateral-nav" aria-label="CP">
-      ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span>${id === 'avisos' ? contador(n) : ''}</a>`; }).join('')}
+      ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span></a>`; }).join('')}
+      <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos">${icono('campana', { tam: 22, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
     </nav>
     <p class="cp-lateral-tmdb"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">Datos de TMDB</a></p>`;
 }
@@ -77,7 +77,7 @@ export function render(el, { params = [] } = {}) {
   let recien = false;
   try { recien = sessionStorage.getItem('cvj.cp.recien') === '1'; sessionStorage.removeItem('cvj.cp.recien'); } catch { /* nada */ }
   const ini = cfgBarra.config().inicio;
-  if (recien && !params.filter(Boolean).length && ini !== cfgBarra.INICIO.id) {
+  if (recien && !params.filter(Boolean).length && ini !== 'cartelera') {
     history.replaceState(history.state, '', cfgBarra.ruta(ini));
     params = cfgBarra.ruta(ini).replace(/^#cp\/?/, '').split('/');
   }
@@ -86,7 +86,7 @@ export function render(el, { params = [] } = {}) {
   const activa = activaDe(sub, params);
   el.classList.add('cp-pantalla');
   el.innerHTML = `
-    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ' sin-barra-cp es-aldia' : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
+    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia${cfgBarra.config().pestanas.includes('aldia') ? '' : ' sin-barra-cp'}` : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
       <aside class="cp-lateral" data-ref="lateral">${lateral(activa)}</aside>
       <div class="cp-contenido" data-ref="contenido"></div>
       <nav class="cp-barra" data-ref="barra" aria-label="CP">${barra(activa)}</nav>
@@ -127,6 +127,9 @@ export function render(el, { params = [] } = {}) {
     if (b && b.__html !== hb) { b.innerHTML = hb; b.__html = hb; }
     const hl = lateral(activa);
     if (l && l.__html !== hl) { l.innerHTML = hl; l.__html = hl; }
+    // La campana de la cabecera (Buscar la pinta una sola vez).
+    const sin = datos.avisosSinLeer();
+    for (const c of el.querySelectorAll('[data-cp-avisos-n]')) { c.hidden = !sin; c.textContent = sin > 99 ? '99+' : String(sin); }
   };
   const quitarBarra = datos.suscribir(pintarBarras);
   pintarBarras();

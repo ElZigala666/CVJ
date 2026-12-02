@@ -10,7 +10,7 @@ import * as barraCvj from './barra.js';
 
 /** La barra tal como se verá (Inicio, las elegidas y el "+" en el centro). */
 export function previaBarra(c, barra = barraCvj) {
-  const ids = [barra.INICIO.id, ...c.pestanas];
+  const ids = [...(barra.INICIO ? [barra.INICIO.id] : []), ...c.pestanas]; // sin INICIO: ninguna fija (CP)
   const centro = Math.ceil(ids.length / 2);
   const celdas = ids.map((id) => {
     const o = barra.opcion(id);
@@ -21,7 +21,7 @@ export function previaBarra(c, barra = barraCvj) {
 }
 
 export function abrirBarra(barra = barraCvj) {
-  const inicio = barra.INICIO.id;
+  const fija = barra.INICIO;
   let c = barra.config();
   abrirHoja({
     titulo: 'Barra de navegación',
@@ -38,7 +38,7 @@ export function abrirBarra(barra = barraCvj) {
           <p class="ajustes-nota">${barra.nota ?? `En el móvil. Inicio y el botón "+" (el buscador) van siempre; elige de ${barra.MIN} a ${barra.MAX} pestañas más y ordénalas arrastrando. En escritorio, la barra lateral no cambia.`}</p>
           <span class="campo-titulo">En la barra</span>
           <ol class="ajb-lista" data-ref="lista">
-            <li class="ajb-fila fija">${icono(barra.INICIO.icono, { tam: 20, color: 'currentColor' })}<span>${esc(barra.INICIO.texto)}</span><small>Siempre</small></li>
+            ${fija ? `<li class="ajb-fila fija">${icono(fija.icono, { tam: 20, color: 'currentColor' })}<span>${esc(fija.texto)}</span><small>Siempre</small></li>` : ''}
             ${c.pestanas.map((id, i) => {
               const o = barra.opcion(id);
               return `
@@ -51,7 +51,7 @@ export function abrirBarra(barra = barraCvj) {
                 </li>`;
             }).join('')}
           </ol>
-          ${justo ? `<p class="ajustes-nota">Como mínimo, ${barra.MIN} además de ${esc(barra.INICIO.texto)}.</p>` : ''}
+          ${justo ? `<p class="ajustes-nota">Como mínimo, ${barra.MIN}${fija ? ` además de ${esc(fija.texto)}` : ''}.</p>` : ''}
           ${restantes.length ? `
             <span class="campo-titulo">Añadir${lleno ? ` (como mucho ${barra.MAX})` : ''}</span>
             <div class="ajb-anadir">
@@ -59,7 +59,7 @@ export function abrirBarra(barra = barraCvj) {
             </div>` : ''}
           <span class="campo-titulo">Pestaña al abrir la app</span>
           <div class="ajb-anadir" role="radiogroup" aria-label="Pestaña al abrir la app">
-            ${[inicio, ...c.pestanas].map((id) => `<button type="button" role="radio" aria-checked="${c.inicio === id}" class="ajb-chip${c.inicio === id ? ' activo' : ''}" data-inicio="${id}">${esc(barra.opcion(id).texto)}</button>`).join('')}
+            ${[...(fija ? [fija.id] : []), ...c.pestanas].map((id) => `<button type="button" role="radio" aria-checked="${c.inicio === id}" class="ajb-chip${c.inicio === id ? ' activo' : ''}" data-inicio="${id}">${esc(barra.opcion(id).texto)}</button>`).join('')}
           </div>
           <button type="button" class="enlace-discreto ajb-restablecer" data-restablecer>Restablecer</button>`;
       };
@@ -68,7 +68,7 @@ export function abrirBarra(barra = barraCvj) {
       cont.addEventListener('click', (e) => {
         const t = e.target;
         const q = t.closest('[data-quitar]');
-        if (q && !q.disabled) { const p = c.pestanas.filter((x) => x !== q.dataset.quitar); cambiar({ pestanas: p, inicio: p.includes(c.inicio) ? c.inicio : inicio }); return; }
+        if (q && !q.disabled) { const p = c.pestanas.filter((x) => x !== q.dataset.quitar); cambiar({ pestanas: p, inicio: p.includes(c.inicio) || c.inicio === fija?.id ? c.inicio : fija?.id ?? p[0] }); return; }
         const a = t.closest('[data-anadir]');
         if (a && !a.disabled) { cambiar({ ...c, pestanas: [...c.pestanas, a.dataset.anadir] }); return; }
         const s = t.closest('[data-subir], [data-bajar]');

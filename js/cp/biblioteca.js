@@ -24,11 +24,13 @@ const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[�
 // Lo elegido se recuerda mientras la app está abierta (por sala).
 const recordado = new Map();
 
-export function montarBiblioteca(cont, uid) {
+/** inicial: con qué filtro se abre ('favoritas', la pestaña Favoritas de la barra); se recuerda aparte. */
+export function montarBiblioteca(cont, uid, inicial = null) {
   const yo = usuarioActual()?.id;
   const esMia = uid === yo;
-  const s = recordado.get(uid) ?? { estado: 'vista', tipo: 'todo', texto: '', orden: 'fecha', cuantas: PASO };
-  recordado.set(uid, s);
+  const clave = `${uid}:${inicial ?? ''}`;
+  const s = recordado.get(clave) ?? { estado: inicial ?? 'vista', tipo: 'todo', texto: '', orden: 'fecha', cuantas: PASO };
+  recordado.set(clave, s);
 
   const pintar = () => {
     const todas = datos.valoracionesDeUsuario(uid).map((v) => ({ v, m: datos.medio(v.medio_id) })).filter((x) => x.m);

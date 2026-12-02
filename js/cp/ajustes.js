@@ -56,7 +56,7 @@ function html() {
       <span class="campo-titulo">Barra de navegación</span>
       <button type="button" class="enlace-fila" data-cpa-barra>
         ${icono('cartelera', { tam: 20, color: 'var(--acento)' })}
-        <span class="enlace-fila-texto">Pestañas de CP<small>${esc([cfgBarra.INICIO, ...b.pestanas.map(cfgBarra.opcion)].map((o) => o.texto).join(' · '))}</small></span>
+        <span class="enlace-fila-texto">Pestañas de CP<small>${esc(b.pestanas.map(cfgBarra.opcion).map((o) => o.texto).join(' · '))}</small></span>
         ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
       </button>
     </section>

@@ -455,10 +455,10 @@ function navegar() {
   let retraso = 0;
   if (ruta === 'cp' && antes && antes !== 'cp') {
     guardarEntradaCp();
-    retraso = telon.cambioEntrar();
-    telon.entrar(new Promise((ok) => window.addEventListener('cvj:pantalla', ok, { once: true })));
+    retraso = telon.cambio();
+    telon.entrar();
   } else if (ruta !== 'cp' && antes === 'cp') {
-    retraso = telon.cambioSalir();
+    retraso = telon.cambio();
     telon.salir();
   }
   if (ruta !== 'cp') ultimaRutaCvj = location.hash || '#inicio';

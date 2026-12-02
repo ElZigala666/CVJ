@@ -9,22 +9,19 @@
 // dorado en el borde y una galería con flecos arriba. Unas 800 operaciones de dibujo sencillas por
 // fotograma: fluido a 60 fps en el móvil (el lienzo va como mucho a 1,5x).
 //
-//  · Entrar (~1,05 s): el telón cerrado aparece con la marquesina (bombillas en cadena); a los
-//    180 ms js/app.js monta CP detrás; a los 220 ms se abre y queda recogido a los lados, y se funde.
-//  · Salir (~0,62 s): el telón se cierra con la misma física, sale el logo de CVJ, js/app.js
-//    monta CVJ a los 440 ms (ya cerrado) y el telón se funde.
+//  · Entrar y salir, igual (~1,35 s): se CIERRA sobre la pantalla que se está viendo, sale el logo
+//    (la marquesina de CP o el de CVJ), js/app.js monta la otra detrás a los 480 ms (ya cerrado) y
+//    se ABRE mostrándola. Si la otra tarda, espera cerrado a su 'cvj:pantalla' (2,5 s como mucho).
 //  · "Reducir movimiento": un fundido corto, sin telón.
 // fotograma(tipo, ms) dibuja un instante quieto (para revisarlo fotograma a fotograma).
 import { icono } from '../icons.js';
 
 export const reducido = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
-export const CAMBIO_ENTRAR = 180;
-export const CAMBIO_SALIR = 440;
-export const cambioEntrar = () => (reducido() ? 75 : CAMBIO_ENTRAR);
-export const cambioSalir = () => (reducido() ? 75 : CAMBIO_SALIR);
+const CAMBIO = 480; // ya cerrado del todo
+export const cambio = () => (reducido() ? 75 : CAMBIO);
 
-const ENTRAR = { aparece: 160, abre: 220, dura: 760, funde: 900, fin: 1060 };
-const SALIR = { aparece: 70, dura: 430, logo: 300, funde: 470, fin: 620 };
+const FASES = { aparece: 70, cierra: 430, logo: 280, abre: 600, dura: 620, funde: 1170, fin: 1350 };
+const ESPERA = 2500;
 
 // ---------------------------------------------------------------------------
 // Texturas (una vez): la tela con sus pliegues (suave y honda) y la sombra del borde
@@ -211,37 +208,46 @@ function crear(clase, logo) {
 const logoCp = '<span class="cp-telon-logo"><span class="cp-marquesina cp-marquesina-xl"><i class="cp-bombillas arriba apagadas"></i><i class="cp-bombillas abajo apagadas"></i><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span></span>';
 const logoCvj = () => `<span class="cp-telon-cvj">${icono('logo', { tam: 56, color: 'var(--acento-base, #7C3AED)' })}<b>CVJ</b></span>`;
 
-/** Estado del telón al entrar en el instante t (ms). */
-function estadoEntrar(t) {
-  const x = limitar((t - ENTRAR.abre) / ENTRAR.dura);
-  return { t, mov: Math.sin(Math.PI * x), abierto: (yn) => recogido(x, yn, true), opacidad: t < ENTRAR.aparece ? enOut(t / ENTRAR.aparece) : 1 - suave(limitar((t - ENTRAR.funde) / (ENTRAR.fin - ENTRAR.funde))), logo: 1 - limitar((t - ENTRAR.abre) / 180) };
-}
-/** Estado del telón al salir en el instante t (ms). */
-function estadoSalir(t) {
-  const x = limitar(t / SALIR.dura);
-  return { t, mov: Math.sin(Math.PI * x), abierto: (yn) => 1 - recogido(x, yn, false), opacidad: t < SALIR.aparece ? enOut(t / SALIR.aparece) : 1 - suave(limitar((t - SALIR.funde) / (SALIR.fin - SALIR.funde))), logo: limitar((t - SALIR.logo) / 120) };
+/** Estado del telón en el instante t (ms): se cierra, espera cerrado y se abre. */
+function estadoDe(t) {
+  const abriendo = t >= FASES.abre;
+  const x = limitar(abriendo ? (t - FASES.abre) / FASES.dura : t / FASES.cierra);
+  return {
+    t,
+    mov: Math.sin(Math.PI * x),
+    abierto: (yn) => (abriendo ? recogido(x, yn, true) : 1 - recogido(x, yn, false)),
+    opacidad: t < FASES.aparece ? enOut(t / FASES.aparece) : 1 - suave(limitar((t - FASES.funde) / (FASES.fin - FASES.funde))),
+    logo: abriendo ? 1 - limitar((t - FASES.abre) / 160) : limitar((t - FASES.logo) / 120),
+  };
 }
 
 function animar(tipo) {
   const { c, ctx, W, H, esc } = crear(tipo, tipo === 'entrar' ? logoCp : logoCvj());
-  const fases = tipo === 'entrar' ? ENTRAR : SALIR;
-  const estadoDe = tipo === 'entrar' ? estadoEntrar : estadoSalir;
   const logo = c.querySelector('.cp-telon-logo, .cp-telon-cvj');
+  let listo = false;
+  const alMontar = () => { listo = true; };
+  window.addEventListener('cvj:pantalla', alMontar, { once: true });
   const inicio = performance.now();
+  let t = 0;
+  let antes = inicio;
   let id = 0;
   const paso = (ahora) => {
     if (capa !== c) return;
-    const t = ahora - inicio;
-    const e = estadoDe(t);
+    // Cerrándose, con el reloj (el cambio va a los 480 ms). Desde ahí, sin saltos si montar la
+    // pantalla se come fotogramas, y sin abrirse hasta que esté.
+    t = t < FASES.cierra ? Math.min(ahora - inicio, FASES.abre - 1) : t + Math.min(34, ahora - antes);
+    antes = ahora;
+    if (t >= FASES.abre && !listo && ahora - inicio < ESPERA) t = FASES.abre - 1;
+    const e = estadoDe(Math.max(0, t));
     c.style.opacity = e.opacidad.toFixed(3);
     if (logo) logo.style.opacity = limitar(e.logo).toFixed(3);
+    if (t >= FASES.logo) c.classList.add('luces');
     dibujar(ctx, W, H, esc, e);
-    if (t < fases.fin) id = requestAnimationFrame(paso);
+    if (t < FASES.fin) id = requestAnimationFrame(paso);
     else limpiar();
   };
-  if (tipo === 'entrar') requestAnimationFrame(() => c.classList.add('luces'));
   id = requestAnimationFrame(paso);
-  parar = () => cancelAnimationFrame(id);
+  parar = () => { cancelAnimationFrame(id); window.removeEventListener('cvj:pantalla', alMontar); };
 }
 
 function fundido(sala) {
@@ -272,7 +278,7 @@ export function salir() {
 export function fotograma(tipo, ms) {
   const { c, ctx, W, H, esc } = crear(tipo, tipo === 'entrar' ? logoCp : logoCvj());
   if (tipo === 'entrar') c.classList.add('luces');
-  const e = (tipo === 'entrar' ? estadoEntrar : estadoSalir)(ms);
+  const e = estadoDe(ms);
   c.style.opacity = String(e.opacidad);
   const logo = c.querySelector('.cp-telon-logo, .cp-telon-cvj');
   if (logo) logo.style.opacity = String(limitar(e.logo));

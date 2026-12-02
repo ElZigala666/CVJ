@@ -236,7 +236,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   queda montada ni se desliza hasta ella). `js/app.js`: al entrar o salir, el telón (`js/cp/telon.js`:
   un canvas pintado en tiras de 4 px: la tela es una textura de pliegues que se comprime al recogerse,
   abajo va con retraso y se pasa (peso), onda y vaivén mientras se mueve, sombra, ribete, galería y
-  flecos; entrar ~1,05 s montando CP a los 180 ms; salir ~0,62 s, se CIERRA y monta CVJ a los 440 ms;
+  flecos; entrar y salir, igual (~1,35 s): se CIERRA, monta la otra a los 480 ms y se ABRE al llegar `cvj:pantalla`;
   "reducir movimiento" = fundido; `fotograma(tipo, ms)` pinta un instante quieto para revisarlo; unos
   3 ms por fotograma) y `<html data-cp>` (la sala: variables en `body`, que ganan a las de apariencia
   en `<html>`; también las hojas; `#barra` y `.esquina` ocultas). "‹ CVJ" (`data-cp-salir`) vuelve con

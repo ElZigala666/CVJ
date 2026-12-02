@@ -504,13 +504,18 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   persona y grupo salvo que el admin apruebe un segundo: solicitud 'segundo'; dos personas en el mismo
   personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
   lectura: se escribe con `se_reclamar`, `se_renunciar`, `se_proponer`, `se_responder`, `se_retirar`.
+- Buscar e importar (migración 066): `personajes` importa los de IGDB + los principales de cada juego según
+  su página de la wiki (`principalesDe`) y guarda nombres y alias de Wikidata (`wikidata.ts`, por el slug de
+  IGDB; `buscable`). `buscar_personaje` busca en vivo en IGDB y Fandom inglés/español; `anadir_personaje`
+  lo añade cualquiera (`anadido_por`). Es personaje si tiene su infobox o categoría (`detalles`); ojo: cada
+  wiki llama distinto a sus categorías y las páginas largas hay que leerlas con todos sus `continue`.
 - Gestión (migración 065): `se_resolver(grupo)` tras cada cambio (propuesta cumplida = pacto; sin sentido =
   retirada). Admin: `se_eliminar` (los importados quedan `oculto`), `se_fusionar`, `se_recuperar`,
   `se_distintos`; duplicados por nombre parecido en `js/soyese-editar.js` (`parecidos`, solo sugeridos).
   Reimportar no toca lo creado a mano ni las fotos o encuadres del admin.
 - Fandom (`supabase/functions/igdb/fandom.ts`, migración 064): `se_grupos.wikis` (de las webs de IGDB o por
   nombre), foto automática fiable (`foto_auto` 'fandom:URL') para todo personaje de juego sin foto, cron
-  `cvj-fotos` cada hora (`se_fotos`), `wiki_personajes` (añadir de la wiki), `candidatas_fotos` (Completar
+  `cvj-fotos` cada hora (`se_fotos`), `candidatas_fotos` (Completar
   fotos) y `se_ficha` (descripción). Las fotos de Fandom solo se ven con referer (403 sin él).
 - `actividad` (feed: valoro/empezo/completo/abandono/pendiente/rejuega, `lote`,
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,

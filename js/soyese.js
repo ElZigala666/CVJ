@@ -97,7 +97,10 @@ export async function imagenesPara(g, personajeId, nombre = '') {
   return { wiki: d.wiki ?? [], obra: (d.obra ?? []).map((x) => `igdb:${x}`) };
 }
 // Videojuegos: las wikis de Fandom (función igdb).
-export const deLaWiki = (g) => llamarFuncion('cvj', { accion: 'wiki_personajes', grupo: g });
+/** En vivo: IGDB, Fandom (inglés y español) y los nombres de Wikidata. → { ya, igdb, fandom, es } */
+export const buscar = (g, texto) => llamarFuncion('cvj', { accion: 'buscar_personaje', grupo: g, texto });
+/** Cualquiera puede añadir uno encontrado en una fuente. */
+export const anadir = (g, ref) => llamarFuncion('cvj', { accion: 'anadir_personaje', grupo: g, usuario: usuarioActual()?.id, ...ref });
 export const candidatas = (g) => llamarFuncion('cvj', { accion: 'candidatas_fotos', grupo: g });
 export const buscarFotos = (g) => llamarFuncion('cvj', { accion: 'se_fotos', grupo: g });
 export const ficha = (id) => llamarFuncion('cvj', { accion: 'se_ficha', id });
@@ -108,7 +111,7 @@ export const retirar = (uid, propuestaId) => rpc('se_retirar', { p_usuario: uid,
 // ---------------------------------------------------------------------------
 export const ambitoDe = (g) => (/^[gj]/.test(g) ? 'cvj' : 'cp');
 const llamarFuncion = (ambito, cuerpo) => fetch(ambito === 'cp' ? `${SUPABASE_BASE}/functions/v1/tmdb` : URL_FUNCION_IGDB, {
-  method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal: datos.senalConLimite(40000),
+  method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal: datos.senalConLimite(100000), // la primera vez de una saga grande tarda
 }).then(async (r) => { if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || `Error ${r.status}`); return r.json(); });
 /** Un personaje poco conocido: su foto del papel se busca al elegirlo. */
 function buscarFoto(personajeId) {
@@ -172,6 +175,8 @@ export const gente = () => (datos.estado.usuarios ?? []).filter((u) => u.activo 
 export const base = (ambito) => (ambito === 'cp' ? '#cp/soyese' : '#soyese');
 export const rutaGrupo = (g) => `${base(ambitoDe(g))}/grupo/${g}`;
 
+/** La foto de un resultado ('igdb:id' o la URL de Fandom). */
+export const fotoDe = (x, px) => foto({ nombre: x.nombre, foto_auto: x.foto ? (x.foto.startsWith('igdb:') ? x.foto : `fandom:${x.foto}`) : null, encuadre: x.encuadre }, px);
 function urlFoto(p, px) {
   // El tamaño justo para el hueco (más si está ampliada).
   const ancho = px * Math.min(2, window.devicePixelRatio || 1) * Math.max(1, Number(p?.encuadre?.zoom) || 1);

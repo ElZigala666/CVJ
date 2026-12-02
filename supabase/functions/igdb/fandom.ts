@@ -119,7 +119,7 @@ export function variantes(nombre: string, akas: string[] = []): string[] {
 }
 
 export type Pagina = { host: string; titulo: string; url: string | null; w: number; h: number };
-const mala = (n: string, w: number, h: number) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question/i.test(n) || Math.min(w, h) < 120;
+const mala = (n: string, w: number, h: number) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question|sin[ _-]?(imagen|foto)|image[ _-]?(not|needed)|no[ _-]?disponible|default|imagen?[ _-]?vac/i.test(n) || Math.min(w, h) < 120;
 /** https://static.wikia.nocookie.net/…/revision/latest (sin parámetros; a eso se le pide el tamaño). */
 export const limpiarUrl = (u: string) => u.replace(/\/revision\/latest.*$/, "/revision/latest").replace(/\?.*$/, "");
 
@@ -267,7 +267,7 @@ export async function detalles(host: string, titulos: string[], juegos: string[]
       salida.set(t, {
         host, titulo: p.title, url: vale ? limpiarUrl(o.source) : null, w: o?.width ?? 0, h: o?.height ?? 0, largo: p.length ?? 0,
         prota: cats.some((x: string) => /^(protagonists?|playable characters|main characters|player characters|protagonistas|personajes jugables)$/i.test(x)),
-        juegos: juegos.filter((j) => nc.includes(norm(j))).slice(0, 6),
+        juegos: juegos.filter((j) => nc.includes(norm(j)) && !juegos.some((k) => norm(k) !== norm(j) && norm(k).includes(norm(j)) && nc.includes(norm(k)))).slice(0, 6), // "Resident Evil" no, si es por "Resident Evil Village"
       });
     }
   }));

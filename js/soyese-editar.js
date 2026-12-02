@@ -345,69 +345,132 @@ export function clicSolicitudes(e) {
 /** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta y, en juegos, las fotos. */
 export const botonFalta = (grupo) => `
   <div class="se-extra">
-    <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>
+    <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${se.ambitoDe(grupo) === 'cvj' || soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>
     ${soyAdmin() && se.ambitoDe(grupo) === 'cvj' ? `<button type="button" class="enlace-discreto se-falta" data-se-completar>${icono('imagen', { tam: 16, color: 'currentColor' })}Completar fotos de la saga</button>` : ''}
     ${soyAdmin() ? `
       ${parecidos(grupo).length ? `<button type="button" class="enlace-discreto se-falta" data-se-duplicados>${icono('fusionar', { tam: 16, color: 'currentColor' })}Posibles duplicados (${parecidos(grupo).length})</button>` : ''}
       <button type="button" class="enlace-discreto se-falta" data-se-reimportar>${icono('recargar', { tam: 16, color: 'currentColor' })}Reimportar personajes</button>` : ''}
   </div>`;
 
-/** Falta alguien: en juegos, de la lista de la wiki de Fandom (o a mano); en CP, a mano. */
-export function faltaPersonaje(grupo) {
+// ---------------------------------------------------------------------------
+// Buscar en todas las fuentes (videojuegos): en la lista de la saga y en "Añadir personajes"
+// ---------------------------------------------------------------------------
+const aprox = (a, b) => a === b || (a.length >= 3 && b.startsWith(a)) || (Math.min(a.length, b.length) >= 4 && letras(a, b) >= (a.length >= 8 ? 0.74 : 0.79));
+/** ¿Encaja lo escrito con este personaje? (nombre, otros nombres y actor; parcial, con títulos o erratas) */
+export function encaja(q, p) {
+  const w = palabras(q).length ? palabras(q) : limpia(q).split(' ').filter(Boolean);
+  if (!w.length) return true;
+  return [p.nombre, p.actor, ...(p.buscable ?? []), ...(p.alias ?? []).filter((a) => !/^(igdb|fandom):/.test(a))].filter(Boolean).some((n) => {
+    if (limpia(n).includes(limpia(q))) return true;
+    const x = limpia(n).split(' ');
+    // Con "de Siwa", "of Siwa"…: basta con que case más de la mitad de lo que se escribe.
+    return w.filter((a) => x.some((b) => aprox(a, b))).length / w.length > 0.5;
+  });
+}
+
+/** Búsqueda en vivo. alCambiar: repintar. → { buscar(texto), html(), clic(e), ya() } */
+export function buscadorEnVivo(grupo, alCambiar) {
+  let reloj = 0;
+  let turno = 0;
+  let s = { texto: '', cargando: false, error: false, res: null };
+  const anadiendo = new Set();
+  const refDe = (fuente, x) => (fuente === 'igdb' ? { fuente: 'igdb', id: x.id } : { fuente: 'fandom', host: x.host, titulo: x.titulo });
+  const lanzar = async (texto) => {
+    const mio = ++turno;
+    try {
+      const res = await se.buscar(grupo, texto);
+      if (mio === turno) { s = { texto, cargando: false, error: false, res }; alCambiar(); }
+    } catch { if (mio === turno) { s = { texto, cargando: false, error: true, res: null }; alCambiar(); } }
+  };
+  const FUENTES = [['igdb', 'IGDB'], ['fandom', 'Wiki de Fandom'], ['es', 'Wiki de Fandom en español']];
+  return {
+    buscar(texto) {
+      const t = texto.trim();
+      clearTimeout(reloj);
+      turno++;
+      if (t.length < 2) { s = { texto: '', cargando: false, error: false, res: null }; return; }
+      s = { ...s, texto: t, cargando: true, error: false };
+      reloj = setTimeout(() => lanzar(t), 450);
+    },
+    /** Los ya importados que la búsqueda reconoce (por otro nombre, en otro idioma…). */
+    ya: () => s.res?.ya ?? [],
+    cargando: () => s.cargando,
+    hay: () => FUENTES.some(([f]) => s.res?.[f]?.length),
+    html() {
+      if (!s.texto) return '';
+      const l = FUENTES.filter(([f]) => s.res?.[f]?.length);
+      return `
+        <div class="se-vivo" data-k="se-vivo">
+          ${l.map(([f, t]) => `
+            <span class="campo-titulo">${t}</span>
+            ${s.res[f].map((x, i) => {
+              const k = `${f}:${i}`;
+              return `
+                <div class="se-linea" data-k="v-${esc(k)}-${esc(x.nombre)}">
+                  ${se.fotoDe(x, 56)}
+                  <span><strong>${esc(x.nombre)}</strong><small>${esc((x.juegos ?? []).join(', ') || se.nombreGrupo(grupo))}</small></span>
+                  <button type="button" class="boton-secundario boton-pequeno" data-vivo="${esc(k)}"${anadiendo.has(k) ? ' disabled' : ''}>${anadiendo.has(k) ? 'Añadiendo…' : 'Añadir'}</button>
+                </div>`;
+            }).join('')}`).join('')}
+          ${s.cargando ? '<p class="ajustes-nota">Buscando en IGDB y en las wikis…</p>' : s.error ? '<p class="ajustes-nota">No se ha podido buscar fuera. <button type="button" class="enlace-discreto" data-vivo-otra>Reintentar</button></p>'
+            : s.res && !l.length ? `<p class="ajustes-nota">${s.res.ya?.length ? 'No hay nadie más con ese nombre en las otras fuentes.' : 'No está en IGDB ni en las wikis de esta saga.'}</p>` : ''}
+        </div>`;
+    },
+    /** true si el clic era suyo. */
+    clic(e) {
+      if (e.target.closest('[data-vivo-otra]')) { s = { ...s, cargando: true, error: false }; alCambiar(); lanzar(s.texto); return true; }
+      const b = e.target.closest('[data-vivo]');
+      if (!b) return false;
+      const [f, i] = b.dataset.vivo.split(':');
+      const x = s.res?.[f]?.[Number(i)];
+      if (!x || anadiendo.has(b.dataset.vivo)) return true;
+      anadiendo.add(b.dataset.vivo);
+      alCambiar();
+      se.anadir(grupo, refDe(f, x)).then(async (r) => {
+        await trasCambiar(grupo);
+        // Fuera de los resultados: ya está en la lista.
+        s.res = { ...s.res, [f]: s.res[f].filter((y) => y !== x), ya: [...(s.res.ya ?? []), r.id] };
+        aviso(`${x.nombre}: ${r.nuevo ? 'añadido' : 'ya estaba'}`);
+      }).catch((err) => aviso(err.message || 'No se ha podido añadir')).finally(() => { anadiendo.clear(); alCambiar(); });
+      return true;
+    },
+  };
+}
+
+/** Falta alguien: en juegos, se busca en todas las fuentes; si no está en ninguna, a mano (admin) o solicitud. */
+export function faltaPersonaje(grupo, texto = '') {
   const admin = soyAdmin();
   const aMano = (n) => (admin ? crearPersonaje(grupo, n) : pedirPersonaje(grupo, n));
   if (se.ambitoDe(grupo) === 'cp') { aMano(''); return; }
-  const elegidos = new Set();
-  let lista = null;
-  let q = '';
-  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const limpio = (t) => t.replace(/\s*\([^)]*\)$/, '');
+  let q = texto;
   abrirHoja({
-    titulo: admin ? 'Añadir personajes' : 'Pedir un personaje',
+    titulo: 'Añadir personajes',
     antetitulo: se.nombreGrupo(grupo),
     html: `
       <div class="rec-hoja">
-        <input type="search" class="psn-input" data-q placeholder="Buscar en la wiki" autocomplete="off">
-        <div class="se-wiki" data-ref="lista"><p class="ajustes-nota">Mirando la wiki de Fandom…</p></div>
-        <button type="button" class="enlace-discreto" data-a="mano">No está: escribir el nombre</button>
-        ${admin ? '<button type="button" class="boton-principal" data-a="anadir" disabled>Añadir</button>' : ''}
+        <input type="search" class="psn-input" data-q placeholder="Nombre del personaje" autocomplete="off" value="${esc(q)}">
+        <div data-ref="res"></div>
+        <button type="button" class="enlace-discreto" data-a="mano"></button>
       </div>`,
     alMontar(cuerpo, cerrar) {
-      const caja = cuerpo.querySelector('[data-ref="lista"]');
+      const res = cuerpo.querySelector('[data-ref="res"]');
       const pintar = () => {
-        if (!lista) return;
-        const l = lista.filter((x) => !q || norm(x.titulo).includes(norm(q)));
-        caja.innerHTML = l.slice(0, 80).map((x) => `<button type="button" class="rec-persona" data-t="${esc(x.titulo)}" aria-pressed="${elegidos.has(x.titulo)}"><span class="rec-texto"><strong>${esc(x.titulo)}</strong>${x.protagonista ? '<small>Protagonista</small>' : ''}</span>${admin ? `<i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i>` : ''}</button>`).join('')
-          + (l.length > 80 ? `<p class="ajustes-nota">Y ${l.length - 80} más: busca por nombre.</p>` : '') || '<p class="ajustes-nota">Nadie con ese nombre en la wiki.</p>';
-        const b = cuerpo.querySelector('[data-a="anadir"]');
-        if (b) { b.disabled = !elegidos.size; b.textContent = elegidos.size > 1 ? `Añadir ${elegidos.size}` : 'Añadir'; }
+        if (!cuerpo.isConnected) return;
+        const ids = new Set(vivo.ya());
+        const estan = q.trim().length > 1 ? (se.personajes(grupo) ?? []).filter((p) => ids.has(p.id) || encaja(q, p)).slice(0, 8) : [];
+        res.innerHTML = q.trim().length < 2 ? '<p class="ajustes-nota">Escribe un nombre, en español o en inglés. Se busca en IGDB y en las wikis.</p>' : `
+          ${estan.length ? `<span class="campo-titulo">Ya en la lista</span>${estan.map((p) => `<div class="se-linea">${se.foto(p, 48)}<span><strong>${esc(p.nombre)}</strong></span></div>`).join('')}` : ''}
+          ${vivo.html()}`;
+        cuerpo.querySelector('[data-a="mano"]').textContent = admin ? 'No está en ninguna: crearlo a mano' : 'No está en ninguna: pedírselo al admin';
       };
-      se.deLaWiki(grupo).then((d) => { lista = d.lista ?? []; if (lista.length) pintar(); else caja.innerHTML = '<p class="ajustes-nota">No he encontrado la wiki de este juego. Puedes escribir el nombre.</p>'; })
-        .catch(() => { caja.innerHTML = '<p class="ajustes-nota">No se ha podido abrir la wiki. Puedes escribir el nombre.</p>'; });
-      cuerpo.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value.trim(); pintar(); } });
-      cuerpo.addEventListener('click', async (e) => {
-        const t = e.target.closest('[data-t]');
-        if (t) {
-          if (!admin) { cerrar(true); setTimeout(() => pedirPersonaje(grupo, limpio(t.dataset.t)), 220); return; }
-          if (elegidos.has(t.dataset.t)) elegidos.delete(t.dataset.t); else elegidos.add(t.dataset.t);
-          t.setAttribute('aria-pressed', String(elegidos.has(t.dataset.t)));
-          const b = cuerpo.querySelector('[data-a="anadir"]');
-          b.disabled = !elegidos.size;
-          b.textContent = elegidos.size > 1 ? `Añadir ${elegidos.size}` : 'Añadir';
-          return;
-        }
-        const b = e.target.closest('[data-a]');
-        if (b?.dataset.a === 'mano') { cerrar(true); setTimeout(() => aMano(q), 220); return; }
-        if (b?.dataset.a !== 'anadir' || !elegidos.size) return;
-        b.disabled = true;
-        b.textContent = 'Añadiendo…';
-        let n = 0;
-        for (const x of elegidos) if ((await llamarAdmin('se_personaje', { grupo, nombre: limpio(x) })).ok) n++;
-        await se.buscarFotos(grupo).catch(() => {});
-        await trasCambiar(grupo);
-        aviso(n === 1 ? '1 personaje añadido' : `${n} personajes añadidos`);
-        cerrar();
+      const vivo = buscadorEnVivo(grupo, pintar);
+      cuerpo.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value; vivo.buscar(q); pintar(); } });
+      cuerpo.addEventListener('click', (e) => {
+        if (vivo.clic(e)) return;
+        if (e.target.closest('[data-a="mano"]')) { cerrar(true); setTimeout(() => aMano(q.trim()), 220); }
       });
+      if (q) vivo.buscar(q);
+      pintar();
     },
   });
 }

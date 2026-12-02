@@ -21,6 +21,9 @@ export function montar(el, { ambito, params = [] }) {
   const s = { texto: '', error: null, pidiendo: false, ocupado: false };
   let vivo = true;
 
+  // Videojuegos: lo que se escribe se busca también fuera (IGDB, Fandom, Wikidata).
+  const fuera = ambito === 'cvj' && sub === 'grupo' ? ed.buscadorEnVivo(id, () => pintar()) : null;
+
   const cargar = () => {
     s.error = null;
     s.pidiendo = true;
@@ -109,12 +112,13 @@ export function montar(el, { ambito, params = [] }) {
   function htmlGrupo() {
     const lista = se.personajes(id) ?? [];
     const q = normal(s.texto).trim();
-    const ver = lista.filter((p) => !q || normal(p.nombre).includes(q) || normal(p.actor).includes(q));
+    const otros = new Set(fuera?.ya() ?? []);
+    const ver = lista.filter((p) => !q || otros.has(p.id) || ed.encaja(q, p));
     const cogido = (p) => (se.dePersonaje(p.id).length ? 1 : 0);
     const orden = [...ver].sort((a, b) => cogido(b) - cogido(a)); // los cogidos, primero
     const misP = se.mias(yo.id, id);
     const vacia = s.error ? `${esc(s.error)} <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>`
-      : s.pidiendo ? 'Buscando los personajes…' : q ? 'Nadie con ese nombre.' : 'No se han encontrado personajes.';
+      : s.pidiendo ? 'Buscando los personajes…' : q && fuera?.cargando() ? '' : q ? (fuera ? (fuera.hay() ? 'Aún no está en la lista, pero lo he encontrado:' : 'Nadie con ese nombre en la lista.') : 'Nadie con ese nombre.') : 'No se han encontrado personajes.';
     return `
       ${barra(se.nombreGrupo(id), 'Soy ese')}
       ${misP.map((m) => `
@@ -123,8 +127,9 @@ export function montar(el, { ambito, params = [] }) {
           <span><small>${se.enDisputa(m.personaje_id) ? 'En disputa' : 'Eres'}</small><strong>${esc(m.personaje.nombre)}</strong></span>
           <button type="button" class="boton-secundario neutro boton-pequeno" data-se-renunciar="${esc(m.personaje_id)}"${s.ocupado ? ' disabled' : ''}>Renunciar</button>
         </div>`).join('')}
-      ${lista.length > 8 ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="Buscar personaje" autocomplete="off" value="${esc(s.texto)}">` : ''}
-      ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : `<p class="se-nota">${vacia}</p>`}
+      ${lista.length > 8 || fuera ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="${fuera ? 'Buscar en la saga y en las wikis' : 'Buscar personaje'}" autocomplete="off" value="${esc(s.texto)}">` : ''}
+      ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : vacia ? `<p class="se-nota">${vacia}</p>` : ''}
+      ${q && fuera ? fuera.html() : ''}
       ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}`;
   }
 
@@ -251,8 +256,8 @@ export function montar(el, { ambito, params = [] }) {
     const t = e.target;
     if (t.closest('[data-se-atras]')) { volver(sub ? se.base(ambito) : ambito === 'cp' ? '#cp' : '#inicio'); return; }
     if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
-    if (ed.clicSolicitudes(e)) return;
-    if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id); return; }
+    if (ed.clicSolicitudes(e) || fuera?.clic(e)) return;
+    if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id, s.texto.trim()); return; }
     if (t.closest('[data-se-duplicados]')) { ed.duplicados(id); return; }
     if (t.closest('[data-se-reimportar]')) { ed.reimportar(id); return; }
     if (t.closest('[data-se-completar]')) { ed.completarFotos(id); return; }
@@ -273,7 +278,7 @@ export function montar(el, { ambito, params = [] }) {
       if (ok && si) try { navigator.vibrate?.([20, 60, 40]); } catch { /* nada */ }
     });
   };
-  const escribir = (e) => { if (e.target.matches('[data-se-texto]')) { s.texto = e.target.value; pintar(); } };
+  const escribir = (e) => { if (e.target.matches('[data-se-texto]')) { s.texto = e.target.value; fuera?.buscar(s.texto); pintar(); } };
   el.addEventListener('click', clic);
   el.addEventListener('input', escribir);
   if (!sub || sub === 'grupo') tutorialPrimeraVez('soyese'); // no encima de un pacto por responder

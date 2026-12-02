@@ -5,8 +5,8 @@
 // Desplegar con "Verify JWT" DESACTIVADO (lo hace el workflow).
 //
 // Peticiones (POST, JSON):
-//   { "accion": "buscar", "texto": "the bear" }
-//       → { resultados: [medio…] } (solo películas y series; las primeras con duración o
+//   { "accion": "buscar", "texto": "the bear", "pagina": 1 }
+//       → { resultados: [medio…], paginas } (solo películas y series; las primeras con duración o
 //         temporadas). No se guardan en la caché.
 //   { "accion": "ficha", "id": "p693134" }   (p = película, s = serie)
 //       → { medio } y lo guarda en la tabla medios (la caché que lee la app).
@@ -17,6 +17,7 @@
 //     cada lista) y "amplio": true (también lo poco votado).
 //   { "accion": "recomendar", "ids": ["p603", ...] (≤ 6), "pagina": 1 }
 //       → { resultados: [medio + por…] } (recomendadas y parecidas de cada uno; no se guardan)
+//   { "accion": "catalogo", "dia"?: 1-30 }   (tarea cp-catalogo) → llena cp_titulos ("Quizá buscas")
 //   { "accion": "generos" }   → { pelicula: [{id, nombre}], serie: [...] }
 //   { "accion": "emparejar", "filas": [{ imdb?, titulo?, anio?, tipo? }] }   (importar; ≤ 60)
 //       → { resultados: [medio | null] } en el mismo orden
@@ -196,15 +197,15 @@ async function guardar(fila: Obj) {
 // -----------------------------------------------------------------------------
 // Acciones
 // -----------------------------------------------------------------------------
-async function buscar(texto: string): Promise<Obj> {
+async function buscar(texto: string, pagina = 1): Promise<Obj> {
   const q = texto.trim().slice(0, 100);
   if (q.length < 2) return { resultados: [] };
-  const r = await tmdb("/search/multi", { query: q, language: "es-ES", include_adult: "false", page: "1" });
-  const base = (r.results ?? []).filter((x: Obj) => x.media_type === "movie" || x.media_type === "tv").slice(0, 16);
+  const r = await tmdb("/search/multi", { query: q, language: "es-ES", include_adult: "false", page: String(Math.min(500, Math.max(1, Math.trunc(pagina) || 1))) });
+  const base = (r.results ?? []).filter((x: Obj) => x.media_type === "movie" || x.media_type === "tv");
   // Las primeras, con su ficha (duración o temporadas y quién la dirige); el resto, lo básico.
   const conFicha = await Promise.all(base.map((x: Obj, i: number) => {
     const tipo = x.media_type === "movie" ? "pelicula" : "serie";
-    if (i >= 8) return Promise.resolve(null);
+    if (i >= 8 || pagina > 1) return Promise.resolve(null);
     return fichaTmdb(tipo, x.id).catch(() => null);
   }));
   const resultados = base.map((x: Obj, i: number) => {
@@ -224,7 +225,7 @@ async function buscar(texto: string): Promise<Obj> {
       parcial: true,
     };
   });
-  return { resultados };
+  return { resultados, paginas: r.total_pages ?? 1 };
 }
 
 // -----------------------------------------------------------------------------
@@ -405,6 +406,47 @@ async function ficha(id: unknown): Promise<Obj> {
   return { medio: fila };
 }
 
+// -----------------------------------------------------------------------------
+// Catálogo para "Quizá buscas" (cp_titulos): lo popular de hoy y un trozo de lo más votado (en
+// 30 días se repasa entero: 6000 películas y 3000 series).
+// -----------------------------------------------------------------------------
+const paraBuscar = (t?: string | null) => normal(t ?? "").replace(/^(el|la|los|las|un|una|the|a|an) (?=.)/, "");
+
+async function catalogo(c: Obj): Promise<Obj> {
+  const dia = Math.min(30, Math.max(1, Number(c.dia) || new Date().getUTCDate()));
+  const paginas = (desde: number, n: number) => Array.from({ length: n }, (_, i) => desde + i);
+  const pedidos = [
+    ...paginas((dia - 1) * 10 + 1, 10).map((p) => ({ peli: true, orden: "vote_count.desc", p })),
+    ...paginas((dia - 1) * 5 + 1, 5).map((p) => ({ peli: false, orden: "vote_count.desc", p })),
+    ...paginas(1, 10).flatMap((p) => [{ peli: true, orden: "popularity.desc", p }, { peli: false, orden: "popularity.desc", p }]),
+  ];
+  const filas = new Map<string, Obj>();
+  let fallos = 0;
+  await enLotes(pedidos, 8, async ({ peli, orden, p }) => {
+    try {
+      const r = await tmdb(peli ? "/discover/movie" : "/discover/tv", {
+        language: "es-ES", include_adult: "false", page: String(p), sort_by: orden, "vote_count.gte": "20",
+        ...(peli ? {} : { without_genres: "10763,10767" }),
+      });
+      for (const x of r.results ?? []) {
+        const m = basico(x, peli);
+        if (!m.poster || !paraBuscar(m.titulo) && !paraBuscar(m.titulo_original)) continue;
+        filas.set(m.id, {
+          id: m.id, tipo: m.tipo, titulo: m.titulo, titulo_original: m.titulo_original, anio: m.anio, poster: m.poster,
+          busca: paraBuscar(m.titulo).slice(0, 120), busca_original: paraBuscar(m.titulo_original).slice(0, 120),
+          votos: x.vote_count ?? 0, popularidad: x.popularity ?? 0, actualizado_en: new Date().toISOString(),
+        });
+      }
+    } catch (e) {
+      fallos++;
+      console.error("Catálogo", orden, p, (e as Error).message);
+    }
+  });
+  const { error } = await sb.from("cp_titulos").upsert([...filas.values()], { onConflict: "id" });
+  if (error) throw new Error(error.message);
+  return { guardados: filas.size, fallos };
+}
+
 /** Series de las listas de alguien con CP: si tienen temporada nueva, se avisa. */
 async function estrenos(): Promise<Obj> {
   const { data: vals, error } = await sb.from("cp_valoraciones").select("medio_id").in("estado", ["viendo", "vista", "quiero"]).like("medio_id", "s%");
@@ -443,7 +485,7 @@ Deno.serve(async (req) => {
     }
     switch (cuerpo.accion) {
       case "buscar":
-        return json(await buscar(String(cuerpo.texto ?? "")));
+        return json(await buscar(String(cuerpo.texto ?? ""), Number(cuerpo.pagina) || 1));
       case "ficha":
         return json(await ficha(cuerpo.id));
       case "estrenos":
@@ -452,6 +494,8 @@ Deno.serve(async (req) => {
         return json(await descubrir(cuerpo));
       case "recomendar":
         return json(await recomendar(cuerpo));
+      case "catalogo":
+        return json(await catalogo(cuerpo));
       case "generos":
         return json(await listaGeneros());
       case "emparejar":

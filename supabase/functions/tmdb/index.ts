@@ -17,6 +17,8 @@
 //   { "accion": "emparejar", "filas": [{ imdb?, titulo?, anio?, tipo? }] }   (importar; ≤ 60)
 //       → { resultados: [medio | null] } en el mismo orden
 //   { "accion": "guardar_medios", "ids": ["p603", ...] }   (≤ 60) → los guarda en medios
+//   { "accion": "saga", "id": 1241 }   → { saga } (colección oficial de TMDB: sus películas en orden
+//       de estreno; se guarda en cp_sagas)
 //   { "accion": "estrenos" }   (tarea cp-estrenos, cada día)
 //       → revisa las series de las listas y avisa de las temporadas nuevas (cp_estreno()).
 // Todo en español (es-ES), con el título original y la sinopsis en inglés de respaldo.
@@ -110,6 +112,9 @@ const GENEROS: Record<string, string> = {
 };
 const generos = (d: Obj): string[] => (d.genres ?? []).map((g: Obj) => GENEROS[g.name] ?? g.name).filter(Boolean);
 
+/** "Rocky - Colección", "Colección Alien", "Rocky Collection" → el nombre a secas. */
+const nombreSaga = (t?: string | null) => limpio(t?.replace(/\s*[-–:]?\s*[([]?\s*(colecci[oó]n|collection)\s*[)\]]?\s*$/i, "").replace(/^colecci[oó]n\s+(de\s+)?/i, ""));
+
 function filaPelicula(d: Obj, en?: Obj | null): Obj {
   const directores = (d.credits?.crew ?? []).filter((c: Obj) => c.job === "Director").map((c: Obj) => c.name);
   return {
@@ -127,6 +132,7 @@ function filaPelicula(d: Obj, en?: Obj | null): Obj {
     direccion: nombres(directores),
     generos: generos(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),
+    saga: { id: d.belongs_to_collection?.id ?? null, nombre: nombreSaga(d.belongs_to_collection?.name) },
     actualizado_en: new Date().toISOString(),
   };
 }
@@ -320,6 +326,23 @@ async function guardarMedios(ids: unknown): Promise<Obj> {
   return { guardados: buenas.map((m) => m.id), medios: buenas };
 }
 
+// -----------------------------------------------------------------------------
+// Sagas: la colección oficial de TMDB (belongs_to_collection), en orden de estreno
+// -----------------------------------------------------------------------------
+async function saga(id: unknown): Promise<Obj> {
+  const n = Number(id);
+  if (!Number.isInteger(n) || n <= 0) throw new ErrorPublico("id de saga no válido");
+  const c = await tmdb(`/collection/${n}`, { language: "es-ES" });
+  const partes = (c.parts ?? [])
+    .filter((x: Obj) => x.media_type !== "tv")
+    .map((x: Obj) => ({ id: `p${x.id}`, titulo: limpio(x.title) ?? limpio(x.original_title) ?? "Sin título", anio: anioDe(x.release_date), fecha: x.release_date || null, poster: x.poster_path ?? null }))
+    .sort((a: Obj, b: Obj) => (a.fecha ? 0 : 1) - (b.fecha ? 0 : 1) || String(a.fecha).localeCompare(String(b.fecha)));
+  const fila = { id: n, nombre: nombreSaga(c.name) ?? "Saga", poster: c.poster_path ?? null, fondo: c.backdrop_path ?? null, partes, actualizado_en: new Date().toISOString() };
+  const { error } = await sb.from("cp_sagas").upsert(fila, { onConflict: "id" });
+  if (error) console.error("Guardando saga:", error.message);
+  return { saga: fila };
+}
+
 async function ficha(id: unknown): Promise<Obj> {
   const { tipo, tmdbId } = partirId(id);
   const fila = await fichaTmdb(tipo, tmdbId);
@@ -376,6 +399,8 @@ Deno.serve(async (req) => {
         return json(await listaGeneros());
       case "emparejar":
         return json(await emparejar(cuerpo.filas));
+      case "saga":
+        return json(await saga(cuerpo.id));
       case "guardar_medios":
         return json(await guardarMedios(cuerpo.ids));
       default:

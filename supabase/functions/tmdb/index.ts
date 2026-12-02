@@ -429,6 +429,18 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
     if (error) throw new Error(error.message);
   }
+  // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
+  const van = new Set(filas.map((f) => f.id));
+  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto).map((x: Obj) => x.id);
+  if (sobran.length) {
+    const [{ data: a }, { data: b }] = await Promise.all([
+      sb.from("se_asignaciones").select("personaje_id").eq("grupo", grupo),
+      sb.from("se_propuestas").select("personaje_id, de_personaje").eq("grupo", grupo),
+    ]);
+    const usan = new Set([...(a ?? []).map((x: Obj) => x.personaje_id), ...(b ?? []).flatMap((x: Obj) => [x.personaje_id, x.de_personaje])]);
+    const borrar = sobran.filter((id: string) => !usan.has(id));
+    for (let i = 0; i < borrar.length; i += 50) await sb.from("se_personajes").delete().in("id", borrar.slice(i, i + 50));
+  }
   return filas.length;
 }
 

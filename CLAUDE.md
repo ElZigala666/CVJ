@@ -200,6 +200,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   primera vez que se entra en la sección en ese dispositivo (`localStorage` "cvj.tutorial.{id}";
   esperan a que no haya nada encima, y el "Mientras no estabas" espera a que se cierren) y luego
   con "¿Cómo funciona?" de la cabecera.
+- `js/novedades.js`: "Novedades" al abrir la app (lista con versión: para anunciar algo, otra entrada al
+  final), antes de "Mientras no estabas". Con las piezas de `js/tutorial.js`, que también tiene la
+  bienvenida de CP y los tutoriales recs, soyese, aldia y sagas (`enlaceTutorial(id)` = "¿Cómo
+  funciona?"). Lo visto, por usuario: `preferencias.vistos` = {n, t} (copia en "cvj.vistos.{id}").
 - `js/llamada.js` + `js/pantallas/llamada.js` (#llamada/{token}, con o sin sesión): enlaces de
   confirmación de reanimar y proponer (hoja que dice en grande "Ahora mándale este enlace a
   {nombre}" con Compartir/Copiar y texto listo, página con

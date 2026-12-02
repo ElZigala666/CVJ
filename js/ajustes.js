@@ -65,7 +65,7 @@ function bloqueInstalar(modo, abierto) {
 }
 
 /** Abre la hoja de Ajustes. alSalir: cierra la sesión (lo pasa app.js). */
-export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas = false } = {}) {
+export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas = false, cp = false } = {}) {
   let pasosAbiertos = false;
   abrirHoja({
     titulo: 'Ajustes',
@@ -225,9 +225,9 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
       const quitarPlataformas = montarPlataformas(cuerpo.querySelector('[data-ref="plataformas"]'), { abrir: psn ? 'psn' : steam ? 'steam' : null });
       const quitarGrupo = montarGrupo(cuerpo.querySelector('[data-ref="grupo"]'));
       // Abierta desde el aviso de "Reconectar": directamente al bloque de PlayStation.
-      if (psn || steam || plataformas) {
+      if (psn || steam || plataformas || cp) {
         setTimeout(() => {
-          const bloque = cuerpo.querySelector(steam ? '#ajustes-steam' : plataformas ? '#ajustes-plataformas' : '#ajustes-psn');
+          const bloque = cuerpo.querySelector(cp ? '#ajustes-cp' : steam ? '#ajustes-steam' : plataformas ? '#ajustes-plataformas' : '#ajustes-psn');
           const scroll = bloque?.closest('.hoja-cuerpo');
           if (bloque && scroll) scroll.scrollTop += bloque.getBoundingClientRect().top - scroll.getBoundingClientRect().top - 8;
         }, 450);

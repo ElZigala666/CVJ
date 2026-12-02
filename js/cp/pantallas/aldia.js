@@ -8,6 +8,7 @@
 //   derecha = vista · izquierda = no la he visto · arriba = quiero verla · tocar = Valorar.
 // Con botones equivalentes abajo (y flechas del teclado) y "Deshacer" el último. Tras "Vista",
 // la fila de letras S-F y "¿Cómo la viste?" (js/cp/marcar.js).
+import { tutorialPrimeraVez, enlaceTutorial } from '../../tutorial.js';
 import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import { aviso } from '../../ui.js';
@@ -41,11 +42,13 @@ export function render(el, { yo }) {
 
   const marcado = (id) => !!datos.miValoracion(yo.id, id);
 
+  tutorialPrimeraVez('aldia');
   el.innerHTML = `
     <div class="cp-aldia">
       <header class="cp-aldia-cab">
         <button type="button" class="cp-ficha-atras" data-aldia-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
         <div><h1>Ponerse al día</h1><small data-ref="cuenta">${AYUDA}</small></div>
+        ${enlaceTutorial('aldia')}
       </header>
       <div class="cp-aldia-filtros" data-ref="filtros"></div>
       <div class="cp-aldia-pila" data-ref="pila"></div>

@@ -4410,3 +4410,21 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .se-solicitud { display: flex; flex-direction: column; gap: 10px; }
 .se-solicitud + .se-solicitud { margin-top: 14px; }
 .se-falta { align-self: center; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; }
+
+/* Novedades y tutoriales sencillos (js/novedades.js, js/tutorial.js) */
+.tut-etiqueta { display: block; padding: 0 0 0 var(--esp-5); min-height: 24px; font: 700 12px/24px var(--fuente-texto); letter-spacing: .12em; text-transform: uppercase; color: var(--acento); }
+.tut-accion { margin-top: var(--esp-3); }
+.tut-e-simple .tut-grande { left: 86px; top: 34px; }
+.tut-e-simple .tut-sat { color: var(--texto); }
+.tut-e-simple .tut-sat-1 { left: 30px; top: 22px; }
+.tut-e-simple .tut-sat-2 { left: 198px; top: 88px; }
+.tut-tarjeta.activa .tut-e-simple.flota .tut-grande { animation: tut-flota 3s ease-in-out infinite; }
+.tut-tarjeta.activa .tut-e-simple.late .tut-grande { animation: tut-late 1.6s ease-in-out infinite; }
+.tut-tarjeta.activa .tut-e-simple.desliza .tut-grande { animation: tut-desliza 2.6s ease-in-out infinite; }
+.tut-tarjeta.activa .tut-e-simple .tut-sat { animation: tut-asoma .5s var(--curva) .25s both; }
+.tut-tarjeta.activa .tut-e-simple .tut-sat-2 { animation-delay: .55s; }
+@keyframes tut-late { 50% { transform: scale(1.07); } }
+@keyframes tut-desliza { 25% { transform: translateX(-14px) rotate(-5deg); } 75% { transform: translateX(14px) rotate(5deg); } }
+@keyframes tut-asoma { from { opacity: 0; transform: scale(.4); } }
+.cp-aldia-cab .tut-enlace { margin: 0 0 0 auto; white-space: nowrap; font-size: 13px; }
+.cp-sagas .tut-enlace { margin-top: -8px; }

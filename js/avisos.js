@@ -16,6 +16,7 @@ import { usuarioActual } from './sesion.js';
 import { formatearNota, notaALetra } from './notas.js';
 import './recomendaciones.js';
 import * as soyese from './soyese.js';
+import { revisarNovedades } from './novedades.js';
 import { respuestaEnAviso } from './recomendar.js';
 import { definicion, medalla, NIVELES, NOMBRE_NIVEL } from './insignias.js';
 
@@ -384,6 +385,7 @@ export function revisarResumen() {
   if (document.body.classList.contains('hoja-abierta') || document.body.classList.contains('celebrando')) return;
   if (document.querySelector('.tut-capa')) return; // un tutorial abierto: luego
   if (document.documentElement.hasAttribute('data-cp')) return; // dentro de CP, nada de CVJ: al volver
+  if (revisarNovedades(() => revisarResumen())) return; // antes, lo nuevo de la app (una vez)
   toca = false;
   const lista = pendientesResumen();
   if (!lista.length) return;

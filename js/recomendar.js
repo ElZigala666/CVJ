@@ -9,6 +9,7 @@ import { esc, avatar, aviso, tiempoRelativo } from './ui.js';
 import { abrirHoja } from './hoja.js';
 import { usuarioActual } from './sesion.js';
 import { formatearNota } from './notas.js';
+import { enlaceTutorial, tutorialYa } from './tutorial.js';
 
 const MAX_MENSAJE = 200;
 const A_LA_VISTA = 3;
@@ -98,6 +99,7 @@ export function htmlTeRecomiendan(id, titulo) {
   return `
     <section class="rec-seccion" data-k="rec-recibidas" id="te-recomiendan">
       ${titulo('Te recomiendan', '')}
+      ${enlaceTutorial('recs')}
       ${pend.length ? `<span class="rec-sub">Pendientes de responder <b class="rec-contador">${pend.length}</b></span>${pend.slice(0, A_LA_VISTA).map((r) => filaRecibida(f, r)).join('')}${verTodas(f, 'pendientes', pend.length)}` : ''}
       ${si.length ? `<span class="rec-sub">${f.aceptada} (${si.length})</span>${si.slice(0, A_LA_VISTA).map((r) => filaRecibida(f, r)).join('')}${verTodas(f, 'aceptadas', si.length)}` : ''}
     </section>`;
@@ -170,6 +172,7 @@ function abrirRecomendar(f, cosa) {
     antetitulo: f.titulo(cosa) ?? '',
     html: `
       <div class="rec-hoja">
+        ${enlaceTutorial('recs')}
         ${gente.length ? `<div class="rec-gente">${gente.map(({ u, no, marca }) => `
           <button type="button" class="rec-persona" data-uid="${esc(u.id)}" aria-pressed="false"${no ? ' disabled' : ''}>
             ${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${no || marca ? `<small>${no || marca}</small>` : ''}</span><i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i>
@@ -178,6 +181,7 @@ function abrirRecomendar(f, cosa) {
         <button type="button" class="boton-principal" data-ref="enviar" disabled>Recomendar</button>
       </div>`,
     alMontar(cuerpo, cerrar) {
+      setTimeout(() => { if (cuerpo.isConnected) tutorialYa('recs'); }, 350);
       const enviar = cuerpo.querySelector('[data-ref="enviar"]');
       cuerpo.addEventListener('click', async (e) => {
         const p = e.target.closest('[data-uid]');

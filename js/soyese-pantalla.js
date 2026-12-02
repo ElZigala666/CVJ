@@ -10,6 +10,7 @@ import { usuarioActual } from './sesion.js';
 import * as datos from './datos.js';
 import * as se from './soyese.js';
 import * as ed from './soyese-editar.js';
+import { tutorialPrimeraVez, enlaceTutorial } from './tutorial.js';
 
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const lacre = (tam) => icono('lacre', { tam, color: 'var(--se-lacre)', trazo: 'var(--se-papel)' });
@@ -28,7 +29,7 @@ export function montar(el, { ambito, params = [] }) {
   const barra = (t, antes) => `
     <header class="se-cab">
       <button type="button" class="se-atras" data-se-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
-      <div><small>${antes}</small><h1>${esc(t)}</h1></div>
+      <div><small>${antes}</small><h1>${esc(t)}</h1>${sub ? '' : enlaceTutorial('soyese')}</div>
     </header>`;
   const sinDatos = (nada) => (se.estadoCarga() === 'cargando' ? 'Cargando…' : se.estadoCarga() === 'fallo' ? 'No se ha podido cargar. <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>' : nada);
 
@@ -240,6 +241,7 @@ export function montar(el, { ambito, params = [] }) {
   const escribir = (e) => { if (e.target.matches('[data-se-texto]')) { s.texto = e.target.value; pintar(); } };
   el.addEventListener('click', clic);
   el.addEventListener('input', escribir);
+  if (!sub || sub === 'grupo') tutorialPrimeraVez('soyese'); // no encima de un pacto por responder
   if (sub === 'grupo') cargar();
   pintar();
   const quitar = se.suscribir(pintar);

@@ -9,6 +9,7 @@ import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
 import * as prefs from '../preferencias.js';
 import { cabecera } from '../piezas.js';
+import { tutorialPrimeraVez, enlaceTutorial } from '../../tutorial.js';
 import { marcas } from '../marcar.js';
 import { esc, poster, rutaMedio, tituloSeccion, visto } from '../ui.js';
 
@@ -97,6 +98,7 @@ export function render(el) {
       ${cabecera()}
       <div class="cp-sagas">
         <h1>Sagas que sigo</h1>
+        ${enlaceTutorial('sagas')}
         ${fallos ? '<p class="cp-error">No se han podido cargar todas. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
         ${grupos.map(([t, l]) => `<section class="cp-seccion" data-k="${esc(t)}">${tituloSeccion(t, { extra: String(l.length) })}${l.map(tarjeta).join('')}</section>`).join('') || `<p class="cp-pista">${nada}</p>`}
       </div>`));
@@ -112,6 +114,7 @@ export function render(el) {
     seguir(id, false);
     avisoDeshacer(`Ya no sigues «${datos.saga(id)?.nombre ?? ''}»`, () => prefs.guardar({ sagas: antes }, aviso));
   };
+  tutorialPrimeraVez('sagas');
   el.addEventListener('click', clic);
   pintar();
   const quitar = datos.suscribir(pintar);

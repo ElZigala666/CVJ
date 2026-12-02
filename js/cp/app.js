@@ -17,6 +17,7 @@ import { marquesina, esc, rutaPerfil } from './ui.js';
 import { cabecera } from './piezas.js';
 import * as cfgBarra from './barra.js';
 import * as prefs from './preferencias.js';
+import { tutorialPrimeraVez } from '../tutorial.js';
 import { prepararSeleccion } from './seleccion.js';
 import * as cartelera from './pantallas/cartelera.js';
 import * as buscar from './pantallas/buscar.js';
@@ -122,6 +123,7 @@ export function render(el, { params = [] } = {}) {
     if (document.visibilityState === 'visible') { ultimoRefresco = Date.now(); datos.refrescar(); }
   }, 60000);
 
+  tutorialPrimeraVez('cp'); // la bienvenida, una vez por usuario
   prepararSeleccion();
   const contenido = el.querySelector('[data-ref="contenido"]');
   const limpiarPantalla = pantalla.render(contenido, { sub, params, yo });

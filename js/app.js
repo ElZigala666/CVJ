@@ -546,7 +546,7 @@ function iniciarDatos() {
     if (firmaBarra() !== barraPintada) repintarBarra();
     pintarContadorAvisos();
     // "Mientras no estabas": al abrir la app (en la pantalla que sea) y al volver tras un rato.
-    if (datos.notificaciones().length) import('./avisos.js').then((m) => m.revisarResumen());
+    if (datos.datosFrescos()) import('./avisos.js').then((m) => m.revisarResumen());
   });
   // Sincronizaciones automáticas: en segundo plano y con datos del servidor (no de la caché).
   datos.cuandoFrescos(revisarPlataformas);
@@ -616,6 +616,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('cvj:psn-asistente', () => { if (usuarioActual()) abrirAjustes(alSalir, { psn: true }); });
 // "Conectar PlayStation, Xbox o Steam" (bienvenida de Inicio): Ajustes en Plataformas.
 window.addEventListener('cvj:ajustes-plataformas', () => { if (usuarioActual()) abrirAjustes(alSalir, { plataformas: true }); });
+window.addEventListener('cvj:ajustes-cp', () => { if (usuarioActual()) abrirAjustes(alSalir, { cp: true }); });
 // Vuelta del inicio de sesión de Steam (?steam=vuelta&openid.…): validar y enseñar el resultado en Ajustes.
 if (/[?&]steam=vuelta/.test(location.search)) import('./steam.js').then((m) => m.revisarVuelta()?.then(() => { if (usuarioActual()) abrirAjustes(alSalir, { steam: true }); }));
 // Refresco en segundo plano: al volver a la app y cada minuto mientras se ve.

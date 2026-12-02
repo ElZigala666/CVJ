@@ -538,6 +538,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `js/soyese-marcar.js` enseña la saga para marcar algo y poder aceptar). No se propone
   a quien ya tiene uno o una propuesta pendiente en esa saga; el segundo solo lo pide uno mismo.
   `se_aptos(grupo)` para la interfaz. "Novedades en CP" no sale en el resumen al entrar.
+- Apoyos en las disputas (migración 070): `se_apoyos`, se escribe con `se_apoyar()`; no deciden nada; un disparador en
+  `se_asignaciones` quita los que sobran. Piezas en `js/soyese.js` (`htmlDisputa`, `cara`, `arte(g)` = fondo de la saga);
+  `js/soyese-elegir.js` = el "+".
 - Fotos por cualquiera (migración 068): `se_cambiar_foto()` (solo URL de TMDB, IGDB o Fandom, y reencuadrar;
   `se_fotos_cambios`, PRIVADA); al admin, aviso `se_foto` (antes, ahora y Deshacer: `se_deshacer_foto`), sin capas.
 - Orden de personajes: `se.porImportancia` (protagonistas, `orden`, nombre); los hechos a mano, `orden` 5000.

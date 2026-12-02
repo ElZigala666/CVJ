@@ -241,8 +241,8 @@ function renderPerfil(el, id, alSalir, pedida = null) {
                   </a>`).join('')}
               </div>
             </div>` : ''}
-          <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
           ${soyese.htmlVitrina(id, 'cvj', (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`)}
+          <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
           ${pedirPuerta(usuarioActual()?.id) ?? ''}${puertaCp(u, esMio)}
           ${esMio && conPerfil && (mia.bio || mia.estado || mia.plataforma) ? '<button type="button" class="enlace-discreto perfil-editar-enlace" data-accion="editar-perfil">Editar perfil</button>' : ''}
         </div>

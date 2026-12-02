@@ -13,7 +13,7 @@ const CLAVE = 'cvj.soyese.v1';
 const FRESCO = 60000;
 const VIEJO = 14 * 86400000; // los personajes de un grupo se vuelven a pedir pasado este tiempo
 
-const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [], solicitudes: [] });
+const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [], solicitudes: [], apoyos: [] });
 let estado = vacio();
 try { estado = { ...vacio(), ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch { /* nada */ }
 const personajesDe = new Map(); // grupo → [personaje]
@@ -42,14 +42,16 @@ export function refrescar() {
   pedidoEn = Date.now();
   cargando = (async () => {
     try {
-      const [asignaciones, propuestas, grupos, solicitudes] = await Promise.all([
+      const [asignaciones, propuestas, grupos, solicitudes, apoyos] = await Promise.all([
         leer('se_asignaciones?select=*,personaje:se_personajes(*)&order=creado_en,id'),
         leer('se_propuestas?select=*,personaje:se_personajes!se_propuestas_personaje_id_fkey(*),otro:se_personajes!se_propuestas_de_personaje_fkey(*)&order=creado_en.desc&limit=400'),
         leer('se_grupos?select=*'),
         leer('se_solicitudes?select=*,personaje:se_personajes(*)&estado=eq.pendiente&order=creado_en').catch(() => estado.solicitudes),
+        leer('se_apoyos?select=*&order=creado_en').catch(() => estado.apoyos),
       ]);
       const antes = JSON.stringify(estado);
-      estado = { asignaciones, propuestas, grupos, solicitudes };
+      estado = { asignaciones, propuestas, grupos, solicitudes, apoyos };
+      pedirArtes();
       const era = frescos;
       frescos = true;
       fallo = false;
@@ -80,6 +82,18 @@ export const reclamar = (uid, personajeId, modo = 'cambiar') => rpc('se_reclamar
 export const renunciar = (uid, grupoId, personajeId) => rpc('se_renunciar', { p_usuario: uid, p_grupo: grupoId, p_personaje: personajeId });
 export const proponer = (de, para, personajeId) => rpc('se_proponer', { p_de: de, p_para: para, p_personaje: personajeId }).then(() => buscarFoto(personajeId));
 export const responder = (uid, propuestaId, acepta, modo = 'cambiar') => rpc('se_responder', { p_usuario: uid, p_propuesta: propuestaId, p_acepta: acepta, p_modo: modo });
+/** Apoyar a alguien en una disputa (a null = retirarlo). Se ve al momento; si falla, se deshace. */
+export async function apoyar(personajeId, a) {
+  const yo = usuarioActual()?.id;
+  const antes = estado.apoyos ?? [];
+  const sin = antes.filter((x) => !(x.personaje_id === personajeId && x.usuario_id === yo));
+  estado.apoyos = a ? [...sin, { personaje_id: personajeId, usuario_id: yo, a }] : sin;
+  avisar();
+  try { await rpc('se_apoyar', { p_usuario: yo, p_personaje: personajeId, p_a: a }); } catch (e) { estado.apoyos = antes; avisar(); throw e; }
+}
+/** Quién apoya a uno en una disputa. */
+export const apoyosA = (personajeId, uid) => (estado.apoyos ?? []).filter((x) => x.personaje_id === personajeId && x.a === uid && vale(x.usuario_id, ambitoDe(personaje(personajeId)?.grupo ?? 'g'))).map((x) => x.usuario_id);
+export const miApoyo = (personajeId) => (estado.apoyos ?? []).find((x) => x.personaje_id === personajeId && x.usuario_id === usuarioActual()?.id)?.a ?? null;
 export const solicitar = (cuerpo) => rpc('se_solicitar', cuerpo);
 /** Las solicitudes sin resolver (las resuelve el admin). */
 export const solicitudes = (ambito = null) => (estado.solicitudes ?? []).filter((s) => (!ambito || s.ambito === ambito) && datos.usuario(s.de));
@@ -235,13 +249,94 @@ function estiloEnc(e) {
   const z = Math.max(1, Number(e.zoom) || 1);
   return ` style="object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%"`;
 }
-/** La foto del personaje, cuadrada y con marco (sin foto: su inicial). */
-export function foto(p, px = 64) {
+/** La foto del personaje, cuadrada y con marco (sin foto: su inicial). clase 'alta' = retrato 4:5. */
+export function foto(p, px = 64, clase = '') {
   const url = urlFoto(p, px);
-  return `<span class="se-foto" style="--se:${px}px"><b aria-hidden="true">${esc((p?.nombre ?? '?').trim()[0]?.toUpperCase() ?? '?')}</b>${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async"${estiloEnc(p.encuadre)} onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`;
+  return `<span class="se-foto${clase ? ` ${clase}` : ''}" style="--se:${px}px"><b aria-hidden="true">${esc((p?.nombre ?? '?').trim()[0]?.toUpperCase() ?? '?')}</b>${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async"${estiloEnc(p.encuadre)} onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`;
 }
 const nombreU = (uid, yo) => (uid === yo ? 'Tú' : datos.usuario(uid)?.nombre ?? 'Alguien');
 export const es = (uid, yo) => `<strong>${esc(nombreU(uid, yo))}</strong> ${uid === yo ? 'eres' : 'es'}`;
+
+// El arte de fondo de una saga: en CVJ, el de sus juegos; en CP, el de sus películas o su serie (tabla medios).
+const fondos = new Map(); // id de medio → ruta de TMDB
+let artesPedidas = '';
+const obrasDe = (g) => (/^[sp]/.test(g) ? [g] : [...new Set(deGrupo(g).flatMap((a) => a.personaje.obras ?? []))].slice(0, 8));
+function pedirArtes() {
+  const ids = [...new Set(estado.asignaciones.filter((a) => a.ambito === 'cp').flatMap((a) => obrasDe(a.grupo)))].filter((x) => /^[ps]\d+$/.test(x) && !fondos.has(x));
+  const k = ids.join();
+  if (!ids.length || k === artesPedidas) return;
+  artesPedidas = k;
+  leer(`medios?select=id,fondo&id=in.(${ids.join(',')})`).then((l) => { for (const m of l) fondos.set(m.id, m.fondo ?? null); avisar(); }).catch(() => { artesPedidas = ''; });
+}
+export function arte(g, ancho = 780) {
+  if (ambitoDe(g) === 'cp') {
+    if (/^[sp]/.test(g) && !fondos.has(g)) { fondos.set(g, null); leer(`medios?select=id,fondo&id=eq.${g}`).then(([m]) => { if (m?.fondo) { fondos.set(g, m.fondo); avisar(); } }).catch(() => {}); }
+    const r = obrasDe(g).map((x) => fondos.get(x)).find(Boolean);
+    return r ? `https://image.tmdb.org/t/p/${ancho > 780 ? 'w1280' : 'w780'}${r}` : null;
+  }
+  const ids = g[0] === 'g' ? datos.juegosDeSaga(g.slice(1)) : [Number(g.slice(1))];
+  const j = ids.map((x) => datos.juegoConocido(x)).filter((x) => x?.arte_id).pop(); // el más reciente con arte
+  return j ? `https://images.igdb.com/igdb/image/upload/${ancho > 780 ? 't_1080p' : 't_720p'}/${j.arte_id}.jpg` : null;
+}
+export const fondoHtml = (g, ancho) => { const u = arte(g, ancho); return `<span class="se-arte" aria-hidden="true">${u ? `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`; };
+/** Cuántas obras tiene: "6 películas", "3 juegos", "Serie". */
+export function obrasTexto(g) {
+  if (g[0] === 's') return 'Serie';
+  if (g[0] === 'p') return 'Película';
+  if (g[0] === 'j') return 'Juego';
+  const n = g[0] === 'g' ? datos.juegosDeSaga(g.slice(1)).length : new Set((personajes(g) ?? []).flatMap((p) => p.obras ?? [])).size;
+  return n ? `${n} ${g[0] === 'g' ? (n === 1 ? 'juego' : 'juegos') : n === 1 ? 'película' : 'películas'}` : 'Saga';
+}
+/** "Tú y Pablo", "Javi, Nico y Pablo" (yo, el primero). */
+export function listaNombres(uids) {
+  const yo = usuarioActual()?.id;
+  const n = [...uids].sort((a, b) => (b === yo) - (a === yo)).map((u) => nombreU(u, yo));
+  return n.length < 2 ? n.join('') : `${n.slice(0, -1).join(', ')} y ${n[n.length - 1]}`;
+}
+/** Un personaje asignado en un cartel: su retrato y, encima, quién es. */
+export const cara = (a, px = 68) => `
+  <span class="se-cara${a.usuario_id === usuarioActual()?.id ? ' mia' : ''}" style="--se-cara:${px}px">
+    <span>${foto(a.personaje, px, 'alta')}${avatar(datos.usuario(a.usuario_id), 26)}</span>
+    <strong>${esc(a.personaje.nombre)}</strong><small>${esc(nombreU(a.usuario_id, usuarioActual()?.id))}</small>
+  </span>`;
+
+/** Una disputa, cara a cara, con los apoyos. compacta = la de la página (con Renunciar). */
+export function htmlDisputa(personajeId, { compacta = true } = {}) {
+  const l = dePersonaje(personajeId);
+  const p = l[0]?.personaje;
+  if (!p) return '';
+  const yo = usuarioActual()?.id;
+  const dentro = l.some((a) => a.usuario_id === yo);
+  const mio = miApoyo(personajeId);
+  const orden = [...l].sort((a, b) => (b.usuario_id === yo) - (a.usuario_id === yo));
+  const apoyos = new Map(orden.map((a) => [a.usuario_id, apoyosA(personajeId, a.usuario_id)]));
+  const total = [...apoyos.values()].reduce((n, x) => n + x.length, 0);
+  const color = (u) => (u === yo ? 'var(--acento-base, var(--acento))' : datos.usuario(u)?.color ?? '#888');
+  const lado = (a) => {
+    const ap = apoyos.get(a.usuario_id);
+    const et = dentro ? 'span' : 'button';
+    return `
+      <${et} class="se-lado${mio === a.usuario_id ? ' apoyado' : ''}${a.usuario_id === yo ? ' yo' : ''}"${dentro ? '' : ` type="button" data-se-apoyar="${esc(personajeId)}" data-a="${esc(a.usuario_id)}" aria-pressed="${mio === a.usuario_id}"`}>
+        ${mio === a.usuario_id ? '<em>Tu apoyo</em>' : ''}
+        ${avatar(datos.usuario(a.usuario_id), 52)}<strong>${esc(nombreU(a.usuario_id, yo))}</strong>
+        <span class="se-apoyos">${ap.slice(0, 5).map((u) => avatar(datos.usuario(u), 22)).join('')}</span>
+        <small>${ap.length === 1 ? '1 apoyo' : ap.length ? `${ap.length} apoyos` : 'Sin apoyos'}</small>
+      </${et}>`;
+  };
+  const barra = `<span class="se-barra-apoyos" aria-hidden="true">${orden.map((a) => `<i style="flex:${total ? apoyos.get(a.usuario_id).length || 0.0001 : 1};background:${total ? color(a.usuario_id) : 'transparent'}"></i>`).join('')}</span>`;
+  const nota = dentro ? 'El resto del grupo apoya a quien prefiera. No decide nada: el personaje sigue en disputa hasta que uno renuncie.'
+    : mio ? 'Toca al otro para cambiar tu apoyo, o toca otra vez el mismo para retirarlo. No es vinculante.' : 'Toca a quien prefieras para apoyarle. No es vinculante.';
+  return `
+    <article class="se-vs${compacta ? '' : ' grande'}" data-k="vs-${esc(personajeId)}" style="--c1:${color(orden[0].usuario_id)};--c2:${color(orden[orden.length - 1].usuario_id)}">
+      ${compacta ? '' : `<header>${foto(p, 56, 'alta')}<span><strong>${esc(p.nombre)}</strong><small>${esc(listaNombres(orden.map((a) => a.usuario_id)))} ${dentro ? 'lo queréis' : 'lo quieren'}. Los demás dicen a quién apoyan.</small></span></header>`}
+      <div class="se-vs-lados${orden.length > 2 ? ' varios' : ''}">
+        ${compacta && orden.length === 2 ? `${lado(orden[0])}<a class="se-vs-centro" href="#" data-se-ir="${esc(p.grupo)}">${foto(p, 64, 'alta')}<strong>${esc(p.nombre)}</strong><b>VS</b></a>${lado(orden[1])}`
+    : `${compacta ? `<a class="se-vs-centro" href="#" data-se-ir="${esc(p.grupo)}">${foto(p, 64, 'alta')}<strong>${esc(p.nombre)}</strong></a>` : ''}${orden.map(lado).join('')}`}
+      </div>
+      ${barra}
+      <div class="se-vs-pie"><small>${nota}</small>${dentro ? `<button type="button" class="se-boton" data-se-ceder="${esc(personajeId)}">Renunciar</button>` : ''}</div>
+    </article>`;
+}
 
 /** En una ficha: "En el grupo: Marcos es Rocky · Nico es Apollo Creed". ids = sus grupos. */
 export function htmlEnFicha(ids, titulo, nombres = {}) {
@@ -272,19 +367,39 @@ const miniSuyo = (a, portal) => `
 /** Todos los de alguien, en rejilla. */
 export const htmlPersonajesDe = (uid, portal) => { const l = suyos(uid, portal); return l.length ? `<div class="se-rejilla se-hoja-todos">${l.map((a) => miniSuyo(a, portal)).join('')}</div>` : ''; };
 
-/** Vitrina del perfil: sus personajes (y las propuestas sin responder, si es el mío). */
+/** En el perfil de CVJ (cp-diseno-v2 15): las sagas que comparte con el grupo, en cartel, y el resto en fichas. */
 export function htmlVitrina(uid, portal, titulo) {
   const yo = usuarioActual()?.id;
   const l = suyos(uid, portal);
   const pend = uid === yo ? ambitosDe(portal).flatMap((a) => pendientesPara(yo, a)).length : 0;
   if (!l.length && uid !== yo) return '';
+  const compartidas = [...new Set(l.map((a) => a.grupo))].map((g) => ({ g, as: deGrupo(g) })).filter((x) => x.as.length > 1)
+    .sort((a, b) => b.as.length - a.as.length);
+  const bloques = compartidas.slice(0, 3);
+  const enBloque = new Set(bloques.map((x) => x.g));
+  const resto = l.filter((a) => !enBloque.has(a.grupo));
+  const frase = (as) => {
+    const disputa = as.find((a) => a.usuario_id === uid && enDisputa(a.personaje_id));
+    if (disputa) {
+      const quienes = dePersonaje(disputa.personaje_id).map((a) => a.usuario_id);
+      return quienes.includes(yo) ? `${listaNombres(quienes.filter((u) => u !== yo))} y tú os disputáis a ${disputa.personaje.nombre}` : `${listaNombres(quienes)} se disputan a ${disputa.personaje.nombre}`;
+    }
+    return as.slice(0, 3).map((a) => `${nombreU(a.usuario_id, yo)} ${a.usuario_id === yo ? 'eres' : 'es'} ${a.personaje.nombre}`).join(' · ');
+  };
   return `
     <section class="se-vitrina" data-k="se-vitrina">
-      ${titulo('Soy ese')}
-      ${pend ? `<a class="se-pendiente" href="${base(portal)}">${icono('lacre', { tam: 22, color: 'currentColor', trazo: 'var(--se-lacre)' })}<span>${pend === 1 ? 'Tienes un pacto por responder' : `Tienes ${pend} pactos por responder`}</span></a>` : ''}
-      ${l.length ? `<div class="se-fila${l.length > 3 ? ' con-mas' : ''}" data-scroll="se-vitrina" data-sin-deslizar>${l.map((a) => miniSuyo(a, portal)).join('')}</div>` : ''}
-      ${l.length > 3 ? `<button type="button" class="enlace-discreto se-todos" data-se-todos="${esc(uid)}" data-portal="${portal}">Ver todos (${l.length})</button>` : ''}
-      <a class="se-entrar" href="${base(portal)}">${icono('pacto', { tam: 22, color: 'currentColor' })}<span>Todos los pactos</span>${icono('adelante', { tam: 16, color: 'currentColor' })}</a>
+      <div class="se-vit-cab">${titulo('Soy ese')}${pend ? `<a class="se-vit-n" href="${base(portal)}">${pend === 1 ? '1 propuesta' : `${pend} propuestas`}</a>` : ''}<a class="se-vit-todo" href="${base(portal)}">Ver todo ›</a></div>
+      ${bloques.map(({ g, as }) => {
+    const orden = [...as].sort((a, b) => (b.usuario_id === uid) - (a.usuario_id === uid) || porImportancia(a.personaje, b.personaje));
+    return `
+        <a class="se-vit-bloque" href="${rutaGrupo(g, portal)}" data-k="vb-${esc(g)}">
+          ${fondoHtml(g, 780)}
+          <span class="se-vit-texto"><strong>${esc(nombreGrupo(g))}${ambitoDe(g) !== portal ? '<i class="se-cp en-linea">CP</i>' : ''}</strong><small>${esc(frase(orden))}</small></span>
+          <span class="se-vit-caras">${orden.slice(0, 2).map((a) => `<span class="se-cara${a.usuario_id === uid ? ' mia' : ''}" style="--se-cara:62px"><span>${foto(a.personaje, 62, 'alta')}${avatar(datos.usuario(a.usuario_id), 24)}</span><strong>${esc(a.personaje.nombre)}</strong></span>`).join('')}</span>
+        </a>`;
+  }).join('')}
+      ${resto.length ? `<div class="se-vit-fichas">${resto.slice(0, 6).map((a) => `<a href="${rutaGrupo(a.grupo, portal)}" data-k="vf-${esc(a.id)}">${foto(a.personaje, 28)}<strong>${esc(a.personaje.nombre)}</strong>${a.ambito !== portal ? '<i class="se-cp en-linea">CP</i>' : ''}</a>`).join('')}${resto.length > 6 ? `<button type="button" data-se-todos="${esc(uid)}" data-portal="${portal}">+${resto.length - 6}</button>` : ''}</div>` : ''}
+      ${!l.length ? '<p class="se-nota">Aún no eres nadie. Elige personaje en la ficha de un juego o en «Ver todo».</p>' : ''}
     </section>`;
 }
 // "Ver todos": la lista completa en una hoja.

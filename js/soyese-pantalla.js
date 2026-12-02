@@ -42,7 +42,8 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     <header class="se-cab">
       <button type="button" class="se-atras" data-se-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
       <div><small>${antes}</small><h1>${esc(t)}</h1>${sub ? '' : enlaceTutorial('soyese')}</div>
-      ${portal === 'cp' ? `<button type="button" class="se-atras se-cvj" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>` : ''}
+      ${sub ? '' : `<button type="button" class="se-atras se-mas" data-se-mas aria-label="Elegir una saga">${icono('mas', { tam: 20, color: 'currentColor' })}</button>`}
+      ${sub && portal === 'cp' ? `<button type="button" class="se-atras se-cvj" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>` : ''}
     </header>${sub ? '' : nav}`;
   const sinDatos = (nada) => (se.estadoCarga() === 'cargando' ? 'Cargando…' : se.estadoCarga() === 'fallo' ? 'No se ha podido cargar. <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>' : nada);
 
@@ -118,65 +119,93 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     const lista = se.personajes(id) ?? [];
     const q = normal(s.texto).trim();
     const otros = new Set(fuera?.ya() ?? []);
-    const ver = lista.filter((p) => !q || otros.has(p.id) || ed.encaja(q, p));
-    const orden = ver; // por importancia
-    const misP = se.mias(yo.id, id);
+    const ver = lista.filter((p) => !q || otros.has(p.id) || ed.encaja(q, p)); // ya por importancia
+    const as = [...se.deGrupo(id)].sort((a, b) => se.porImportancia(a.personaje, b.personaje) || (b.usuario_id === yo.id) - (a.usuario_id === yo.id));
+    const disputas = [...new Set(as.filter((a) => se.enDisputa(a.personaje_id)).map((a) => a.personaje_id))];
+    const gente = new Set(as.map((a) => a.usuario_id)).size;
+    const libres = ver.filter((p) => !se.dePersonaje(p.id).length);
+    const cogidos = q ? ver.filter((p) => se.dePersonaje(p.id).length) : [];
     const vacia = s.error ? `${esc(s.error)} <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>`
       : s.pidiendo ? 'Buscando los personajes…' : q && fuera?.cargando() ? '' : q ? (fuera ? (fuera.hay() ? 'Aún no está en la lista, pero lo he encontrado:' : 'Nadie con ese nombre en la lista.') : 'Nadie con ese nombre.') : 'No se han encontrado personajes.';
+    const libre = (p) => `
+      <div class="se-libre" data-k="p-${esc(p.id)}">
+        <button type="button" data-se-personaje="${esc(p.id)}" aria-label="${esc(p.nombre)}">${se.foto(p, 113, 'alta')}<strong>${esc(p.nombre)}</strong>${p.actor ? `<small>${esc(p.actor)}</small>` : ''}</button>
+        <button type="button" class="se-boton" data-se-personaje="${esc(p.id)}">Pedir</button>
+      </div>`;
     return `
-      ${barra(se.nombreGrupo(id), 'Soy ese')}
-      ${misP.map((m) => `
-        <div class="se-mio" data-k="mio-${esc(m.id)}">
-          ${se.foto(m.personaje, 64)}
-          <span><small>${se.enDisputa(m.personaje_id) ? 'En disputa' : 'Eres'}</small><strong>${esc(m.personaje.nombre)}</strong></span>
-          <button type="button" class="boton-secundario neutro boton-pequeno" data-se-renunciar="${esc(m.personaje_id)}"${s.ocupado ? ' disabled' : ''}>Renunciar</button>
-        </div>`).join('')}
-      ${lista.length > 8 || fuera ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="${fuera ? 'Buscar en la saga y en las wikis' : 'Buscar personaje'}" autocomplete="off" value="${esc(s.texto)}">` : ''}
-      ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : vacia ? `<p class="se-nota">${vacia}</p>` : ''}
-      ${q && fuera ? fuera.html() : ''}
-      ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}`;
+      <header class="se-hero">
+        ${se.fondoHtml(id, 1280)}
+        <div class="se-hero-barra"><button type="button" class="se-atras" data-se-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>${portal === 'cp' ? `<button type="button" class="se-atras" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>` : ''}</div>
+        <div class="se-hero-texto"><small>Soy ese · ${esc(se.obrasTexto(id))}</small><h1>${esc(se.nombreGrupo(id))}</h1><p>${[gente ? `${gente} del grupo ${gente === 1 ? 'tiene' : 'tienen'} papel` : 'Nadie tiene papel todavía', disputas.length ? `${disputas.length} ${disputas.length === 1 ? 'personaje' : 'personajes'} en disputa` : ''].filter(Boolean).join(' · ')}</p></div>
+      </header>
+      ${as.length ? `<div class="se-asignados">${as.map((a) => `
+        <button type="button" class="se-asignado${a.usuario_id === yo.id ? ' mio' : ''}" data-se-personaje="${esc(a.personaje_id)}" data-k="a-${esc(a.id)}">
+          <span>${se.foto(a.personaje, 113, 'alta')}${avatar(datos.usuario(a.usuario_id), 30)}</span>
+          <span>${se.es(a.usuario_id, yo.id)}<br><strong>${esc(a.personaje.nombre)}</strong>${se.enDisputa(a.personaje_id) ? '<em>En disputa</em>' : ''}</span>
+        </button>`).join('')}</div>` : ''}
+      ${disputas.length ? `<section class="se-seccion" data-k="disputas">${titulo('En disputa')}${disputas.map((x) => se.htmlDisputa(x, { compacta: false })).join('')}</section>` : ''}
+      <section class="se-seccion" data-k="libres">
+        ${titulo('Sin asignar')}
+        ${lista.length > 8 || fuera ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="${fuera ? 'Buscar en la saga y en las wikis' : 'Buscar personaje'}" autocomplete="off" value="${esc(s.texto)}">` : ''}
+        ${cogidos.length ? `<div class="se-rejilla">${cogidos.map(carta).join('')}</div>` : ''}
+        ${libres.length ? `<div class="se-libres">${libres.map(libre).join('')}</div>` : vacia && !cogidos.length ? `<p class="se-nota">${lista.length && !q ? 'Todos tienen dueño.' : vacia}</p>` : ''}
+        ${q && fuera ? fuera.html() : ''}
+        ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}
+      </section>`;
   }
 
   function filaPropuesta(p) {
     const mia = p.para === yo.id;
     return `
-      <a class="se-linea" href="${se.base(portal)}/pacto/${esc(p.id)}" data-k="pr-${esc(p.id)}">
-        <span class="se-con-marca">${se.foto(p.personaje, 52)}${se.marcaCp(p.ambito, portal)}</span>
-        <span><span><strong>${esc(datos.usuario(p.de)?.nombre ?? '')}</strong> ${mia ? 'te propone' : `propone a <strong>${esc(datos.usuario(p.para)?.nombre ?? '')}</strong>`} ser ${esc(p.personaje.nombre)}</span><small>${esc(se.nombreGrupo(p.grupo))} · ${se.sinCp(p.para, p.ambito) ? `Pendiente: ${esc(datos.usuario(p.para)?.nombre ?? '')} aún no ha activado CP` : esc(tiempoRelativo(p.creado_en).toLowerCase())}</small></span>
-        ${mia ? '<b class="se-responder">Responder</b>' : icono('adelante', { tam: 16, color: 'currentColor' })}
-      </a>`;
+      <div class="se-prop" data-k="pr-${esc(p.id)}">
+        <a href="${se.base(portal)}/pacto/${esc(p.id)}"><span class="se-con-marca">${se.foto(p.personaje, 44, 'alta')}${se.marcaCp(p.ambito, portal)}</span>
+        <span><span><strong>${esc(p.de === yo.id ? 'Tú' : datos.usuario(p.de)?.nombre ?? '')}</strong> ${p.de === yo.id ? 'propones' : 'propone'} que ${mia ? 'tú seas' : `${esc(datos.usuario(p.para)?.nombre ?? '')} sea`} <strong>${esc(p.personaje.nombre)}</strong></span><small>${esc(se.nombreGrupo(p.grupo))} · ${se.sinCp(p.para, p.ambito) ? 'aún no ha activado CP' : esc(tiempoRelativo(p.creado_en).toLowerCase())}</small></span></a>
+        ${mia ? `<button type="button" class="se-boton acento" data-se-prop="si" data-id="${esc(p.id)}"${s.ocupado ? ' disabled' : ''}>Aceptar</button><button type="button" class="se-boton cuadrado" data-se-prop="no" data-id="${esc(p.id)}" aria-label="Rechazar"${s.ocupado ? ' disabled' : ''}>${icono('cerrar', { tam: 14, color: 'currentColor' })}</button>`
+    : p.de === yo.id ? `<button type="button" class="se-boton" data-se-prop="retirar" data-id="${esc(p.id)}"${s.ocupado ? ' disabled' : ''}>Retirar</button>` : ''}
+      </div>`;
   }
 
+  const titulo = (t) => `<h2 class="se-titulo"><i></i>${t}<span></span></h2>`;
   function htmlTodo() {
     const todos = se.ambitosDe(portal);
     const ams = portal === 'cvj' && todos.includes(filtro) ? [filtro] : todos;
     const as = ams.flatMap((a) => se.asignaciones(a));
-    const pend = ams.flatMap((a) => se.propuestas(a)).filter((p) => p.estado === 'pendiente').sort((a, b) => (b.para === yo.id) - (a.para === yo.id));
+    const pend = ams.flatMap((a) => se.propuestas(a)).filter((p) => p.estado === 'pendiente').sort((a, b) => (b.para === yo.id) - (a.para === yo.id) || (b.de === yo.id) - (a.de === yo.id));
+    const paraMi = pend.filter((p) => p.para === yo.id).length;
+    const mias = pend.filter((p) => p.de === yo.id).length;
     const grupos = new Map();
     for (const a of as) grupos.set(a.grupo, [...(grupos.get(a.grupo) ?? []), a]);
-    const disputas = [...new Set(as.filter((a) => se.enDisputa(a.personaje_id)).map((a) => a.personaje_id))];
-    const sellados = new Set(ams.flatMap((a) => se.pactos(a)).map((p) => p.grupo));
+    const disputas = [...new Set(as.filter((a) => se.enDisputa(a.personaje_id)).map((a) => a.personaje_id))]
+      .sort((a, b) => se.dePersonaje(b).some((x) => x.usuario_id === yo.id) - se.dePersonaje(a).some((x) => x.usuario_id === yo.id));
     const peticiones = ed.soyAdmin() ? ams.flatMap((a) => se.solicitudes(a)).length : 0;
-    const seccion = (t, ic, dentro) => `<section class="se-seccion"><h2>${icono(ic, { tam: 20, color: 'currentColor' })}${t}</h2>${dentro}</section>`;
-    const orden = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length || se.nombreGrupo(a[0]).localeCompare(se.nombreGrupo(b[0]), 'es'));
+    const personas = (l) => new Set(l.map((a) => a.usuario_id)).size;
+    const lista = [...grupos.entries()].sort((a, b) => personas(b[1]) - personas(a[1]) || b[1].length - a[1].length || se.nombreGrupo(a[0]).localeCompare(se.nombreGrupo(b[0]), 'es'));
+    const repartos = lista.filter(([, l]) => personas(l) > 1);
+    const solos = lista.filter(([, l]) => personas(l) === 1);
+    const soloYo = solos.filter(([, l]) => l[0].usuario_id === yo.id).flatMap(([, l]) => l);
+    const soloOtros = solos.filter(([, l]) => l[0].usuario_id !== yo.id).flatMap(([, l]) => l);
+    const ficha = (a) => `<a class="se-solo" href="${se.rutaGrupo(a.grupo, portal)}" data-k="s-${esc(a.id)}"><span class="se-con-marca">${se.foto(a.personaje, 36, 'alta')}${se.marcaCp(a.ambito, portal)}</span><span><strong>${esc(a.personaje.nombre)}</strong><small>${a.usuario_id === yo.id ? '' : `${esc(datos.usuario(a.usuario_id)?.nombre ?? '')} · `}${esc(se.nombreGrupo(a.grupo))}</small></span></a>`;
     return `
       ${barra('Soy ese', 'Pacto de caballeros')}
       ${todos.length > 1 ? `<div class="segmentado" role="tablist" aria-label="Qué ver">${FILTROS.map(([v, t]) => `<button type="button" role="tab" class="${filtro === v ? 'activo' : ''}" aria-selected="${filtro === v}" data-se-filtro="${v}">${t}</button>`).join('')}</div>` : ''}
       ${peticiones ? `<a class="se-pendiente" href="${se.base(portal)}/solicitudes">${icono('imagen', { tam: 20, color: 'currentColor' })}<span>${peticiones === 1 ? '1 solicitud de personajes' : `${peticiones} solicitudes de personajes`}</span></a>` : ''}
-      ${pend.length ? seccion('Propuestas pendientes', 'lacre', pend.map(filaPropuesta).join('')) : ''}
-      ${disputas.length ? seccion('En disputa', 'pacto', disputas.map((pid) => {
-        const l = se.dePersonaje(pid);
-        return `<a class="se-linea disputa" href="${se.rutaGrupo(l[0].grupo, portal)}" data-k="d-${esc(pid)}"><span class="se-con-marca">${se.foto(l[0].personaje, 52)}${se.marcaCp(l[0].ambito, portal)}</span><span><strong>${esc(l[0].personaje.nombre)}</strong><small>${esc(se.nombreGrupo(l[0].grupo))} · ${esc(l.map((a) => (a.usuario_id === yo.id ? 'tú' : datos.usuario(a.usuario_id)?.nombre)).join(' contra '))}</small></span><span class="se-carta-caras en-linea">${l.map((a) => avatar(datos.usuario(a.usuario_id), 28)).join('')}</span></a>`;
-      }).join('')) : ''}
-      ${orden.map(([g, l]) => `
-        <section class="se-seccion" data-k="g-${esc(g)}">
-          <h2><a href="${se.rutaGrupo(g, portal)}">${esc(se.nombreGrupo(g))}${se.ambitoDe(g) === 'cp' && portal === 'cvj' ? '<i class="se-cp en-linea">CP</i>' : ''}${sellados.has(g) ? lacre(22) : ''}</a></h2>
-          <div class="se-fila${l.length > 3 ? ' con-mas' : ''}" data-scroll="${esc(g)}" data-sin-deslizar>${[...l].sort((x, y) => se.porImportancia(x.personaje, y.personaje)).map((a) => `
-            <a class="se-mini${se.enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${se.rutaGrupo(g, portal)}" data-k="${esc(a.id)}">${se.foto(a.personaje, 72)}<span>${se.es(a.usuario_id, yo.id)}</span><small>${esc(a.personaje.nombre)}</small></a>`).join('')}</div>
-        </section>`).join('')}
+      ${pend.length ? `
+        <section class="se-props${s.abiertas ? ' abiertas' : ''}" data-k="props">
+          <button type="button" data-se-props aria-expanded="${!!s.abiertas}"><b>${pend.length}</b><span>Propuestas pendientes<small>${[paraMi ? `${paraMi} para ti` : '', mias ? `${mias} ${mias === 1 ? 'tuya' : 'tuyas'}` : ''].filter(Boolean).join(', ')}</small></span>${icono('desplegable', { tam: 12, color: 'currentColor' })}</button>
+          ${s.abiertas ? pend.map(filaPropuesta).join('') : ''}
+        </section>` : ''}
+      ${disputas.length ? `<section class="se-seccion" data-k="disputas">${titulo('En disputa')}${disputas.map((x) => se.htmlDisputa(x)).join('')}</section>` : ''}
+      ${repartos.length ? `<section class="se-seccion" data-k="repartos">${titulo('Repartos del grupo')}${repartos.map(([g, l]) => `
+        <a class="se-reparto" href="${se.rutaGrupo(g, portal)}" data-k="r-${esc(g)}">
+          ${se.fondoHtml(g, 780)}
+          <span class="se-reparto-cab"><strong>${esc(se.nombreGrupo(g))}${se.ambitoDe(g) === 'cp' && portal === 'cvj' ? '<i class="se-cp en-linea">CP</i>' : ''}</strong><small>${personas(l)} del grupo</small></span>
+          <span class="se-reparto-caras">${[...l].sort((x, y) => se.porImportancia(x.personaje, y.personaje)).map((a) => se.cara(a)).join('')}</span>
+        </a>`).join('')}</section>` : ''}
+      ${soloYo.length ? `<section class="se-seccion" data-k="solo">${titulo('Solo tú')}<div class="se-solos">${soloYo.map(ficha).join('')}</div></section>` : ''}
+      ${soloOtros.length ? `<section class="se-seccion" data-k="otros">${titulo('Solo uno')}<div class="se-solos">${soloOtros.map(ficha).join('')}</div></section>` : ''}
       ${!as.length && !pend.length ? `
         <div class="se-vacio">${icono('pacto', { tam: 64, color: 'currentColor' })}
-          <p>${sinDatos(`Nadie ha sellado un pacto todavía. Entra en la ficha de ${ams.length > 1 ? 'un juego, una película o una serie' : ams[0] === 'cp' ? 'una película o serie' : 'un juego o una saga'} y elige quién eres.`)}</p></div>` : ''}`;
+          <p>${sinDatos(`Nadie ha sellado un pacto todavía. Pulsa «+» o entra en la ficha de ${ams.length > 1 ? 'un juego, una película o una serie' : ams[0] === 'cp' ? 'una película o serie' : 'un juego o una saga'} y elige quién eres.`)}</p></div>` : ''}`;
   }
 
   function htmlSolicitudes() {
@@ -197,7 +226,24 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
       se.ficha(per.id).then((d) => { s.ficha = d; pintar(); }).catch(() => {});
     }
     if (!el.hidden) document.title = `${portal === 'cp' ? 'CP' : 'CVJ'} · Soy ese`;
-    conservarScroll(el, () => pintarHtml(el, `<div class="se-pantalla${sub === 'pacto' ? ' es-pacto' : ''}">${sinAcceso() ? `${barra('Soy ese', 'Cine y series')}<p class="se-nota">Esto es de CP. Actívalo en Ajustes para verlo.</p><button type="button" class="boton-principal" data-se-activar>Ir a Ajustes</button>` : sub === 'pacto' ? htmlPacto() : sub === 'grupo' ? htmlGrupo() : sub === 'solicitudes' ? htmlSolicitudes() : htmlTodo()}</div>`));
+    conservarScroll(el, () => pintarHtml(el, `<div class="se-pantalla${sub === 'pacto' ? ' es-pacto' : sub === 'grupo' ? ' es-grupo' : ''}">${sinAcceso() ? `${barra('Soy ese', 'Cine y series')}<p class="se-nota">Esto es de CP. Actívalo en Ajustes para verlo.</p><button type="button" class="boton-principal" data-se-activar>Ir a Ajustes</button>` : sub === 'pacto' ? htmlPacto() : sub === 'grupo' ? htmlGrupo() : sub === 'solicitudes' ? htmlSolicitudes() : htmlTodo()}</div>`));
+  }
+
+  function confirmarCeder(pid) {
+    const a = se.dePersonaje(pid).find((x) => x.usuario_id === yo.id);
+    if (!a) return;
+    abrirHoja({
+      titulo: `¿Renunciar a ${a.personaje.nombre}?`,
+      html: '<div class="rec-hoja"><p class="ajustes-nota">Dejas la disputa. Podrás volver a pedirlo.</p><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-r="no">Cancelar</button><button type="button" class="boton-secundario peligro" data-r="si">Renunciar</button></div></div>',
+      alMontar(cuerpo, cerrar) {
+        cuerpo.addEventListener('click', (e) => {
+          const b = e.target.closest('[data-r]');
+          if (!b) return;
+          cerrar(true);
+          if (b.dataset.r === 'si') hacer(() => se.renunciar(yo.id, a.grupo, pid), `Has renunciado a ser ${a.personaje.nombre}`);
+        });
+      },
+    });
   }
 
   function hojaPersonaje(p) {
@@ -266,6 +312,28 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     if (t.closest('[data-se-atras]')) { volver(sub ? se.base(portal) : portal === 'cp' ? '#cp/perfil' : '#inicio'); return; }
     const fl = t.closest('[data-se-filtro]');
     if (fl) { filtro = fl.dataset.seFiltro; pintar(); return; }
+    if (t.closest('[data-se-props]')) { s.abiertas = !s.abiertas; pintar(); return; }
+    if (t.closest('[data-se-mas]')) { import('./soyese-elegir.js').then((m) => m.elegirSaga(portal)); return; }
+    const ir = t.closest('[data-se-ir]');
+    if (ir) { e.preventDefault(); location.hash = se.rutaGrupo(ir.dataset.seIr, portal); return; }
+    const ap = t.closest('[data-se-apoyar]');
+    if (ap) {
+      const otra = se.miApoyo(ap.dataset.seApoyar) === ap.dataset.a ? null : ap.dataset.a;
+      se.apoyar(ap.dataset.seApoyar, otra).then(() => aviso(otra ? `Apoyas a ${datos.usuario(otra)?.nombre ?? ''}` : 'Apoyo retirado'), (err) => aviso(err.message));
+      return;
+    }
+    const ced = t.closest('[data-se-ceder]');
+    if (ced) { confirmarCeder(ced.dataset.seCeder); return; }
+    const pr = t.closest('[data-se-prop]');
+    if (pr) {
+      const x = se.propuesta(pr.dataset.id);
+      if (!x) return;
+      if (pr.dataset.seProp === 'retirar') hacer(() => se.retirar(yo.id, x.id), 'Propuesta retirada');
+      else if (pr.dataset.seProp === 'no') hacer(() => se.responder(yo.id, x.id, false), 'Pacto rechazado');
+      // Si aún no ha jugado o visto la saga, se marca en la pantalla del pacto.
+      else se.responder(yo.id, x.id, true).then(() => aviso('Pacto sellado'), (err) => { aviso(err.message); location.hash = `${se.base(portal)}/pacto/${x.id}`; });
+      return;
+    }
     if (t.closest('[data-se-activar]')) { window.dispatchEvent(new Event('cvj:ajustes-cp')); return; }
     if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
     if (marcador?.clic(e)) return;

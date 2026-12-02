@@ -20,6 +20,7 @@
 
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as fandom from "./fandom.ts";
+import * as wikidata from "./wikidata.ts";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -1395,9 +1396,9 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   if (e2) throw new Error(e2.message);
   const usados = new Set<string>();
   // Creado a mano por el admin (no viene de la fuente): no se toca.
-  const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => a.startsWith("igdb:"));
+  const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => /^(igdb|fandom):/.test(a));
   const filas = lista.flatMap((p) => {
-    const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+    const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)) || p.alias.includes(fandom.norm(x.nombre)));
     const ya = iguales.find((x: Obj) => !usados.has(x.id));
     if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
@@ -1406,7 +1407,8 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     return [{
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       orden: p.orden, foto_auto: auto, foto_tipo: ya?.foto_auto ? ya.foto_tipo : p.foto_tipo ?? null, foto_mirada: true, manual: ya?.manual ?? false,
-      protagonista: p.protagonista ?? false, descripcion: ya?.descripcion ?? p.descripcion ?? null, juegos: p.juegos ?? [],
+      protagonista: p.protagonista ?? false, descripcion: ya?.descripcion ?? p.descripcion ?? null, juegos: p.juegos ?? [], buscable: p.buscable ?? [], wiki: ya?.wiki ?? p.wiki ?? null,
+      encuadre: ya && (ya.foto || ya.foto_auto) ? ya.encuadre : auto && auto === p.foto_auto ? p.encuadre ?? null : null,
     }];
   });
   for (let i = 0; i < filas.length; i += 100) {
@@ -1415,7 +1417,7 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   }
   // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
   const van = new Set(filas.map((f) => f.id));
-  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto).map((x: Obj) => x.id);
+  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto && !x.anadido_por).map((x: Obj) => x.id);
   if (sobran.length) {
     const [{ data: a }, { data: b }] = await Promise.all([
       sb.from("se_asignaciones").select("personaje_id").eq("grupo", grupo),
@@ -1459,7 +1461,7 @@ async function juegosDeGrupo(grupo: unknown) {
 /** Los juegos de un grupo con su nombre y sus webs (IGDB): para las wikis y "sale en". */
 async function fichasDe(ids: number[]) {
   const l: Obj[] = [];
-  for (let i = 0; i < ids.length; i += 200) l.push(...await igdb<Obj[]>("games", `fields name, first_release_date, websites.url; where id = (${ids.slice(i, i + 200).join(",")}); limit 500;`));
+  for (let i = 0; i < ids.length; i += 200) l.push(...await igdb<Obj[]>("games", `fields name, slug, first_release_date, websites.url; where id = (${ids.slice(i, i + 200).join(",")}); limit 500;`));
   return l.sort((a, b) => (a.first_release_date ?? 9e9) - (b.first_release_date ?? 9e9));
 }
 
@@ -1494,6 +1496,20 @@ async function personajesDe(grupo: unknown, conFotos = true) {
   const { error } = await sb.from("se_grupos").upsert({ id, ambito: "cvj", nombre }, { onConflict: "id" });
   if (error) throw new Error(error.message);
   const c = await conWikis(id).catch((e) => { console.error("Wikis", id, e.message); return null; });
+  // Wikidata: nombres y alias en español e inglés de los personajes de estos juegos.
+  const wd = await wikidata.personajesDe((c?.fichas ?? []).map((x) => String(x.slug ?? "")));
+  const wikisEs = (await Promise.all((c?.wikis ?? []).slice(0, 2).map((h) => fandom.enEspanol(h)))).filter(Boolean);
+  await sb.from("se_grupos").update({ wikis_es: wikisEs, ...(wd.length ? { wikidata: wd } : {}) }).eq("id", id);
+  // Los principales de cada juego, según la wiki en inglés.
+  const propios = await nombresPropios(id, ids);
+  const deJuego: { p: fandom.Personaje; pos: number; juego: string }[] = [];
+  const host = c?.wikis[0];
+  if (host) {
+    for (let i = 0; i < propios.length; i += 4) {
+      const l = await Promise.all(propios.slice(i, i + 4).map((j) => fandom.principalesDe(host, j.nombre, nombre, propios.map((x) => x.nombre)).catch(() => [] as fandom.Personaje[])));
+      l.forEach((ps, k) => ps.forEach((p, pos) => deJuego.push({ p, pos, juego: String(propios[i + k].id) })));
+    }
+  }
   const protas = new Set([...(c?.deWiki.values() ?? [])].flatMap((x) => [...x.protagonistas].map((t) => fandom.norm(t.replace(/\s*\([^)]*\)$/, "")))));
   const nombreJuego = new Map((c?.fichas ?? []).map((x) => [Number(x.id), String(x.name)]));
   const dentro = new Set(ids);
@@ -1514,16 +1530,136 @@ async function personajesDe(grupo: unknown, conFotos = true) {
     } else juntos.push({ nombre: String(x.name).slice(0, 80), claves, gs: new Set(gs), alias: [`igdb:${x.id}`], foto: x.mug_shot?.image_id ?? null, descripcion: x.description ?? null });
   }
   for (const x of juntos) x.prota = x.claves.some((k: string) => protas.has(k));
-  juntos.sort((a, b) => Number(b.prota) - Number(a.prota) || b.gs.size - a.gs.size || Number(!!b.foto) - Number(!!a.foto) || a.nombre.localeCompare(b.nombre));
-  const filas = juntos.slice(0, 250).map((x, i) => ({
-    nombre: x.nombre, alias: [...x.claves, ...x.alias], orden: i, protagonista: x.prota,
+  // Dos formas del mismo nombre: iguales, o una contiene a la otra entera ("Ezio Auditore" y "Ezio Auditore da Firenze").
+  const mismo = (a: string[], b: string[]) => a.some((x) => b.some((y) => { if (x === y) return true; const p = fandom.fuertes(x), q = fandom.fuertes(y); const [m, g] = p.length <= q.length ? [p, q] : [q, p]; return m.length >= 2 && m.every((w) => g.includes(w)); }));
+  const deWd = (claves: string[]) => wd.find((w) => [w.en, w.es, ...w.alias].some((n) => n && claves.includes(norm(n))));
+  for (const { p, pos, juego } of deJuego) {
+    const limpio = p.titulo.replace(/\s*\([^)]*\)$/, "");
+    const claves = [norm(limpio), ...(deWd([norm(limpio)]) ? [deWd([norm(limpio)])!.en, deWd([norm(limpio)])!.es].filter(Boolean).map((x) => norm(x!)) : [])];
+    let x = juntos.find((y) => y.claves.some((k: string) => claves.includes(k))) ?? juntos.find((y) => mismo(y.claves, claves));
+    if (!x) { x = { nombre: limpio.slice(0, 80), claves: [], gs: new Set(), alias: [], foto: null, descripcion: null, prota: false }; juntos.push(x); }
+    for (const k of claves) if (!x.claves.includes(k)) x.claves.push(k);
+    x.alias.push(`fandom:${p.host}/${p.titulo}`);
+    x.gs.add(Number(juego));
+    x.pos = Math.min(x.pos ?? 99, pos);
+    x.wiki ??= { host: p.host, titulo: p.titulo };
+    if (p.url && !x.fandom) x.fandom = p;
+    x.prota ||= p.prota || pos === 0;
+  }
+  for (const x of juntos) { const w = deWd(x.claves); x.buscable = w ? [...new Set([w.en, w.es, ...w.alias].filter(Boolean))].slice(0, 24) : []; }
+  juntos.sort((a, b) => Number(b.prota) - Number(a.prota) || Number((b.pos ?? 99) < 99) - Number((a.pos ?? 99) < 99) || b.gs.size - a.gs.size || Number(!!b.foto) - Number(!!a.foto) || a.nombre.localeCompare(b.nombre));
+  const filas = juntos.slice(0, 320).map((x, i) => ({
+    nombre: x.nombre, alias: [...new Set([...x.claves, ...x.alias])], orden: i, protagonista: x.prota, buscable: x.buscable, wiki: x.wiki ?? null,
     descripcion: x.descripcion ? String(x.descripcion).replace(/\s+/g, " ").slice(0, 260) : null,
     juegos: [...x.gs].map((g) => ({ id: g, nombre: nombreJuego.get(g) })).filter((g) => g.nombre).slice(0, 12),
-    foto_auto: x.foto ? `igdb:${x.foto}` : null, foto_tipo: x.foto ? "igdb" : null,
+    foto_auto: x.fandom ? `fandom:${x.fandom.url}` : x.foto ? `igdb:${x.foto}` : null, foto_tipo: x.fandom ? "fandom" : x.foto ? "igdb" : null,
+    encuadre: x.fandom ? encuadreDe(x.fandom.w, x.fandom.h) : null,
   }));
   const guardados = await guardarPersonajes(id, "cvj", nombre, filas);
   const fotos = conFotos && c ? await fotosDeGrupo(id, c) : 0;
   return { guardados, fotos, protagonistas: filas.filter((x) => x.protagonista).length, wikis: c?.wikis ?? [] };
+}
+
+/** Los juegos que el grupo tiene en la saga (sin ediciones repetidas). */
+async function nombresPropios(grupo: string, ids: number[]): Promise<{ id: number; nombre: string }[]> {
+  let lista = ids;
+  if (grupo[0] === "g") {
+    const { data } = await sb.from("sagas_juegos").select("juego_id").eq("saga_id", grupo.slice(1)).eq("excluido", false);
+    lista = (data ?? []).map((x: Obj) => Number(x.juego_id));
+  }
+  const { data } = await sb.from("juegos").select("igdb_id, nombre, anio").in("igdb_id", lista.slice(0, 80)).order("anio");
+  const vistos = new Set<string>();
+  return (data ?? []).filter((j: Obj) => { const k = fandom.norm(j.nombre); if (vistos.has(k)) return false; vistos.add(k); return true; }).map((j: Obj) => ({ id: Number(j.igdb_id), nombre: j.nombre })).slice(0, 32);
+}
+
+// --- Buscar en vivo en todas las fuentes -----------------------------------------
+async function buscarPersonaje(c: Obj) {
+  const grupo = String(c.grupo ?? "");
+  const q = String(c.texto ?? "").replace(/["\\;|]/g, " ").replace(/\s+/g, " ").trim().slice(0, 60);
+  if (q.length < 2) return { ya: [], igdb: [], fandom: [], es: [] };
+  const { ids, nombre } = await juegosDeGrupo(grupo);
+  let { data: g } = await sb.from("se_grupos").select("wikis, wikis_es, wikidata").eq("id", grupo).maybeSingle();
+  if (!g?.wikis) {
+    await sb.from("se_grupos").upsert({ id: grupo, ambito: "cvj", nombre }, { onConflict: "id" });
+    const w = await wikisDe(grupo, nombre, ids.length ? await fichasDe(ids) : []);
+    g = { wikis: w, wikis_es: g?.wikis_es ?? null, wikidata: g?.wikidata ?? null };
+  }
+  const { data: hay } = await sb.from("se_personajes").select("id, nombre, alias, buscable, oculto").eq("grupo", grupo);
+  // Sus otros nombres: los de Wikidata de la saga o, si no, en vivo.
+  let wd: Obj[] = (g!.wikidata ?? []).map((w: Obj) => ({ ...w, n: Math.max(...[w.en, w.es, ...(w.alias ?? [])].filter(Boolean).map((n: string) => fandom.encaje(q, n))) })).filter((w: Obj) => w.n >= 0.6).sort((a: Obj, b: Obj) => b.n - a.n).slice(0, 3);
+  if (!wd.length) wd = await wikidata.buscar(q, fandom.fuertes(nombre).slice(0, 2));
+  const textos = [...new Set([q, ...wd.flatMap((w) => [w.en, w.es])].filter(Boolean) as string[])].slice(0, 5);
+  const dentro = new Set(ids);
+  const propios = await nombresPropios(grupo, ids);
+  const nombreJ = new Map(propios.map((x) => [x.id, x.nombre]));
+  const [deIgdb, ...deWikis] = await Promise.all([
+    Promise.all(textos.slice(0, 3).map((t) => igdb<Obj[]>("characters", `search "${t.replace(/"/g, "")}"; fields name, mug_shot.image_id, games; limit 25;`).catch(() => [] as Obj[]))).then((l) => l.flat()),
+    ...(g!.wikis ?? []).slice(0, 2).map((h: string) => fandom.buscarEnWiki(h, textos, propios.map((x) => x.nombre)).catch(() => [])),
+    ...(g!.wikis_es ?? []).slice(0, 1).map((h: string) => fandom.buscarEnWiki(h, textos, propios.map((x) => x.nombre)).catch(() => [])),
+  ]);
+  const ya = new Set<string>();
+  const ocultos = new Set<string>();
+  const nombresDe = (x: Obj) => [x.nombre, ...(x.buscable ?? []), ...(x.alias ?? []).filter((a: string) => !/^(igdb|fandom):/.test(a))];
+  for (const x of hay ?? []) if (!x.oculto && Math.max(...nombresDe(x).map((n) => Math.max(...textos.map((t) => fandom.encaje(t, n))))) >= 0.6) ya.add(x.id);
+  // Lo que ya está importado no se ofrece otra vez.
+  const importado = (clave: string, nom: string) => {
+    const x = (hay ?? []).find((y: Obj) => (y.alias ?? []).includes(clave) || nombresDe(y).some((n) => fandom.norm(n) === fandom.norm(nom)));
+    if (x) (x.oculto ? ocultos : ya).add(x.oculto ? fandom.norm(nom) : x.id);
+    return !!x;
+  };
+  const vistos: string[] = [];
+  const nuevo = (nom: string) => { const k = fandom.norm(nom); if (vistos.includes(k)) return false; vistos.push(k); return true; };
+  const limpio = (t: string) => t.replace(/\s*\([^)]*\)$/, "");
+  const en = deWikis.slice(0, Math.min(2, (g!.wikis ?? []).length)).flat() as fandom.Personaje[];
+  const es = deWikis.slice(Math.min(2, (g!.wikis ?? []).length)).flat() as fandom.Personaje[];
+  const pintar = (p: fandom.Personaje) => ({ host: p.host, titulo: p.titulo, nombre: limpio(p.titulo), foto: p.url, encuadre: encuadreDe(p.w, p.h), juegos: p.juegos.slice(0, 3) });
+  const rIgdb = deIgdb.filter((x) => (x.games ?? []).some((j: number) => dentro.has(j)) && Math.max(...textos.map((t) => fandom.encaje(t, x.name))) >= 0.5)
+    .filter((x) => !importado(`igdb:${x.id}`, x.name) && nuevo(x.name)).slice(0, 8)
+    .map((x) => ({ id: x.id, nombre: x.name, foto: x.mug_shot?.image_id ? `igdb:${x.mug_shot.image_id}` : null, juegos: (x.games ?? []).map((j: number) => nombreJ.get(j)).filter(Boolean).slice(0, 3) }));
+  const rEn = en.filter((p) => !importado(`fandom:${p.host}/${p.titulo}`, limpio(p.titulo)) && nuevo(limpio(p.titulo))).slice(0, 10).map(pintar);
+  // En español, solo lo que no es ya uno de los de antes con otro nombre.
+  const otros = (nom: string) => { const a = fandom.fuertes(nom); return [...rEn.map((x) => x.nombre), ...rIgdb.map((x) => x.nombre), ...(hay ?? []).filter((x: Obj) => ya.has(x.id)).map((x: Obj) => x.nombre)].some((n) => { const b = fandom.fuertes(n); const [m, gr] = a.length <= b.length ? [a, b] : [b, a]; return m.length > 0 && m.every((w) => gr.includes(w)); }); };
+  const rEs = es.filter((p) => !importado(`fandom:${p.host}/${p.titulo}`, limpio(p.titulo)) && !otros(limpio(p.titulo)) && nuevo(limpio(p.titulo))).slice(0, 6).map(pintar);
+  return { ya: [...ya], ocultos: ocultos.size, igdb: rIgdb, fandom: rEn, es: rEs };
+}
+
+/** Añadir uno encontrado en una fuente (cualquier usuario). Se vuelve a comprobar en la fuente. */
+async function anadirPersonaje(c: Obj) {
+  const grupo = String(c.grupo ?? "");
+  const { data: u } = await sb.from("usuarios").select("activo").eq("id", String(c.usuario ?? "")).maybeSingle();
+  if (!u?.activo) throw new ErrorPublico("No puedes añadirlo", 403);
+  const { ids } = await juegosDeGrupo(grupo);
+  const { data: hay } = await sb.from("se_personajes").select("id, nombre, alias, buscable, oculto").eq("grupo", grupo);
+  const { data: g } = await sb.from("se_grupos").select("wikis, wikis_es, wikidata").eq("id", grupo).maybeSingle();
+  if (!g) throw new ErrorPublico("Esa saga no existe", 404);
+  const propios = await nombresPropios(grupo, ids);
+  let fila: Obj;
+  if (c.fuente === "igdb") {
+    const [x] = await igdb<Obj[]>("characters", `fields name, description, mug_shot.image_id, games; where id = ${Number(c.id) || 0};`);
+    if (!x || !(x.games ?? []).some((j: number) => ids.includes(j))) throw new ErrorPublico("No es de esta saga", 404);
+    fila = { nombre: String(x.name).slice(0, 80), clave: `igdb:${x.id}`, foto_auto: x.mug_shot?.image_id ? `igdb:${x.mug_shot.image_id}` : null, foto_tipo: x.mug_shot?.image_id ? "igdb" : null, descripcion: x.description?.slice(0, 260) ?? null, juegos: propios.filter((j) => x.games.includes(j.id)).slice(0, 12) };
+  } else {
+    const host = String(c.host ?? "");
+    if (![...(g.wikis ?? []), ...(g.wikis_es ?? [])].includes(host)) throw new ErrorPublico("Esa wiki no es de esta saga", 400);
+    const titulo = String(c.titulo ?? "").slice(0, 120);
+    const p = [...(await fandom.detalles(host, [titulo], propios.map((x) => x.nombre))).values()][0];
+    if (!p) throw new ErrorPublico("Esa página no es de un personaje", 400);
+    fila = { nombre: p.titulo.replace(/\s*\([^)]*\)$/, "").slice(0, 80), clave: `fandom:${p.host}/${p.titulo}`, foto_auto: p.url ? `fandom:${p.url}` : null, foto_tipo: p.url ? "fandom" : null, encuadre: p.url ? encuadreDe(p.w, p.h) : null, wiki: { host: p.host, titulo: p.titulo }, juegos: propios.filter((j) => p.juegos.includes(j.nombre)).slice(0, 12) };
+  }
+  const k = fandom.norm(fila.nombre);
+  const ya = (hay ?? []).find((x: Obj) => (x.alias ?? []).includes(fila.clave) || (x.alias ?? []).includes(k) || fandom.norm(x.nombre) === k);
+  if (ya?.oculto) throw new ErrorPublico("El admin quitó ese personaje", 409);
+  if (ya) return { id: ya.id, nuevo: false };
+  const w = (g.wikidata ?? []).find((x: Obj) => [x.en, x.es, ...(x.alias ?? [])].some((n) => n && fandom.norm(n) === k));
+  const { clave, ...resto } = fila;
+  const { data, error } = await sb.from("se_personajes").insert({
+    grupo, alias: [k, clave], foto_mirada: true, orden: 0, anadido_por: c.usuario,
+    buscable: w ? [...new Set([w.en, w.es, ...(w.alias ?? [])].filter(Boolean))].slice(0, 24) : [], ...resto,
+  }).select("id").single();
+  if (error) throw new Error(error.message);
+  // Sin foto en su fuente: se le busca en Fandom por detrás.
+  if (!fila.foto_auto) { try { await fotosDeGrupo(grupo, await conWikis(grupo)); } catch { /* ya lo hará la tarea */ } }
+  return { id: data.id, nuevo: true };
 }
 
 /** Encuadre de partida: en las verticales, arriba (ahí suele estar la cara). */
@@ -1561,11 +1697,11 @@ async function seFotos(grupo?: unknown) {
   const intentar = async (id: string, f: () => Promise<Obj>) => { try { hecho.push({ id, ...await f() }); } catch (e) { hecho.push({ id, error: (e as Error).message }); } };
   const [{ data: sagas }, { data: grupos }, { data: sueltos }] = await Promise.all([
     sb.from("sagas").select("id").eq("oculta", false).is("fusionada_en", null),
-    sb.from("se_grupos").select("id, personajes_en, wikis_en").eq("ambito", "cvj"),
+    sb.from("se_grupos").select("id, personajes_en, wikis_en, wikis_es").eq("ambito", "cvj"),
     sb.from("se_personajes").select("grupo, se_grupos!inner(ambito)").eq("se_grupos.ambito", "cvj").is("foto", null).is("foto_auto", null).is("wiki_mirado", null).limit(500),
   ]);
   // Sin mirar, o de antes de que hubiera wikis.
-  const listos = new Set((grupos ?? []).filter((g: Obj) => g.personajes_en && g.wikis_en).map((g: Obj) => g.id));
+  const listos = new Set((grupos ?? []).filter((g: Obj) => g.personajes_en && g.wikis_en && g.wikis_es).map((g: Obj) => g.id));
   const pendientes = [...new Set([...(sagas ?? []).map((s: Obj) => `g${s.id}`), ...(grupos ?? []).map((g: Obj) => g.id)])].filter((id) => !listos.has(id));
   for (const id of pendientes) { if (!queda()) break; await intentar(id, () => personajesDe(id)); }
   const conFalta = [...new Set((sueltos ?? []).map((x: Obj) => x.grupo))].filter((id) => listos.has(id));
@@ -1698,6 +1834,10 @@ Deno.serve(async (req) => {
         return json(await imagenesPersonaje(cuerpo as Obj));
       case "wiki_personajes":
         return json(await wikiPersonajes(cuerpo.grupo));
+      case "buscar_personaje":
+        return json(await buscarPersonaje(cuerpo as Obj));
+      case "anadir_personaje":
+        return json(await anadirPersonaje(cuerpo as Obj));
       case "candidatas_fotos":
         return json(await candidatasFotos(cuerpo.grupo));
       case "se_fotos":

@@ -475,17 +475,21 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   const { data: hay, error: e2 } = await sb.from("se_personajes").select("*").eq("grupo", grupo);
   if (e2) throw new Error(e2.message);
   const usados = new Set<string>();
-  const filas = lista.map((p) => {
-    const ya = (hay ?? []).find((x: Obj) => !usados.has(x.id) && (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+  // Creado a mano por el admin (no viene de la fuente): no se toca.
+  const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => a.startsWith("igdb:"));
+  const filas = lista.flatMap((p) => {
+    const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+    const ya = iguales.find((x: Obj) => !usados.has(x.id));
+    if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
     // Un fotograma ya encontrado no se cambia por la foto del actor.
-    const foto: Obj = ya?.foto_tipo === "fotograma" ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
-    return {
+    const foto: Obj = ya?.foto_tipo === "fotograma" || ya?.encuadre ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    return [{
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
       foto_auto: p.foto_auto ?? null, foto_tipo: p.foto_tipo ?? null, foto_mirada: p.foto_mirada ?? false, manual: ya?.manual ?? false, ...foto,
       encuadre: ya && (ya.foto || ya.foto_auto === (foto.foto_auto ?? p.foto_auto ?? null)) ? ya.encuadre : null, // de otra foto ya no vale
-    };
+    }];
   });
   for (let i = 0; i < filas.length; i += 100) {
     const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
@@ -493,7 +497,7 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   }
   // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
   const van = new Set(filas.map((f) => f.id));
-  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto).map((x: Obj) => x.id);
+  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto).map((x: Obj) => x.id);
   if (sobran.length) {
     const [{ data: a }, { data: b }] = await Promise.all([
       sb.from("se_asignaciones").select("personaje_id").eq("grupo", grupo),

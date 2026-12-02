@@ -1394,16 +1394,20 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   const { data: hay, error: e2 } = await sb.from("se_personajes").select("*").eq("grupo", grupo);
   if (e2) throw new Error(e2.message);
   const usados = new Set<string>();
-  const filas = lista.map((p) => {
-    const ya = (hay ?? []).find((x: Obj) => !usados.has(x.id) && (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+  // Creado a mano por el admin (no viene de la fuente): no se toca.
+  const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => a.startsWith("igdb:"));
+  const filas = lista.flatMap((p) => {
+    const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+    const ya = iguales.find((x: Obj) => !usados.has(x.id));
+    if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
     // La foto que ya tenía (de IGDB o de Fandom) se queda; si no, la de IGDB.
     const auto = ya?.foto_auto ?? p.foto_auto ?? null;
-    return {
+    return [{
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       orden: p.orden, foto_auto: auto, foto_tipo: ya?.foto_auto ? ya.foto_tipo : p.foto_tipo ?? null, foto_mirada: true, manual: ya?.manual ?? false,
       protagonista: p.protagonista ?? false, descripcion: ya?.descripcion ?? p.descripcion ?? null, juegos: p.juegos ?? [],
-    };
+    }];
   });
   for (let i = 0; i < filas.length; i += 100) {
     const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
@@ -1411,7 +1415,7 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   }
   // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
   const van = new Set(filas.map((f) => f.id));
-  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto).map((x: Obj) => x.id);
+  const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto).map((x: Obj) => x.id);
   if (sobran.length) {
     const [{ data: a }, { data: b }] = await Promise.all([
       sb.from("se_asignaciones").select("personaje_id").eq("grupo", grupo),
@@ -1610,7 +1614,7 @@ async function wikiPersonajes(grupo: unknown) {
 async function candidatasFotos(grupo: unknown) {
   const id = String(grupo);
   const c = await conWikis(id);
-  const { data } = await sb.from("se_personajes").select("id, nombre, alias").eq("grupo", id).is("foto", null).is("foto_auto", null).order("orden").limit(80);
+  const { data } = await sb.from("se_personajes").select("id, nombre, alias").eq("grupo", id).is("foto", null).is("foto_auto", null).eq("oculto", false).order("orden").limit(80);
   const lista = data ?? [];
   const firmes = await fandom.emparejar(c.wikis, lista.map((p: Obj) => ({ id: p.id, nombres: fandom.variantes(p.nombre) })), new Map([...c.deWiki].map(([h, x]) => [h, x.todos])));
   const salida: Obj[] = [];

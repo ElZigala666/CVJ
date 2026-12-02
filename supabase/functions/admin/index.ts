@@ -30,6 +30,8 @@
 // "Soy ese" (migración 061):
 //   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null, "encuadre"?: {x, y, zoom} }
 //   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
+//   { "accion": "se_eliminar", "personaje_id" } · { "se_fusionar", "queda", "sobra", "foto_de" } ·
+//   { "se_recuperar", "grupo" } (los ocultos) · { "se_distintos", "grupo", "pareja": "id|id" }
 // El WhatsApp del Dictador (migración 043, privado: solo sale en las páginas de enlace):
 //   { "accion": "whatsapp", "admin_id" }                → { numero }
 //   { "accion": "whatsapp", "admin_id", "numero": "" }  guardar (vacío = quitarlo)
@@ -239,11 +241,37 @@ async function sePersonaje(c: Record<string, unknown>): Promise<{ ok: true; id: 
   if (error) throw new ErrorAdmin("bd", "No se ha podido crear: " + error.message, 500);
   return { ok: true, id: data.id };
 }
+const esUuid = (v: unknown) => UUID.test(String(v ?? ""));
+async function seGestion(c: Record<string, unknown>) {
+  const llamar = async (f: string, p: Record<string, unknown>) => {
+    const { data, error } = await sb.rpc(f, p);
+    if (error) throw new ErrorAdmin("bd", error.message, 400);
+    return data;
+  };
+  if (c.accion === "se_eliminar") {
+    if (!esUuid(c.personaje_id)) throw new ErrorAdmin("parametros", "Ese personaje no existe.", 404);
+    await llamar("se_eliminar_personaje", { p_admin: c.admin_id, p_personaje: c.personaje_id });
+  } else if (c.accion === "se_fusionar") {
+    if (!esUuid(c.queda) || !esUuid(c.sobra)) throw new ErrorAdmin("parametros", "Elige dos personajes.");
+    await llamar("se_fusionar_personajes", { p_admin: c.admin_id, p_queda: c.queda, p_sobra: c.sobra, p_foto_de: esUuid(c.foto_de) ? c.foto_de : c.queda });
+  } else if (c.accion === "se_recuperar") {
+    return { ok: true, n: await llamar("se_recuperar_ocultos", { p_grupo: String(c.grupo ?? "") }) };
+  } else {
+    // "No son el mismo": no se vuelve a sugerir.
+    const pareja = String(c.pareja ?? "");
+    if (!/^[0-9a-f-]{36}\|[0-9a-f-]{36}$/.test(pareja)) throw new ErrorAdmin("parametros", "Pareja no válida.");
+    const { data: g } = await sb.from("se_grupos").select("distintos").eq("id", String(c.grupo ?? "")).maybeSingle();
+    if (!g) throw new ErrorAdmin("parametros", "Esa saga no existe.", 404);
+    const { error } = await sb.from("se_grupos").update({ distintos: [...new Set([...(g.distintos ?? []), pareja])].slice(-500) }).eq("id", c.grupo);
+    if (error) throw new ErrorAdmin("bd", error.message, 500);
+  }
+  return { ok: true };
+}
 async function seSolicitud(c: Record<string, unknown>) {
   if (!UUID.test(String(c.solicitud_id ?? ""))) throw new ErrorAdmin("parametros", "Esa solicitud no existe.", 404);
   const { data: s } = await sb.from("se_solicitudes").select("*").eq("id", c.solicitud_id).maybeSingle();
   if (!s || s.estado !== "pendiente") throw new ErrorAdmin("resuelta", "Esa solicitud ya está resuelta.");
-  if (c.aprobar === true) {
+  if (c.aprobar === true && s.tipo !== "segundo") {
     await sePersonaje({ personaje_id: s.tipo === "foto" ? s.personaje_id : undefined, grupo: s.grupo, nombre: c.nombre ?? (s.tipo === "crear" ? s.nombre : undefined), foto: c.foto, encuadre: c.encuadre });
   }
   const { error } = await sb.rpc("se_resolver_solicitud", { p_admin: c.admin_id, p_id: s.id, p_aprueba: c.aprobar === true });
@@ -272,6 +300,7 @@ Deno.serve(async (req) => {
       case "apelacion_aceptar": return json(await apelacion("aceptar", c));
       case "apelacion_rechazar": return json(await apelacion("rechazar", c));
       case "se_personaje": return json(await sePersonaje(c));
+      case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": return json(await seGestion(c));
       case "se_solicitud": return json(await seSolicitud(c));
       case "whatsapp": return json(await whatsapp(c));
       default: return json({ ok: false, codigo: "parametros", error: "Acción desconocida" }, 400);

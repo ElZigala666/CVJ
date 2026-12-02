@@ -235,7 +235,7 @@ async function sePersonaje(c: Record<string, unknown>): Promise<{ ok: true; id: 
   }
   if (!cambios.nombre) throw new ErrorAdmin("nombre", "Escribe un nombre.");
   const { data, error } = await sb.from("se_personajes")
-    .insert({ ...cambios, grupo: String(c.grupo ?? ""), manual: true, foto_mirada: true, orden: -1 }).select("id").single();
+    .insert({ ...cambios, alias: [String(cambios.nombre).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim()], grupo: String(c.grupo ?? ""), manual: true, foto_mirada: true, orden: -1 }).select("id").single();
   if (error) throw new ErrorAdmin("bd", "No se ha podido crear: " + error.message, 500);
   return { ok: true, id: data.id };
 }

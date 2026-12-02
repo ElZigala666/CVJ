@@ -13,7 +13,7 @@ import { codigoAleatorio, hashCodigo } from './codigo.js';
 import { botonFoto } from './foto-perfil.js';
 import { logoColumna, logoCuadrado } from './columnas-ui.js';
 import { llamarAdmin } from './admin-api.js';
-import { historia } from './cementerio.js';
+import { aprobarSinCodigo, historia } from './cementerio.js';
 import { textoPadrino } from './propuestas.js';
 import * as soyese from './soyese.js';
 import { bloqueSolicitudes, clicSolicitudes } from './soyese-editar.js';
@@ -294,6 +294,9 @@ export function montarGrupo(cont) {
       const u = datos.usuario(id);
       const causa = cont.querySelector('[data-causa]')?.value.trim() || null;
       hacer.disabled = true;
+      // Si quería volver sin código, lo mismo que "Aprobar y darle código" del cementerio.
+      const sinCodigo = accion === 'readmitir' && datos.reanimacionesSinCodigo().find((x) => x.difunto_id === id);
+      if (sinCodigo) { vista.confirmar = null; await aprobarSinCodigo(sinCodigo, hacer); pintar(); return; }
       const r = await llamarAdmin(accion, { usuario_id: id, ...(causa ? { causa } : {}) });
       vista.confirmar = null;
       if (r.ok) { await datos.refrescar(); aviso(ACCIONES[accion].hecho(u.nombre)); }

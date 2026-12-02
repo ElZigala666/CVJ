@@ -129,6 +129,9 @@ export function refrescar() {
   return cargando;
 }
 
+// Responder un pacto cambia también los avisos de CP.
+window.addEventListener('cvj:soyese', () => { if (cargadoPara) refrescar(); });
+
 /** Lo de este dispositivo (si lo hay) sin esperar a la red. */
 export function iniciar() {
   const uid = usuarioActual()?.id;

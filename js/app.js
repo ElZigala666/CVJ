@@ -8,11 +8,18 @@ import { iniciarApariencia, aplicarApariencia, olvidarApariencia, aparienciaActu
 import { anotarNavegacion, corregirRuta } from './navegacion.js';
 import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
-import * as telon from './cp/telon.js';
-import * as prefsCp from './cp/preferencias.js';
 import { aplicarIcono } from './icono-app.js';
 import './menu-secciones.js';
-import * as barraCp from './cp/barra.js';
+
+// CP, solo al entrar: su telón, sus ajustes y su barra.
+let telon = null;
+let prefsCp = null;
+let barraCp = null;
+const cargarCp = async () => {
+  if (telon) return;
+  const [t, p, b] = await Promise.all([import('./cp/telon.js'), import('./cp/preferencias.js'), import('./cp/barra.js'), import('./cp/app.js')]);
+  telon = t; prefsCp = p; barraCp = b;
+};
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -74,7 +81,6 @@ function cargarSegundoPlano() {
     import('./estimaciones.js').then((m) => m.iniciarEstimaciones());
     import('./insignias.js').then((m) => m.iniciarInsignias());
     for (const r of ['inicio', 'perfil', 'buscar', 'rankings', 'juego']) RUTAS[r]().catch(() => {});
-    if (cfgBarra.conCp()) RUTAS.cp().catch(() => {}); // CP, listo para que el telón no espere
     import('./hoja-valorar.js').catch(() => {});
   }), 1200);
 }
@@ -380,7 +386,7 @@ function marcarCp(dentro) {
   if (dentro === raiz.hasAttribute('data-cp')) return;
   raiz.toggleAttribute('data-cp', dentro);
   if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); prefsCp.aplicar(); }
-  else { prefsCp.quitar(); if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp); }
+  else { prefsCp?.quitar(); if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp); }
   aplicarIcono(); // el de la pestaña: el de CP dentro, el de CVJ fuera
 }
 async function montar(cargar, contexto, conBarra, scroll = 0, retraso = 0) {
@@ -472,6 +478,16 @@ function navegar() {
   }
 
   iniciarDatos();
+  // La primera vez que se entra en CP se descarga lo suyo (después, al momento).
+  if (!telon && /^#cp(\/|$)/.test(location.hash)) {
+    const pedido = location.hash;
+    cargarCp().then(() => { if (location.hash === pedido) navegar(); }, () => {
+      import('./ui.js').then((m) => m.aviso('No se ha podido abrir CP. Revisa la conexión.'));
+      if (location.hash !== pedido) return;
+      if (montada?.ruta) history.back(); else location.hash = '#inicio';
+    });
+    return;
+  }
   const scroll = anotarNavegacion();
   const { ruta, params } = leerRuta();
   if (ruta !== 'juego') import('./galeria.js').then((m) => { if (!m.esFicha(location.hash)) m.olvidarGaleria(); });

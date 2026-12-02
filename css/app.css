@@ -4488,3 +4488,16 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .menu-secciones > :active { background: var(--superficie-2); }
 .hoja-superior .menu-secciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .hoja-superior .menu-secciones > * { min-height: 76px; padding: 8px 4px; flex-direction: column; justify-content: center; gap: 6px; font-size: 13px; text-align: center; background: var(--superficie); }
+/* Ajustes por secciones, con buscador */
+.ajustes-buscar { display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 14px; border-radius: 14px; background: var(--superficie); border: 1px solid var(--borde); }
+.ajustes-buscar:focus-within { border-color: var(--acento); }
+.ajustes-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font-size: 16px; }
+.ajustes-seccion { border: 1px solid var(--borde); border-radius: 16px; background: var(--superficie); }
+.ajustes-seccion > summary { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 16px; font-weight: 600; cursor: pointer; list-style: none; }
+.ajustes-seccion > summary::-webkit-details-marker { display: none; }
+.ajustes-seccion > summary > span { flex: 1; }
+.ajustes-seccion > summary > svg:last-child { transition: transform .16s; }
+.ajustes-seccion[open] > summary > svg:last-child { transform: rotate(180deg); }
+.ajustes-seccion-cuerpo { display: flex; flex-direction: column; gap: 18px; padding: 4px 16px 16px; }
+.ajustes-seccion-cuerpo > :empty { display: none; }
+.ajustes-seccion .ajustes-salir { width: 100%; }

@@ -60,31 +60,40 @@
 </script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/app.css">
-<link rel="stylesheet" href="css/cp.css">
+<!-- Lo de CP no frena el primer pintado (entrando directo en CP, sí se espera). -->
+<link rel="stylesheet" href="css/cp.css" media="print" onload="this.media='all'">
+<script>if (/^#cp(\/|$)/.test(location.hash)) document.querySelector('link[href="css/cp.css"]').media = 'all';</script>
 <link rel="stylesheet" href="css/escritorio.css" media="(min-width: 768px)">
 <!-- JS de la primera pantalla (Inicio): se descarga en paralelo en vez de ir descubriendo los imports uno a uno.
      El resto de pantallas se cargan al abrirlas. Lista generada con las dependencias de js/app.js y js/pantallas/inicio.js. -->
-<link rel="modulepreload" href="js/acento.js">
+<link rel="modulepreload" href="js/admin-api.js">
 <link rel="modulepreload" href="js/apariencia.js">
 <link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/avisos-boton.js">
+<link rel="modulepreload" href="js/barra.js">
+<link rel="modulepreload" href="js/cementerio.js">
 <link rel="modulepreload" href="js/codigo.js">
 <link rel="modulepreload" href="js/colecciones-ui.js">
-<link rel="modulepreload" href="js/columnas-ui.js">
 <link rel="modulepreload" href="js/config.js">
 <link rel="modulepreload" href="js/datos.js">
 <link rel="modulepreload" href="js/hoja.js">
+<link rel="modulepreload" href="js/icono-app.js">
 <link rel="modulepreload" href="js/icons.js">
 <link rel="modulepreload" href="js/igdb.js">
 <link rel="modulepreload" href="js/instalar.js">
+<link rel="modulepreload" href="js/menu-secciones.js">
 <link rel="modulepreload" href="js/metricas.js">
 <link rel="modulepreload" href="js/navegacion.js">
 <link rel="modulepreload" href="js/notas.js">
 <link rel="modulepreload" href="js/pantallas/inicio.js">
 <link rel="modulepreload" href="js/portadas.js">
+<link rel="modulepreload" href="js/preferencias.js">
 <link rel="modulepreload" href="js/psn-nombres.js">
 <link rel="modulepreload" href="js/psn.js">
 <link rel="modulepreload" href="js/refrescar.js">
+<link rel="modulepreload" href="js/seleccion-texto.js">
 <link rel="modulepreload" href="js/sesion.js">
+<link rel="modulepreload" href="js/social.js">
 <link rel="modulepreload" href="js/supabase.js">
 <link rel="modulepreload" href="js/ui.js">
 <link rel="modulepreload" href="js/xbox.js">

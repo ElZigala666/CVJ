@@ -71,7 +71,8 @@ async function rpc(nombre, cuerpo) {
   if (!r.ok) { const d = await r.json().catch(() => null); throw new Error(d?.message && r.status === 400 ? d.message : 'No se ha podido guardar. Revisa la conexión.'); }
   const dato = await r.json().catch(() => null); // las que no devuelven nada, sin cuerpo
   await cargando;
-  await refrescar();
+  await Promise.all([refrescar(), datos.refrescar()]); // también los avisos
+  window.dispatchEvent(new Event('cvj:soyese')); // CP, los suyos (js/cp/datos.js)
   return dato;
 }
 // modo: 'cambiar' (deja el que tenía) | 'otro' (los dos: lo aprueba el admin). → 'puesto' | 'pedido'

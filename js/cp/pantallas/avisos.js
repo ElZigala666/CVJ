@@ -10,6 +10,7 @@ import * as datos from '../datos.js';
 import { cabecera } from '../piezas.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
+import { resultado } from '../../avisos.js';
 import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
@@ -84,11 +85,9 @@ export function render(el) {
   const yo = usuarioActual();
   // Los nuevos al entrar: se marcan leídos, pero se siguen viendo resaltados en esta visita.
   const nuevos = new Set(datos.avisos().filter((a) => !a.leida).map((a) => a.id));
-  let marcados = false;
   const marcar = () => {
-    if (marcados || el.hidden) return;
+    if (el.hidden || !datos.avisos().some((a) => !a.leida)) return; // también los que llegan estando aquí
     for (const a of datos.avisos()) if (!a.leida) nuevos.add(a.id);
-    marcados = true;
     datos.marcarAvisos(yo.id);
   };
 
@@ -122,7 +121,7 @@ export function render(el) {
                 return `
                   <li data-k="a-${esc(a.id)}"><a class="cp-aviso${nuevo ? ' nuevo' : ''}" href="${esc(destinoAviso(a, yo.id))}">
                     <span class="cp-aviso-icono">${icono(ICONO[a.tipo] ?? 'campana', { tam: 20, color: 'var(--cp-bombilla)', trazo: 'var(--cp-terciopelo)' })}</span>
-                    <span class="cp-aviso-texto"><span>${textoAviso(a, yo.id)}</span>${a.tipo === 'rec' ? respuestaEnAviso('cp', a.datos?.rec_id) : ''}<small>${esc(cuando(a.actualizado_en)[0].toUpperCase() + cuando(a.actualizado_en).slice(1))}</small></span>
+                    <span class="cp-aviso-texto"><span>${textoAviso(a, yo.id)}</span>${resultado(a)}${a.tipo === 'rec' ? respuestaEnAviso('cp', a.datos?.rec_id) : ''}<small>${esc(cuando(a.actualizado_en)[0].toUpperCase() + cuando(a.actualizado_en).slice(1))}</small></span>
                     ${m ? poster(m, { ancho: 40, clase: 'cp-poster-aviso' }) : ''}
                   </a></li>`;
               }).join('')}
@@ -140,7 +139,7 @@ export function render(el) {
   const clic = (e) => {
     const f = e.target.closest('[data-cp-filtro]');
     if (f) { filtro = f.dataset.cpFiltro; pintar(); return; }
-    if (e.target.closest('[data-cp-marcar]')) { marcados = false; marcar(); }
+    if (e.target.closest('[data-cp-marcar]')) marcar();
   };
   el.addEventListener('click', clic);
   pintar();

@@ -7,6 +7,7 @@
 import { icono } from './icons.js';
 import { esc, avatar, aviso, tiempoRelativo } from './ui.js';
 import { abrirHoja } from './hoja.js';
+import * as datosCvj from './datos.js';
 import { usuarioActual } from './sesion.js';
 import { formatearNota } from './notas.js';
 import { enlaceTutorial, tutorialYa } from './tutorial.js';
@@ -227,6 +228,7 @@ function alPulsar(e) {
   b.closest('.hoja [data-rec-fila]')?.remove();
   const si = b.dataset.recResp === 'si';
   Promise.resolve(f.responder(r, si ? 'si' : 'no')).then((ok) => {
+    if (ok) { datosCvj.refrescar(); window.dispatchEvent(new Event('cvj:soyese')); } // sus avisos, al día
     if (ok) aviso(si ? f.alAceptar : `Se lo decimos a ${f.usuario(r.de)?.nombre ?? 'quien te la recomendó'}`);
   });
 }

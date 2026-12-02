@@ -27,7 +27,6 @@ function bloqueApariencia(u) {
   const mini = (id) => `<i style="background:${esc(id === 'imagen' && ap.imagen ? `url('${ap.imagen.url}') center / cover` : FONDOS[id].css(acc))}"></i>`;
   return `
     <section class="ajustes-bloque">
-      <span class="campo-titulo">Apariencia</span>
       <button type="button" class="enlace-fila ajustes-apariencia-fila" data-accion="apariencia">
         <span class="ap-fila-minis">${ap.modo === 'auto' ? mini(ap.dia) + mini(ap.noche) : mini(ap.fondo)}<b style="background:${acc}"></b></span>
         <span class="enlace-fila-texto">Fondo y color<small>${esc(texto)}</small></span>
@@ -64,6 +63,33 @@ function bloqueInstalar(modo, abierto) {
     </section>`;
 }
 
+const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Una sección plegada. claves: otras palabras por las que se encuentra. */
+const seccion = (id, titulo, ic, claves, dentro) => `
+  <details class="ajustes-seccion" data-seccion-aj="${id}" data-claves="${claves}">
+    <summary>${icono(ic, { tam: 20, color: 'var(--acento)', trazo: 'transparent' })}<span>${titulo}</span>${icono('desplegable', { tam: 12, color: 'var(--texto-2)' })}</summary>
+    <div class="ajustes-seccion-cuerpo">${dentro}</div>
+  </details>`;
+
+/** El buscador: se ven (abiertas) las secciones con todas las palabras; sin texto, todas plegadas. */
+function filtrarAjustes(cuerpo, texto) {
+  const palabras = normal(texto).split(/\s+/).filter(Boolean);
+  let hay = false;
+  for (const d of cuerpo.querySelectorAll('[data-seccion-aj]')) {
+    const todo = normal(`${d.dataset.claves} ${d.textContent}`);
+    const si = palabras.every((p) => todo.includes(p));
+    d.hidden = !si;
+    d.open = si && palabras.length > 0;
+    hay ||= si;
+    // Dentro, solo los bloques que lo contienen (si no lo lleva el título o las claves).
+    const suyos = [...d.querySelector('.ajustes-seccion-cuerpo').children];
+    const conTexto = suyos.filter((b) => palabras.every((p) => normal(b.textContent).includes(p)));
+    for (const b of suyos) b.hidden = palabras.length > 0 && conTexto.length > 0 && !conTexto.includes(b);
+  }
+  cuerpo.querySelector('[data-ref="nada"]').hidden = hay;
+}
+
 /** Abre la hoja de Ajustes. alSalir: cierra la sesión (lo pasa app.js). */
 export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas = false, cp = false } = {}) {
   let pasosAbiertos = false;
@@ -71,46 +97,49 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
     titulo: 'Ajustes',
     html: `
       <div class="ajustes">
-        <div data-ref="foto"></div>
-        <div data-ref="apariencia"></div>
-        <section class="ajustes-bloque">
-          <span class="campo-titulo">Icono de la app</span>
-          <button type="button" class="enlace-fila" data-accion="icono-app">
-            <img class="icono-app-mini" src="${imagenIcono(iconoElegido())}" alt="" width="32" height="32">
-            <span class="enlace-fila-texto">${esc(nombreIcono(iconoElegido()))}<small>El de la pestaña y el de instalar</small></span>
-            ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
-          </button>
-        </section>
-        <div data-ref="vista-tiers"></div>
-        <section class="ajustes-bloque">
-          <span class="campo-titulo">Barra de navegación</span>
+        <label class="ajustes-buscar">${icono('buscar', { tam: 18, color: 'var(--texto-2)' })}<input type="search" data-ajustes-buscar placeholder="Buscar en Ajustes" autocomplete="off" aria-label="Buscar en Ajustes"></label>
+        <p class="ajustes-nota" data-ref="nada" hidden>Nada con ese nombre.</p>
+        ${seccion('cuenta', 'Cuenta', 'perfil', 'foto de perfil avatar instalar app cerrar sesion salir biblioteca probados estimar horas', `
+          <div data-ref="foto"></div>
+          <div data-ref="biblioteca"></div>
+          <div data-ref="instalar"></div>
+          <div><button type="button" class="boton-secundario neutro ajustes-salir" data-accion="salir">Cerrar sesión en este dispositivo</button></div>`)}
+        ${seccion('apariencia', 'Apariencia', 'imagen', 'fondo color acento tema oscuro claro icono de la app tier list compacta completa', `
+          <div data-ref="apariencia"></div>
+          <section class="ajustes-bloque">
+            <span class="campo-titulo">Icono de la app</span>
+            <button type="button" class="enlace-fila" data-accion="icono-app">
+              <img class="icono-app-mini" src="${imagenIcono(iconoElegido())}" alt="" width="32" height="32">
+              <span class="enlace-fila-texto">${esc(nombreIcono(iconoElegido()))}<small>El de la pestaña y el de instalar</small></span>
+              ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
+            </button>
+          </section>
+          <div data-ref="vista-tiers"></div>`)}
+        ${seccion('plataformas', 'Plataformas', 'jugando', 'playstation psn xbox steam conectar sincronizar cuentas horas trofeos', `
+          <div class="ajustes-plataformas" id="ajustes-plataformas" data-ref="plataformas"></div>`)}
+        ${seccion('barra', 'Barra de navegación', 'inicio', 'pestanas movil ordenar al abrir la app', `
           <button type="button" class="enlace-fila" data-accion="barra-nav">
             ${icono('inicio', { tam: 20, color: 'var(--acento)', trazo: 'var(--superficie)' })}
             <span class="enlace-fila-texto">Pestañas del móvil<small>Elige y ordena las de la barra de abajo</small></span>
             ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
-          </button>
-        </section>
-        <div data-ref="cp"></div>
-        <div data-ref="avisos"></div>
-        <section class="ajustes-bloque ajustes-plataformas" id="ajustes-plataformas">
-          <span class="campo-titulo">Plataformas</span>
-          <div data-ref="plataformas"></div>
-        </section>
-        <div data-ref="biblioteca"></div>
-        <div data-ref="grupo"></div>
-        <div data-ref="instalar"></div>
-        <section class="ajustes-bloque ajustes-creditos" id="ajustes-creditos">
-          <span class="campo-titulo">Créditos</span>
-          <div class="creditos-tmdb">
-            ${LOGO_TMDB}
-            <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
-          </div>
-          <p class="ajustes-nota">Las películas y series de CP (pósters, fondos, fichas) vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>. Los juegos, de <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</p>
-        </section>
-        <button type="button" class="boton-secundario neutro ajustes-salir" data-accion="salir">Cerrar sesión en este móvil</button>
-        <p class="ajustes-version">CVJ · versión ${esc(VERSION_CORTA)}</p>
+          </button>`)}
+        ${seccion('avisos', 'Notificaciones', 'aviso', 'avisos mientras no estabas resumen', '<div data-ref="avisos"></div>')}
+        ${seccion('cp', 'CP', 'cp', 'peliculas series criticas cine activar', '<div data-ref="cp"></div>')}
+        ${datos.usuario(usuarioActual()?.id)?.es_admin ? seccion('admin', 'Admin', 'sello', 'gestionar grupo personas codigo expulsar apelaciones eventos columnas whatsapp solicitudes anadir', '<div data-ref="grupo"></div>') : '<div data-ref="grupo" hidden></div>'}
+        ${seccion('acerca', 'Acerca de', 'logo', 'creditos tmdb igdb version', `
+          <section class="ajustes-bloque ajustes-creditos" id="ajustes-creditos">
+            <div class="creditos-tmdb">
+              ${LOGO_TMDB}
+              <p>This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+            </div>
+            <p class="ajustes-nota">Las películas y series de CP (pósters, fondos, fichas) vienen de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">The Movie Database (TMDB)</a>. Los juegos, de <a href="https://www.igdb.com/" target="_blank" rel="noopener">IGDB</a>.</p>
+          </section>
+          <p class="ajustes-version">CVJ · versión ${esc(VERSION_CORTA)}</p>`)}
       </div>`,
     alMontar(cuerpo, cerrar) {
+      cuerpo.querySelector('[data-ajustes-buscar]').addEventListener('input', (e) => filtrarAjustes(cuerpo, e.target.value));
+      const abrirla = cp ? 'cp' : psn || steam || plataformas ? 'plataformas' : null;
+      if (abrirla) cuerpo.querySelector(`[data-seccion-aj="${abrirla}"]`).open = true;
       const pintarInstalar = () => {
         cuerpo.querySelector('[data-ref="instalar"]').innerHTML = bloqueInstalar(modoInstalacion(), pasosAbiertos);
       };
@@ -197,7 +226,6 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         if (!u || !('cp_activo' in u)) { cont.innerHTML = ''; return; }
         pintarHtml(cont, `
           <section class="ajustes-bloque ajustes-cp" id="ajustes-cp">
-            <span class="campo-titulo">CP</span>
             <label class="interruptor">
               <input type="checkbox" data-cp-activo${u.cp_activo ? ' checked' : ''}>
               <span class="interruptor-texto"><strong>Activar CP</strong></span>
@@ -206,7 +234,7 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
               <summary>¿Qué es esto?</summary>
               <p>CP son las Críticas de Películas: un rincón aparte para valorar películas y series con el grupo, con su cartelera, sus listas y su tier list. No se mezcla con nada de CVJ, y quien no lo activa no lo ve en ningún sitio.</p>
             </details>
-            ${u.cp_activo ? '<button type="button" class="enlace-fila" data-accion="entrar-cp">' + icono('cp', { tam: 20, color: 'var(--acento)' }) + '<span class="enlace-fila-texto">Entrar en CP<small>También desde tu perfil</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button>' : ''}
+            ${u.cp_activo ? '<button type="button" class="enlace-fila" data-accion="entrar-cp">' + icono('cp', { tam: 20, color: 'var(--acento)' }) + '<span class="enlace-fila-texto">Entrar en CP<small>También desde tu perfil</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button><button type="button" class="enlace-fila" data-accion="ajustes-cp">' + icono('ajustes', { tam: 20, color: 'var(--acento)' }) + '<span class="enlace-fila-texto">Ajustes de CP<small>Su sala, su barra y su cartelera</small></span>' + icono('adelante', { tam: 18, color: 'var(--texto-2)' }) + '</button>' : ''}
           </section>`);
       };
       pintarCp();
@@ -215,9 +243,8 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         if (!c) return;
         const yo = usuarioActual();
         if (!yo) return;
-        datos.actualizarUsuario(yo.id, { cp_activo: c.checked }, aviso, 'No se ha podido guardar. Se ha deshecho el cambio.');
+        datos.actualizarUsuario(yo.id, { cp_activo: c.checked }, aviso, 'No se ha podido guardar. Se ha deshecho el cambio.').then((ok) => { if (ok) aviso(c.checked ? 'CP activado' : 'CP desactivado'); });
         window.dispatchEvent(new Event('cvj:barra'));
-        aviso(c.checked ? 'CP activado' : 'CP desactivado');
       });
       const quitarFoto = datos.suscribir(() => { pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); pintarCp(); });
       // PlayStation (se quita la suscripción al cerrar la hoja).
@@ -247,6 +274,9 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         } else if (b.dataset.accion === 'barra-nav') {
           cerrar(true);
           setTimeout(() => import('./ajustes-barra.js').then((m) => m.abrirBarra()), 220);
+        } else if (b.dataset.accion === 'ajustes-cp') {
+          cerrar(true);
+          setTimeout(() => import('./cp/ajustes.js').then((m) => m.abrirAjustesCp()), 220);
         } else if (b.dataset.accion === 'entrar-cp') {
           cerrar(true);
           location.hash = '#cp';

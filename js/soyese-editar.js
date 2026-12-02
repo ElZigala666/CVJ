@@ -229,7 +229,10 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
   });
 }
 
-const trasCambiar = async (grupo) => { await se.refrescarTodo(grupo); };
+const trasCambiar = async (grupo) => {
+  await Promise.all([se.refrescarTodo(grupo), datos.refrescar()]);
+  window.dispatchEvent(new Event('cvj:soyese'));
+};
 async function porAdmin(accion, extra, hecho, grupo) {
   const r = await llamarAdmin(accion, extra);
   if (!r.ok) { aviso(r.error ?? 'No se ha podido guardar'); return false; }

@@ -19,7 +19,7 @@ import { cuentasDe } from '../cuentas-ui.js';
 import { abrirValorar } from '../hoja-valorar.js';
 import { textoHoras } from '../metricas.js';
 import { volver } from '../navegacion.js';
-import { abrirAjustes } from '../ajustes.js';
+const abrirAjustes = (...a) => import('../ajustes.js').then((m) => m.abrirAjustes(...a));
 import { abrirMenuJuego, abrirMenuColeccion } from '../menu-juego.js';
 import { logoColumna } from '../columnas-ui.js';
 import { entrarSeleccion } from '../seleccion.js';
@@ -30,7 +30,13 @@ import { htmlTiers, htmlEstadisticas, htmlColumna, clicEstadisticas, clicTiers, 
 import '../recomendaciones.js';
 import * as soyese from '../soyese.js';
 import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../recomendar.js';
-import { puertaCp } from '../cp/puerta.js';
+let puertaCp = () => ''; // se descarga solo si tengo CP activado
+let pidiendoPuerta = false;
+function pedirPuerta(yoId) {
+  if (pidiendoPuerta || !datos.usuario(yoId)?.cp_activo) return;
+  pidiendoPuerta = true;
+  import('../cp/puerta.js').then((m) => { puertaCp = m.puertaCp; datos.repintar(); }, () => { pidiendoPuerta = false; });
+}
 
 // Pestañas del perfil (la de Columna, solo si tiene). La última elegida se recuerda aquí.
 const PESTANAS_PERFIL = [
@@ -232,7 +238,7 @@ function renderPerfil(el, id, alSalir, pedida = null) {
             </div>` : ''}
           <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
           ${soyese.htmlVitrina(id, 'cvj', (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`)}
-          ${puertaCp(u, esMio)}
+          ${pedirPuerta(usuarioActual()?.id) ?? ''}${puertaCp(u, esMio)}
           ${esMio && conPerfil && (mia.bio || mia.estado || mia.plataforma) ? '<button type="button" class="enlace-discreto perfil-editar-enlace" data-accion="editar-perfil">Editar perfil</button>' : ''}
         </div>
 

@@ -18,6 +18,7 @@ import './recomendaciones.js';
 import * as soyese from './soyese.js';
 import { revisarNovedades } from './novedades.js';
 import { respuestaEnAviso } from './recomendar.js';
+import { misAvisos as mias, sinLeer, botonCabecera } from './avisos-boton.js';
 import { definicion, medalla, NIVELES, NOMBRE_NIVEL } from './insignias.js';
 
 const DIA = 86400000;
@@ -51,11 +52,7 @@ const ICONO = {
   evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
 };
 
-const mias = () => {
-  const yo = usuarioActual()?.id;
-  return datos.notificaciones().filter((n) => n.usuario_id === yo);
-};
-export const sinLeer = () => mias().filter((n) => !n.leida).length;
+export { sinLeer, botonCabecera };
 
 // ---------------------------------------------------------------------------
 // Textos
@@ -213,15 +210,15 @@ export function describir(n) {
       break;
     }
     case 'muerte': titulo = `${b(sujeto?.nombre ?? 'Alguien')} ha muerto${d.exorcismo ? ' (exorcizado)' : ''}`; extra = d.causa ? `Causa: ${esc(d.causa)}` : 'El Dictador no da explicaciones.'; break;
-    case 'reanimacion': titulo = `${b(quienes(A))} intenta reanimar a ${b(sujeto?.nombre ?? 'alguien')}`; extra = 'Intentando contactar con el más allá…'; break;
-    case 'reanimacion_respondida': titulo = `${b(sujeto?.nombre ?? 'Alguien')} ha respondido a la llamada`; extra = 'Si nadie lo veta, vuelve en 12 horas.'; break;
-    case 'reanimacion_sin_codigo': titulo = `${b(sujeto?.nombre ?? 'Alguien')} quiere volver, sin código`; extra = 'Solo vuelve si lo apruebas (con un código nuevo).'; break;
+    case 'reanimacion': titulo = `${b(quienes(A))} intenta reanimar a ${b(sujeto?.nombre ?? 'alguien')}`; extra = d.resuelto ? '' : 'Intentando contactar con el más allá…'; break;
+    case 'reanimacion_respondida': titulo = `${b(sujeto?.nombre ?? 'Alguien')} ha respondido a la llamada`; extra = d.resuelto ? '' : 'Si nadie lo veta, vuelve en 12 horas.'; break;
+    case 'reanimacion_sin_codigo': titulo = `${b(sujeto?.nombre ?? 'Alguien')} quiere volver, sin código`; extra = d.resuelto ? '' : 'Solo vuelve si lo apruebas (con un código nuevo).'; break;
     case 'reanimacion_caducada': titulo = `${b(sujeto?.nombre ?? 'Alguien')} no respondió a la llamada`; extra = 'Sigue bajo tierra.'; break;
     case 'propuesta_lista': titulo = `${b(d.nombre ?? 'Tu candidato')} ha aceptado tu propuesta`; extra = 'Ya se puede votar.'; break;
     case 'propuesta_caducada': titulo = `${b(d.nombre ?? 'Tu candidato')} no aceptó a tiempo`; extra = 'La propuesta ha caducado.'; break;
     case 'vuelta': titulo = `${b(sujeto?.nombre ?? 'Alguien')} ha vuelto ${d.apelacion ? 'tras apelar' : 'de entre los muertos'}`; break;
-    case 'reanimacion_pronto': titulo = `${b(sujeto?.nombre ?? 'Alguien')} vuelve en menos de 2 horas`; extra = 'Si no lo vetas, vuelve solo.'; break;
-    case 'propuesta': titulo = `${b(quienes(A))} propone a ${b(d.nombre ?? 'alguien')}`; extra = n.leida ? '' : 'Falta tu voto.'; break;
+    case 'reanimacion_pronto': titulo = `${b(sujeto?.nombre ?? 'Alguien')} vuelve en menos de 2 horas`; extra = d.resuelto ? '' : 'Si no lo vetas, vuelve solo.'; break;
+    case 'propuesta': titulo = `${b(quienes(A))} propone a ${b(d.nombre ?? 'alguien')}`; extra = d.resuelto || datos.votosDe(d.propuesta_id).some((v) => v.usuario_id === n.usuario_id) ? '' : 'Falta tu voto.'; break;
     case 'propuesta_apoyo': titulo = `${b(d.nombre ?? 'Una propuesta')} tiene mucho apoyo`; extra = `${d.favor ?? 0} a favor, ${d.contra ?? 0} en contra.`; break;
     case 'apelacion': titulo = `${b(sujeto?.nombre ?? 'Alguien')} apela desde el más allá`; extra = d.exorcizado ? 'Está exorcizado.' : ''; break;
     case 'completo': titulo = `${b(quienes(A))} ${ha(A)} completado ${b(juego?.nombre ?? (d.coleccion_id ? datos.coleccion(d.coleccion_id)?.nombre : '') ?? 'un juego')}`; extra = d.tambien ? 'Tú también lo has jugado.' : ''; break;
@@ -258,6 +255,8 @@ function visual(n, tam = 40) {
 // Pacto o recomendación de CP a quien no lo tiene activado (la única excepción a la separación).
 // Van dentro del enlace de la fila: son <span role="button"> con su delegado.
 function botonesCp(n) {
+  if (n.datos?.resuelto) return '';
+  if (n.datos?.descartada) return '<span class="rec-hecho">Descartado</span>';
   const on = datos.usuario(n.usuario_id)?.cp_activo;
   const bot = (que, t, clase) => `<span role="button" tabindex="0" class="rec-boton ${clase}" data-cp-invita="${que}" data-id="${esc(n.id)}">${t}</span>`;
   return `<span class="rec-botones">${bot('ver', on ? 'Ver' : 'Activar CP y ver', 'si')}${bot('no', 'Descartar', 'no')}</span>`;
@@ -306,6 +305,21 @@ async function alDeshacer(e) {
 document.addEventListener('click', alDeshacer, true);
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-se-deshacer]')) alDeshacer(e); }, true);
 
+// Cómo ha quedado lo que se responde (datos.resuelto lo pone el servidor: migración 069).
+const RESUELTO = {
+  se_propuesta: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste' },
+  cp_invita: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste', si: 'Dijiste que la verías', no: 'Dijiste que ni de coña', hecha: 'Ya la has visto' },
+  se_solicitud: { aprobada: 'Aprobada', rechazada: 'Rechazada' },
+  apelacion: { aceptada: 'Aceptada', rechazada: 'Rechazada' },
+  propuesta: { aceptada: 'Ya está dentro', rechazada: 'Rechazada', caducada: 'Caducada' },
+};
+RESUELTO.propuesta_apoyo = RESUELTO.propuesta;
+for (const t of ['reanimacion', 'reanimacion_respondida', 'reanimacion_pronto', 'reanimacion_sin_codigo']) RESUELTO[t] = { completada: 'Ha vuelto', vetada: 'Vetado', anulada: 'Anulado', caducada: 'No respondió a tiempo' };
+export function resultado(n) {
+  const t = RESUELTO[n.tipo]?.[n.datos?.resuelto];
+  return t ? `<span class="rec-hecho">${t}</span>` : '';
+}
+
 /** Una fila del centro de avisos. */
 export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
   const { titulo, extra } = describir(n);
@@ -315,7 +329,7 @@ export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
       <span class="aviso-fila-texto">
         <span class="aviso-fila-titulo">${titulo}</span>
         ${extra ? `<span class="aviso-fila-extra">${extra}</span>` : ''}
-        ${n.tipo === 'cp_invita' ? botonesCp(n) : ''}
+        ${resultado(n)}${n.tipo === 'cp_invita' ? botonesCp(n) : ''}
         ${n.tipo === 'se_foto' ? botonDeshacer(n) : ''}
         ${n.tipo === 'rec' ? respuestaEnAviso('cvj', n.datos?.rec_id) : ''}
         <span class="aviso-fila-tiempo">${tiempoRelativo(n.actualizado_en ?? n.creado_en, ahora)}</span>
@@ -337,6 +351,7 @@ export function abrir(id) {
   if (d.destacar) { try { sessionStorage.setItem('cvj.destacar', d.destacar); } catch { /* nada */ } }
   const despues = () => {
     if (n.tipo === 'insignia' || n.tipo === 'insignia_perdida' || n.tipo === 'insignias') import('./insignias.js').then((m) => m.abrirColeccion(yo.id));
+    if (n.tipo === 'apelacion' && !d.resuelto) import('./apelaciones.js').then((m) => m.abrirApelaciones(d.sujeto)); // a responderla
     window.dispatchEvent(new Event('cvj:destacar'));
   };
   if (location.hash === destino) despues();
@@ -344,16 +359,6 @@ export function abrir(id) {
     window.addEventListener('cvj:pantalla', () => setTimeout(despues, 300), { once: true });
     location.hash = destino;
   }
-}
-
-/** Botón de la cabecera de Inicio (con el contador de no leídas). */
-export function botonCabecera() {
-  const n = sinLeer();
-  return `
-    <a class="cabecera-avisos" href="#avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
-      ${icono('aviso', { tam: 26, color: 'currentColor' })}
-      ${n ? `<b class="avisos-contador">${n > 99 ? '99+' : n}</b>` : ''}
-    </a>`;
 }
 
 // ---------------------------------------------------------------------------
@@ -466,7 +471,6 @@ export function bloqueAjustes(u) {
   const apagados = u.avisos_resumen ?? {};
   return `
     <section class="ajustes-bloque">
-      <span class="campo-titulo">Notificaciones</span>
       <p class="ajustes-nota">Qué sale en «Mientras no estabas» al abrir la app. En Avisos se ve siempre todo.</p>
       <div class="avisos-ajustes">
         ${GRUPOS.filter((g) => (!g.admin || u.es_admin) && (!g.cp || u.cp_activo)).map((g) => `

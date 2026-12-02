@@ -284,7 +284,7 @@ async function reenviarEnlace(r, boton) {
 }
 
 /** Aprobar al que quiere volver sin código: vuelve y se le genera uno nuevo (se enseña una vez). */
-async function aprobarSinCodigo(r, boton) {
+export async function aprobarSinCodigo(r, boton) {
   const d = r && datos.usuario(r.difunto_id);
   if (!d) return;
   boton.disabled = true;

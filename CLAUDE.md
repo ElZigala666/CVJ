@@ -56,7 +56,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   comparar, horas (`sumarHoras`, `desgloseDe`, estimaciones), memoizado por versión.
 - `js/navegacion.js` (`volver()` con respaldo, enlaces a perfiles), `js/instalar.js` (service
   worker, aviso de versión nueva, "Instalar app"), `js/version.js` (`__VERSION__`),
-  `js/psn-nombres.js` (nombre limpio de un título de PSN), `js/ajustes.js` (la hoja de Ajustes).
+  `js/psn-nombres.js` (nombre limpio de un título de PSN), `js/ajustes.js` (la hoja de Ajustes: secciones plegadas con `seccion()` y buscador; lo nuevo, en la suya).
 - `js/notas.js` escala S-F. `js/sesion.js` + `js/codigo.js` login (por `entrar(hash)`: el
   hash no se puede leer con la clave pública; la sesión guarda también el hash, el id del
   dispositivo `cvj.dispositivo` y manda `latido()` al abrir y cada 20 min). `js/supabase.js`
@@ -250,6 +250,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - Pactos y recomendaciones de CP a quien NO tiene CP (migración 062): se puede elegir a cualquiera
   ("Sin CP"); le llega un aviso de CVJ `cp_invita` (la única excepción a la separación) con "Activar CP y
   ver" y "Descartar" (`cp_descartar_invitacion()`). Hasta entonces, pendiente, y solo lo ve quien lo mandó.
+- Avisos que se responden (migración 069): el disparador `avisos_al_resolver` pone `datos.resuelto` y los da por
+  leídos, se resuelvan donde se resuelvan; `resultado(n)` de `js/avisos.js` lo enseña. `limpiar_huerfanos()` (cron
+  `cvj-limpieza`, diario) borra los de cosas que ya no existen. La campana, en `js/avisos-boton.js`.
+- Arranque: CP (`cargarCp()` de app.js), Soy ese, eventos, columnas, propuestas y apelaciones no van en la primera
+  carga: Inicio las pide tras pintarse (`completar()`). No añadirlas como import fijo en app.js ni inicio.js.
 - `js/social.js`: reacciones y respuestas (tira bajo reseñas y entradas, menú, hilo y
   filas de actividad).
 - `js/pantallas/`: `inicio`, `buscar`, `juego`, `perfil`, `rankings`

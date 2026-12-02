@@ -6,15 +6,9 @@ import * as psn from '../psn.js';
 import * as xbox from '../xbox.js';
 import * as metricas from '../metricas.js';
 import { tarjetaSugerenciaColeccion, clicSugerenciaColeccion } from '../colecciones-ui.js';
-import { logoColumna, textoLectura, filaEntrada } from '../columnas-ui.js';
 import * as social from '../social.js';
-import * as insignias from '../insignias.js';
 import * as cementerio from '../cementerio.js';
-import * as propuestas from '../propuestas.js';
-import * as soyese from '../soyese.js';
-import * as apelaciones from '../apelaciones.js';
-import * as eventos from '../eventos.js';
-import * as avisos from '../avisos.js';
+import { botonCabecera } from '../avisos-boton.js';
 import { usuarioActual } from '../sesion.js';
 import { mediaGrupo, recomendacionGrupo, desviacionTipica } from '../notas.js';
 import { abrirHoja } from '../hoja.js';
@@ -23,6 +17,14 @@ import {
   esc, cabecera, portada, notaConLetra, avatar, iconoRecomendacion, avatarPerfil, nombrePerfil, avatarInsignia,
   tiempoRelativo, conservarScroll, aviso, estaRejugando, pintarHtml, esperaDatos,
 } from '../ui.js';
+
+// Lo que completa Inicio y pesa (columnas, eventos, "Soy ese"…) llega justo después de pintar lo
+// principal. Hasta entonces, su hueco va vacío.
+const vacio = new Proxy({}, { get: (_, k) => (k === 'eventosActividad' ? () => [] : () => '') });
+let soyese = vacio, eventos = vacio, apelaciones = vacio, propuestas = vacio, columnas = vacio, avisos = vacio;
+let completo = null;
+const completar = () => (completo ??= Promise.all([import('../soyese.js'), import('../eventos.js'), import('../apelaciones.js'), import('../propuestas.js'), import('../columnas-ui.js'), import('../avisos.js')])
+  .then((m) => { [soyese, eventos, apelaciones, propuestas, columnas, avisos] = m; }, () => { completo = null; }));
 
 const PESTANAS = [
   { id: 'mejor', nombre: 'Mejor valorados' },
@@ -83,8 +85,10 @@ export function render(el) {
     }
   });
   const desuscribirD = datos.suscribir(pintar);
-  const desuscribirSe = soyese.suscribir(pintar);
-  const desuscribir = () => { desuscribirD(); desuscribirSe(); };
+  let desuscribirSe = null;
+  let montada = true;
+  const desuscribir = () => { montada = false; desuscribirD(); desuscribirSe?.(); };
+  const alCompletar = () => { if (!montada || soyese === vacio) return; desuscribirSe = soyese.suscribir(pintar); pintar(); };
   // Aviso de reconectar PlayStation: abre el asistente en Ajustes.
   const alPulsar = (e) => {
     if (e.target.closest('[data-accion="reconectar-psn"]')) psn.abrirAsistente();
@@ -99,7 +103,7 @@ export function render(el) {
     if (leido) datos.marcarAvisoLeido(leido.dataset.avisoLeido, aviso);
   };
   el.addEventListener('click', alPulsar);
-  pintar();
+  if (soyese === vacio) { pintar(); completar().then(alCompletar); } else alCompletar();
   // Los "Hace 5 min" se actualizan solos sin repintar la pantalla.
   const reloj = setInterval(() => {
     const ahora = new Date();
@@ -122,7 +126,7 @@ function html() {
   const hayAlgo = datos.valoracionesEfectivas().length > 0 || jugandoPsn(new Set()).length > 0;
   if (!hayAlgo) {
     return `
-      ${cabecera(yo, avisos.botonCabecera())}
+      ${cabecera(yo, botonCabecera())}
       ${elGrupo()}
       ${eventos.bannerInicio()}
       ${cementerio.avisosInicio()}
@@ -137,7 +141,7 @@ function html() {
       </div>`}`;
   }
   return `
-    ${cabecera(yo, avisos.botonCabecera())}
+    ${cabecera(yo, botonCabecera())}
     ${elGrupo()}
     ${eventos.bannerInicio()}
     ${cementerio.avisosInicio()}
@@ -284,7 +288,7 @@ function avisoRevisar() {
 /** "Columnas": las últimas entradas publicadas, con la marca de las que no he leído. */
 function columnasRecientes() {
   const yo = usuarioActual();
-  if (!yo || !Array.isArray(datos.estado.columnas)) return '';
+  if (!yo || columnas === vacio || !Array.isArray(datos.estado.columnas)) return '';
   const ents = datos.entradasPublicadas().slice(0, 3);
   if (!ents.length) return '';
   return `
@@ -293,7 +297,7 @@ function columnasRecientes() {
         <h2 class="seccion-titulo">Columnas</h2>
         <a class="enlace-discreto" href="#columnas">Ver todas</a>
       </div>
-      <div class="col-ultimas">${ents.map((e) => filaEntrada(e, yo.id)).join('')}</div>
+      <div class="col-ultimas">${ents.map((e) => columnas.filaEntrada(e, yo.id)).join('')}</div>
     </section>`;
 }
 
@@ -488,7 +492,6 @@ function actividad() {
       if (porra) return eventos.filaActividad(porra, ahora);
       if (apelacion) return apelaciones.filaActividad(apelacion, ahora);
       if (propuesta) return propuestas.filaActividad(propuesta, ahora);
-      if (ins) return insignias.filaActividad(ins, yo?.id, ahora);
       if (ev) return social.filaActividad(ev, yo?.id, ahora);
       if (ce) return filaColumna(ce, u, ahora);
       if (lote) return filaLote(a, u, lote, ahora);
@@ -570,8 +573,8 @@ function filaColumna(e, u, ahora) {
       ${avatarPerfil(u, 36)}
       <div class="actividad-texto">
         <span class="actividad-frase">${nombrePerfil(u, 'strong')} publicó en <strong>${esc(c?.nombre ?? '')}</strong>: ${esc(e.titulo || 'Sin título')}</span>
-        <span class="actividad-tiempo" data-fecha="${esc(e.publicada_en)}">${tiempoRelativo(e.publicada_en, ahora)} · ${esc(textoLectura(e.palabras))}</span>
+        <span class="actividad-tiempo" data-fecha="${esc(e.publicada_en)}">${tiempoRelativo(e.publicada_en, ahora)} · ${esc(columnas.textoLectura(e.palabras))}</span>
       </div>
-      ${logoColumna(c, 48)}
+      ${columnas.logoColumna(c, 48)}
     </a>`;
 }

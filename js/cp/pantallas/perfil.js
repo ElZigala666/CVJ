@@ -1,17 +1,18 @@
 // Perfil de CP, "Mi sala" (cp-diseno 08 y 09): cabecera de terciopelo con la marquesina, películas
 // y series vistas y nota media; la tier list conjunta (Todo / Películas / Series) con el componente
-// de CVJ; "Mis películas favoritas", "Mis series favoritas" y "Quiero ver". En la de otro, además:
-// lo que habéis visto los dos (con las dos notas) y lo que queréis ver los dos.
+// de CVJ; "Mis películas favoritas", "Mis series favoritas" y "Quiero ver". Pestañas: sala,
+// Biblioteca y Afinidad (la mía) o Comparar (la de otro): js/cp/afinidad.js.
 import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import * as cvj from '../../datos.js';
 import { pintarHtml, chipLetra, avatar, conservarScroll } from '../../ui.js';
-import { volver } from '../../navegacion.js';
+import { volver, rutaInterna } from '../../navegacion.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
 import { botonCvj, botonAvisos } from '../piezas.js';
 import { htmlTiersCp, bandeja } from '../tiers.js';
+import { htmlComparar, htmlAfinidad } from '../afinidad.js';
 import { montarBiblioteca } from '../biblioteca.js';
 import * as prefs from '../preferencias.js';
 import { urlFondo } from '../tmdb.js';
@@ -20,11 +21,9 @@ import { marcas } from '../marcar.js';
 
 let filtro = 'todo'; // de la tier list, mientras la app está abierta
 
-const inicialDe = (u) => esc(u?.inicial || u?.nombre?.[0] || '?');
-
 function carrusel(ms, { clave, pie = null, franja = true, conMarcas = false } = {}) {
-  return `<div class="cp-carrusel" data-scroll="${esc(clave)}">${ms.map((m) => `
-    <a class="cp-mini" href="${rutaMedio(m.medio ?? m)}" data-k="${esc(clave)}-${esc((m.medio ?? m).id)}">
+  return `<div class="cp-carrusel" data-scroll="${esc(clave)}" data-lista>${ms.map((m) => `
+    <a class="cp-mini" href="${rutaMedio(m.medio ?? m)}" data-k="${esc(clave)}-${esc((m.medio ?? m).id)}" data-sel="${esc((m.medio ?? m).id)}">
       ${poster(m.medio ?? m, { ancho: 96, clase: 'cp-poster-mini', franja })}
       ${conMarcas ? marcas(m.medio ?? m, { clase: 'en-poster' }) : ''}
       ${pie ? `<span class="cp-mini-pie">${pie(m)}</span>` : ''}
@@ -36,7 +35,8 @@ export function render(el, { params }) {
   const id = params[1] && !['tiers', 'quiero', 'viendo', 'biblioteca', 'favoritas'].includes(params[1]) ? params[1] : yo.id;
   const esMio = id === yo.id;
   let primera = true;
-  let pestana = ['biblioteca', 'favoritas'].includes(params[2]) ? 'biblioteca' : 'sala';
+  const pestanas = [['sala', esMio ? 'Mi sala' : 'Su sala'], ['biblioteca', 'Biblioteca'], esMio ? ['afinidad', 'Afinidad'] : ['comparar', 'Comparar']];
+  let pestana = params[2] === 'favoritas' ? 'biblioteca' : pestanas.some((x) => x[0] === params[2]) ? params[2] : 'sala';
   const bib = { caja: null, quitar: null };
 
   const pintar = () => {
@@ -63,31 +63,6 @@ export function render(el, { params }) {
     const viendo = mias.filter((v) => v.estado === 'viendo').map(conMedio).sort(porFecha);
     const sus = esMio ? 'Mis' : 'Sus';
 
-    // Con otro: lo de los dos.
-    let comunes = '';
-    if (!esMio) {
-      const mio = new Map(datos.valoracionesDeUsuario(yo.id).map((v) => [v.medio_id, v]));
-      const ambos = vistas.filter((v) => visto(mio.get(v.medio_id))).map((v) => ({ v, yo: mio.get(v.medio_id), medio: datos.medio(v.medio_id) }))
-        .sort((a, b) => ((b.v.nota != null && b.yo.nota != null) - (a.v.nota != null && a.yo.nota != null)) || porFecha(a, b));
-      const querer = quiere.filter((x) => mio.get(x.v.medio_id)?.estado === 'quiero');
-      const ini = inicialDe(u);
-      comunes = `
-        ${ambos.length ? `
-          <section class="cp-seccion">
-            ${tituloSeccion(`Visto por ti y por ${u.nombre}`, { extra: String(ambos.length) })}
-            <div class="cp-carrusel cp-comunes" data-scroll="cp-comunes">${ambos.map((x) => `
-              <a class="cp-mini grande" href="${rutaMedio(x.medio)}" data-k="c-${esc(x.medio.id)}">
-                ${poster(x.medio, { ancho: 104, clase: 'cp-poster-comun', franja: true })}
-                <span class="cp-dos-notas"><span>Tú <b>${x.yo.nota != null ? formatearNota(x.yo.nota) : '—'}</b></span><span>${ini} <b>${x.v.nota != null ? formatearNota(x.v.nota) : '—'}</b></span></span>
-              </a>`).join('')}</div>
-          </section>` : ''}
-        ${querer.length ? `
-          <section class="cp-seccion">
-            ${tituloSeccion(`Queréis ver tú y ${u.nombre}`, { extra: String(querer.length) })}
-            ${carrusel(querer, { clave: 'cp-querer' })}
-          </section>` : ''}`;
-    }
-
     conservarScroll(el, () => pintarHtml(el, `
       <div class="cp-perfil">
         ${cabeceraSala(u)}
@@ -108,15 +83,16 @@ export function render(el, { params }) {
             <div>${g.media != null ? `<b>${formatearNota(g.media)}${chipLetra(notaALetra(g.media), 'md2')}</b>` : '<b>—</b>'}<small>Nota media</small></div>
           </div>
         </section>
-        <div class="cp-perfil-pestanas">
+        <div class="cp-perfil-pestanas${esMio ? ' con-atajo' : ''}">
           <div class="cp-segmentado" role="tablist" aria-label="Sala">
-            ${[['sala', esMio ? 'Mi sala' : 'Su sala'], ['biblioteca', 'Biblioteca']].map(([v, t]) => `<button type="button" role="tab" class="${pestana === v ? 'activo' : ''}" aria-selected="${pestana === v}" data-cp-ppestana="${v}">${t}</button>`).join('')}
+            ${pestanas.map(([v, t]) => `<button type="button" role="tab" class="${pestana === v ? 'activo' : ''}" aria-selected="${pestana === v}" data-cp-ppestana="${v}">${t}</button>`).join('')}
           </div>
           ${esMio ? `<a class="cp-aldia-atajo" href="#cp/aldia">${icono('vista', { tam: 18, color: 'currentColor' })}<span>Ponerse al día</span></a>` : ''}
         </div>
-        ${pestana === 'biblioteca' ? '<div class="cp-biblioteca" data-propio data-k="bib"></div>' : `<div class="cp-perfil-cuerpo">
+        ${pestana === 'biblioteca' ? '<div class="cp-biblioteca" data-propio data-k="bib"></div>'
+          : pestana === 'comparar' ? htmlComparar(cvj.usuario(yo.id) ?? yo, u)
+          : pestana === 'afinidad' ? htmlAfinidad(yo) : `<div class="cp-perfil-cuerpo">
           <div class="cp-perfil-col">
-            ${comunes}
             <section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
               ${tituloSeccion(esMio ? 'Mi tier list' : 'Su tier list')}
               ${esMio ? bandeja(id) : ''}
@@ -158,7 +134,7 @@ export function render(el, { params }) {
     if (e.target.closest('[data-cp-atras]')) { volver('#cp'); return; }
     if (e.target.closest('[data-cp-ajustes]')) { import('../ajustes.js').then((m) => m.abrirAjustesCp()); return; }
     const pp = e.target.closest('[data-cp-ppestana]');
-    if (pp) { pestana = pp.dataset.cpPpestana; pintar(); return; }
+    if (pp) { pestana = pp.dataset.cpPpestana; rutaInterna(`#cp/perfil/${id}${pestana === 'sala' ? '' : `/${pestana}`}`); pintar(); return; }
     const f = e.target.closest('[data-cp-tfiltro]');
     if (f) { filtro = f.dataset.cpTfiltro; pintar(); return; }
     clicTiers(e);

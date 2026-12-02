@@ -217,11 +217,30 @@ async function optimista(aplicar, guardar, onError, mensaje) {
 /** ¿Queda algo en una valoración? (si no, se borra la fila) */
 const vacia = (v) => !v.estado && !v.favorita && v.nota == null && !String(v.resena ?? '').trim();
 
+const columnas = ({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking, matiz }) => (
+  { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false, matiz: matiz ?? null });
+
 /**
  * Guardar (o crear) mi valoración de una película o serie. cambios: estado, favorita, nota,
  * resena, temporada. Si se queda sin nada, se borra.
  */
 export function guardarValoracion(uid, medioId, cambios, onError) {
+  const antes = miValoracion(uid, medioId);
+  const fila = filaCon(uid, medioId, cambios);
+  if (vacia(fila)) return antes ? borrarValoracion(uid, medioId, onError) : Promise.resolve(true);
+  return optimista(
+    (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
+    async (sb) => {
+      if (!indices.medios.has(medioId) && asegurarMedio) await asegurarMedio(medioId);
+      comprobar(await sb.from('cp_valoraciones').upsert(columnas(fila), { onConflict: 'usuario_id,medio_id' }));
+    },
+    onError,
+    'No se ha podido guardar. Se ha deshecho el cambio.',
+  );
+}
+
+/** Mi valoración con unos cambios aplicados. */
+function filaCon(uid, medioId, cambios) {
   const ahora = new Date().toISOString();
   const antes = miValoracion(uid, medioId);
   const fila = {
@@ -237,17 +256,47 @@ export function guardarValoracion(uid, medioId, cambios, onError) {
     if (cambios.cuenta_ranking === undefined) fila.cuenta_ranking = true;
   }
   if (fila.resena != null) fila.resena = String(fila.resena).trim().slice(0, 280) || null;
-  if (vacia(fila)) return antes ? borrarValoracion(uid, medioId, onError) : Promise.resolve(true);
+  return fila;
+}
+
+/** Guardar unas filas y borrar otras (por su medio) de una vez. */
+function escribirLote(uid, filas, borrar, onError) {
+  const fuera = new Set([...borrar, ...filas.map((f) => f.medio_id)]);
+  const idsBorrar = borrar.map((id) => miValoracion(uid, id)?.id).filter(Boolean);
   return optimista(
-    (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
+    (s) => {
+      s.valoraciones = [...s.valoraciones.filter((v) => v.usuario_id !== uid || !fuera.has(v.medio_id)), ...filas];
+      s.reacciones = s.reacciones.filter((r) => !idsBorrar.includes(r.valoracion_id));
+    },
     async (sb) => {
-      if (!indices.medios.has(medioId) && asegurarMedio) await asegurarMedio(medioId);
-      const { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking, matiz } = fila;
-      comprobar(await sb.from('cp_valoraciones').upsert({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false, matiz: matiz ?? null }, { onConflict: 'usuario_id,medio_id' }));
+      const faltan = filas.map((f) => f.medio_id).filter((id) => !indices.medios.has(id));
+      if (asegurarMedio) await Promise.all(faltan.map((id) => asegurarMedio(id)));
+      if (filas.length) comprobar(await sb.from('cp_valoraciones').upsert(filas.map(columnas), { onConflict: 'usuario_id,medio_id' }));
+      // De 60 en 60: los ids van en la URL.
+      for (let i = 0; i < idsBorrar.length; i += 60) comprobar(await sb.from('cp_valoraciones').delete().in('id', idsBorrar.slice(i, i + 60)));
     },
     onError,
     'No se ha podido guardar. Se ha deshecho el cambio.',
   );
+}
+
+/** Selección múltiple: plan = Map(medio → cambios | null para borrar). → { deshacer }. */
+export function guardarEnLote(uid, plan, onError) {
+  const antes = new Map([...plan.keys()].map((id) => [id, miValoracion(uid, id)]));
+  const filas = [];
+  const borrar = [];
+  for (const [id, cambios] of plan) {
+    const f = cambios && filaCon(uid, id, cambios);
+    if (f && !vacia(f)) filas.push(f);
+    else borrar.push(id);
+  }
+  const hecho = escribirLote(uid, filas, borrar, onError);
+  return {
+    deshacer: async () => {
+      if (!await hecho) return false;
+      return escribirLote(uid, [...antes.values()].filter(Boolean), [...antes].filter(([, v]) => !v).map(([id]) => id), onError);
+    },
+  };
 }
 
 export function borrarValoracion(uid, medioId, onError) {

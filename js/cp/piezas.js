@@ -93,7 +93,7 @@ function subSerie(v, m) {
 /** Tarjeta de "Lo que más queremos ver" (móvil: carrusel). */
 export function tarjetaQuiero({ medio: m, quienes }) {
   return `
-    <a class="cp-quiero" href="${rutaMedio(m)}" data-k="q-${esc(m.id)}">
+    <a class="cp-quiero" href="${rutaMedio(m)}" data-k="q-${esc(m.id)}" data-sel="${esc(m.id)}">
       ${poster(m, { ancho: 128, clase: 'cp-poster-quiero' })}
       ${marcas(m, { clase: 'en-poster' })}
       ${m.tipo === 'serie' ? '<span class="cp-sello-serie">Serie</span>' : ''}

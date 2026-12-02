@@ -282,6 +282,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Buscar: arriba "Quizá buscas" (≤ 3, `js/cp/parecidos.js`: parecido del título + popularidad + grupo;
   candidatos de `cp_parecidos()` sobre `cp_titulos`, migración 058: unos 8000 títulos que llena la
   acción `catalogo`, cron `cp-catalogo` diario) y debajo todo lo de TMDB, sin repetir.
+  Personas: fila de avatares arriba en la Cartelera. Salas con pestañas en la ruta (`rutaInterna()`):
+  `#cp/perfil/{id}/comparar` (la de otro) y `#cp/perfil/{yo}/afinidad` (la mía), `js/cp/afinidad.js`.
+  Selección múltiple (`js/cp/seleccion.js`: el componente de CVJ, `data-sel="p603"`, `data-lista`;
+  escribe con `datos.guardarEnLote`) y deslizar entre fichas (`js/galeria.js`, el mismo de CVJ).
   Temporadas (`js/cp/temporadas.js`, solo en la ficha de las series con más de una):
   `medios.temporadas_info` (null = sin mirar) y notas en `cp_temporadas` (migración 056). "Vista hasta
   aquí" = `cp_valoraciones.temporada` (la última = vista). La nota de la serie va aparte.

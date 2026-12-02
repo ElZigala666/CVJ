@@ -15,6 +15,7 @@ import { marquesina, esc, rutaPerfil } from './ui.js';
 import { cabecera } from './piezas.js';
 import * as cfgBarra from './barra.js';
 import * as prefs from './preferencias.js';
+import { prepararSeleccion } from './seleccion.js';
 import * as cartelera from './pantallas/cartelera.js';
 import * as buscar from './pantallas/buscar.js';
 import * as ficha from './pantallas/ficha.js';
@@ -117,6 +118,7 @@ export function render(el, { params = [] } = {}) {
     if (document.visibilityState === 'visible') { ultimoRefresco = Date.now(); datos.refrescar(); }
   }, 60000);
 
+  prepararSeleccion();
   const contenido = el.querySelector('[data-ref="contenido"]');
   const limpiarPantalla = pantalla.render(contenido, { sub, params, yo });
   // Contador de avisos de la barra (también tras pintar: la pantalla puede marcarlos al entrar).

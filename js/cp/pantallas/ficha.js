@@ -5,6 +5,7 @@ import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import { pintarHtml, chipLetra, aviso, avatar } from '../../ui.js';
 import { volver } from '../../navegacion.js';
+import { activarDeslizar } from '../../galeria.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
@@ -147,7 +148,9 @@ export function render(el, { sub, params, yo }) {
   el.addEventListener('click', clic);
   pintar();
   const quitar = datos.suscribir(pintar);
-  return () => { quitar(); el.removeEventListener('click', clic); };
+  // Abierta desde una lista: deslizar a la anterior o la siguiente (js/galeria.js).
+  const quitarGaleria = activarDeslizar(el.closest('.cp') ?? el, id, el);
+  return () => { quitar(); quitarGaleria(); el.removeEventListener('click', clic); };
 }
 
 const botonAtras = () => `<button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}<span>Cartelera</span></button>`;
@@ -171,7 +174,7 @@ function htmlSaga(m, yoId, fallo) {
   return `
     <section class="cp-seccion cp-saga" data-k="saga">
       ${titulo}
-      <ol class="cp-saga-lista">${g.partes.map((p) => {
+      <ol class="cp-saga-lista" data-lista>${g.partes.map((p) => {
         // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
         const base = { ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true };
         if (!datos.medio(p.id)) datos.recordarMedio(base);
@@ -183,7 +186,7 @@ function htmlSaga(m, yoId, fallo) {
           ? `<span>${v.nota != null ? `Tú <b>${formatearNota(v.nota)}</b>${chipLetra(notaALetra(v.nota), 'mini')}` : 'Vista, sin nota'}</span>`
           : v?.estado === 'quiero' ? '<span>Quieres verla</span>' : estrenada ? '<span>Sin ver</span>' : '<span>Aún sin estrenar</span>';
         return `
-          <li class="cp-saga-parte${vista ? '' : ' sin-ver'}${p.id === m.id ? ' esta' : ''}" data-k="sp-${esc(p.id)}">
+          <li class="cp-saga-parte${vista ? '' : ' sin-ver'}${p.id === m.id ? ' esta' : ''}" data-k="sp-${esc(p.id)}" data-sel="${esc(p.id)}" data-sel-tipo="fila">
             <a href="#cp/pelicula/${base.tmdb_id}"${p.id === m.id ? ' aria-current="page"' : ''}>
               ${poster(base, { ancho: 52, clase: 'cp-poster-fila' })}
               <span class="cp-saga-texto"><strong>${esc(p.titulo)}</strong><small>${p.anio ?? ''}</small><span class="cp-saga-notas">${mia}${grupo.media != null ? `<span>Grupo <b>${formatearNota(grupo.media)}</b>${chipLetra(notaALetra(grupo.media), 'mini')}</span>` : ''}</span></span>

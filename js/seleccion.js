@@ -56,7 +56,8 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 // ---------------------------------------------------------------------------
 export const seleccionando = () => activo;
 
-/** La pantalla montada pone sus acciones: { acciones: [{id, texto, icono, hacer(claves)}], soloPropias, juegoDe(clave) }. */
+/** La pantalla montada pone sus acciones: { acciones: [{id, texto, icono, hacer(claves)}], soloPropias, juegoDe(clave),
+ * vacio, unidad: [uno, varios] }. Una acción con "seguir" no sale del modo al tocarla. */
 export function configurarSeleccion(ctx) { contexto = ctx; }
 
 /** app.js, antes de montar otra pantalla. */
@@ -287,7 +288,7 @@ function pintarMarcas() {
 function pintarCuenta() {
   if (!cab) return;
   const n = claves.size;
-  cab.querySelector('[data-ref="cuenta"]').textContent = n ? plural(n, 'seleccionado', 'seleccionados') : 'Elige juegos';
+  cab.querySelector('[data-ref="cuenta"]').textContent = n ? plural(n, 'seleccionado', 'seleccionados') : contexto?.vacio ?? 'Elige juegos';
   const items = itemsDeLista();
   const todos = items.length > 0 && items.every((x) => claves.has(x.dataset.sel));
   const b = cab.querySelector('[data-sel-accion="todo"]');
@@ -340,7 +341,7 @@ function montarBarras() {
     } else if (a.startsWith('ctx:')) {
       const acc = propias.find((x) => `ctx:${x.id}` === a);
       const lista = [...claves];
-      salir();
+      if (!acc?.seguir) salir(); // "seguir": la acción sale ella (aplicar) o se puede cancelar
       acc?.hacer(lista);
     } else if (a === 'estado') hojaEstado();
     else if (a === 'recomendar') hojaRecomendar();
@@ -377,7 +378,7 @@ function bibliotecaPorJuego(uid) {
 /**
  * @param {{ total:number, aplican:number[], motivos:[number,string][], nota?:string, hacer:(ids)=>{ok,deshacer}|void, hecho:(n)=>string }} op
  */
-function aplicar({ total, aplican, motivos = [], nota = '', hacer, hecho }) {
+export function aplicar({ total, aplican, motivos = [], nota = '', hacer, hecho }) {
   const razones = motivos.filter(([n]) => n > 0).map(([n, t]) => `${n} ${t}`);
   if (!aplican.length) {
     aviso(razones.length ? `No se puede aplicar a ninguno: ${razones.join(', ')}` : 'No hay nada que cambiar');
@@ -407,18 +408,18 @@ function aplicar({ total, aplican, motivos = [], nota = '', hacer, hecho }) {
   });
 }
 
-const opcion = (accion, ic, texto, extra = '') => `
+export const opcion = (accion, ic, texto, extra = '') => `
   <button type="button" class="menu-opcion" data-op="${esc(accion)}"${extra}>
     <span class="menu-opcion-icono">${icono(ic, { tam: 22, color: 'currentColor', trazo: 'var(--superficie)' })}</span>
     <span>${esc(texto)}</span>
   </button>`;
 
 /** Hoja con opciones; cada data-op llama a su función. */
-function hojaOpciones(titulo, html, acciones) {
+export function hojaOpciones(titulo, html, acciones) {
   const n = claves.size;
   abrirHoja({
     titulo,
-    antetitulo: plural(n, 'juego seleccionado', 'juegos seleccionados'),
+    antetitulo: plural(n, ...(contexto?.unidad ?? ['juego seleccionado', 'juegos seleccionados'])),
     html: `<div class="menu-opciones">${html}</div>`,
     alMontar(cuerpo, cerrar) {
       cuerpo.addEventListener('click', (e) => {

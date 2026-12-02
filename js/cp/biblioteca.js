@@ -63,9 +63,9 @@ export function montarBiblioteca(cont, uid, inicial = null) {
         <label class="cp-buscador cp-bib-buscar">${icono('buscar', { tam: 18, color: 'var(--cp-texto-2)' })}<input type="search" data-bib-texto placeholder="Buscar en ${esMia ? 'mi' : 'su'} biblioteca" value="${esc(s.texto)}" autocomplete="off" enterkeyhint="search"></label>
       </div>
       ${total ? `<p class="cp-resultados">${total} ${total === 1 ? 'título' : 'títulos'}</p>` : ''}
-      <div class="cp-bib-rejilla">
+      <div class="cp-bib-rejilla" data-lista>
         ${lista.map(({ v, m }) => `
-          <a class="cp-bib-item" href="${rutaMedio(m)}" data-k="b-${esc(m.id)}">
+          <a class="cp-bib-item" href="${rutaMedio(m)}" data-k="b-${esc(m.id)}" data-sel="${esc(m.id)}">
             ${poster(m, { ancho: 110, clase: 'cp-poster-bib', franja: true })}
             ${esMia ? '' : marcas(m, { clase: 'en-poster' })}
             ${v.nota != null ? `<span class="cp-bib-nota"><b>${formatearNota(v.nota)}</b>${chipLetra(notaALetra(v.nota), 'mini')}</span>`

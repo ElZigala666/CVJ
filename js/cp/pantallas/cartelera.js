@@ -12,7 +12,7 @@ import * as datos from '../datos.js';
 import * as cvj from '../../datos.js';
 import * as prefs from '../preferencias.js';
 import { cabecera, entrada, tarjetaQuiero } from '../piezas.js';
-import { tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
+import { rutaPerfil, tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
 import { marcas } from '../marcar.js';
 
 const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
@@ -73,7 +73,7 @@ function juntos(yoId) {
 // Piezas de cada sección
 // ---------------------------------------------------------------------------
 const cartel = (m, pie, { clave, extra = '' } = {}) => `
-  <a class="cp-quiero cp-cartel" href="${rutaMedio(m)}" data-k="${esc(clave)}-${esc(m.id)}">
+  <a class="cp-quiero cp-cartel" href="${rutaMedio(m)}" data-k="${esc(clave)}-${esc(m.id)}" data-sel="${esc(m.id)}">
     ${poster(m, { ancho: 128, clase: 'cp-poster-quiero', franja: true })}
     ${marcas(m, { clase: 'en-poster' })}
     ${extra}
@@ -88,7 +88,7 @@ function seccion(id, yoId) {
     return `
       <section class="cp-seccion cp-ahora" data-k="s-ahora">
         ${tituloSeccion('Ahora en el grupo')}
-        <div class="cp-entradas">${ver.map((v) => entrada(v, { yoId })).join('')}</div>
+        <div class="cp-entradas" data-lista>${ver.map((v) => entrada(v, { yoId })).join('')}</div>
         ${lista.length > ver.length ? `<button type="button" class="cp-ver-mas" data-cp-mas>Ver más<small>${lista.length - ver.length} más</small></button>` : ''}
       </section>`;
   }
@@ -98,7 +98,7 @@ function seccion(id, yoId) {
     return `
       <section class="cp-seccion cp-fila-carteles" data-k="s-mejores">
         ${tituloSeccion('Mejor valoradas', { icono: 'favorita' })}
-        <div class="cp-carrusel" data-scroll="cp-mejores">${lista.map((x, i) => cartel(x.medio,
+        <div class="cp-carrusel" data-scroll="cp-mejores" data-lista>${lista.map((x, i) => cartel(x.medio,
           `<b class="cp-cartel-nota">${formatearNota(x.g.media)}</b>${chipLetra(notaALetra(x.g.media), 'md2')}<small>${x.g.votos} ${x.g.votos === 1 ? 'nota' : 'notas'}</small>`,
           { clave: 'mv', extra: `<span class="cp-puesto">${i + 1}</span>` })).join('')}</div>
       </section>`;
@@ -109,7 +109,7 @@ function seccion(id, yoId) {
     return `
       <section class="cp-seccion cp-fila-carteles" data-k="s-vistas">
         ${tituloSeccion('Más vistas', { icono: 'vista' })}
-        <div class="cp-carrusel" data-scroll="cp-vistas">${lista.map((x) => cartel(x.medio,
+        <div class="cp-carrusel" data-scroll="cp-vistas" data-lista>${lista.map((x) => cartel(x.medio,
           `${icono('vista', { tam: 16, color: 'var(--cp-texto-2)' })}<small>${x.quienes.length} ${x.quienes.length === 1 ? 'la ha visto' : 'la han visto'}</small>`, { clave: 'mt' })).join('')}</div>
       </section>`;
   }
@@ -119,7 +119,7 @@ function seccion(id, yoId) {
     return `
       <section class="cp-seccion cp-fila-carteles cp-queremos" data-k="s-quiero">
         ${tituloSeccion('Las que más queremos ver', { icono: 'quiero' })}
-        <div class="cp-carrusel" data-scroll="cp-quiero">${lista.map((x) => tarjetaQuiero(x)).join('')}</div>
+        <div class="cp-carrusel" data-scroll="cp-quiero" data-lista>${lista.map((x) => tarjetaQuiero(x)).join('')}</div>
       </section>`;
   }
   if (id === 'juntos') {
@@ -139,6 +139,18 @@ function seccion(id, yoId) {
   return '';
 }
 
+/** Quien tiene CP activado (yo el primero): tocar uno abre su sala. */
+function gente(yoId) {
+  const lista = [...datos.activos()].sort((a, b) => (a.id === yoId ? -1 : b.id === yoId ? 1 : a.nombre.localeCompare(b.nombre, 'es')));
+  if (lista.length < 2) return '';
+  return `
+    <section class="el-grupo cp-gente" aria-label="Quién está en CP" data-k="gente">
+      <div class="el-grupo-fila" data-scroll="cp-gente">
+        ${lista.map((u) => `<a class="el-grupo-persona" href="${rutaPerfil(u.id, yoId)}" data-k="g-${esc(u.id)}">${avatar(u, 52)}<span>${u.id === yoId ? 'Tú' : esc(u.nombre)}</span></a>`).join('')}
+      </div>
+    </section>`;
+}
+
 export function render(el, { yo }) {
   const pintar = () => {
     const orden = prefs.de().cartelera;
@@ -149,6 +161,7 @@ export function render(el, { yo }) {
     conservarScroll(el, () => pintarHtml(el, `
       ${cabecera()}
       <div class="cp-cartelera">
+        ${gente(yo?.id)}
         <div class="cp-semana"${vacio ? ' hidden' : ''}>
           <i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i>
           <div><small>Sala del grupo</small><h1>Cartelera</h1></div>

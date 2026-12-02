@@ -444,7 +444,7 @@ function navegar() {
   iniciarDatos();
   const scroll = anotarNavegacion();
   const { ruta, params } = leerRuta();
-  if (ruta !== 'juego') import('./galeria.js').then((m) => { if (!location.hash.startsWith('#juego')) m.olvidarGaleria(); });
+  if (ruta !== 'juego') import('./galeria.js').then((m) => { if (!m.esFicha(location.hash)) m.olvidarGaleria(); });
   const pedida = location.hash.replace(/^#\/?/, '').split('/')[0];
   if (pedida !== ruta) corregirRuta(`#${ruta}`);
   // Título por defecto; las pantallas con nombre propio lo cambian al pintarse.

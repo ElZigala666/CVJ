@@ -61,6 +61,14 @@ export function corregirRuta(url) {
   history.replaceState({ cvjProf: profundidad }, '', url);
 }
 
+/** Cambia la URL de la pantalla que se ve sin volver a montarla (una pestaña suya): al volver a
+ * ella se recupera esa pestaña y su scroll. */
+export function rutaInterna(hash) {
+  if (hash === location.hash) return;
+  history.replaceState({ ...(history.state || {}), cvjProf: profundidad }, '', hash);
+  if (actual) actual.clave = `${profundidad}|${location.hash}`;
+}
+
 /** Ruta del perfil de un usuario (el mío es #perfil). */
 export function rutaPerfil(id) {
   return id && id !== usuarioActual()?.id ? `#perfil/${id}` : '#perfil';

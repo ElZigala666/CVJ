@@ -4,28 +4,35 @@
 // saga...), se recuerdan los juegos de ESA lista en su orden y con su filtro, y en
 // la ficha se puede deslizar al anterior o al siguiente. Cada paso reemplaza la
 // entrada del historial (atrás vuelve a la lista).
+// Vale igual en las fichas de CP (#cp/pelicula/603, #cp/serie/1396; claves 'p603' y 's1396').
 import * as datos from './datos.js';
 import { reemplazarRuta } from './navegacion.js';
 import { precargar } from './portadas.js';
 import { esc } from './ui.js';
 import { SELECCIONABLE } from './ui.js';
 
-let lista = null;       // [igdbId] de la lista desde la que se abrió la primera ficha
+let lista = null;       // [igdbId | 'p603'] de la lista desde la que se abrió la primera ficha
 let direccion = null;   // 'siguiente' | 'anterior': de dónde entra la ficha nueva
 
 const idDe = (href) => {
   const m = /^#juego\/(\d+)/.exec(href ?? '');
-  return m ? datos.canonico(Number(m[1])) : null;
+  if (m) return datos.canonico(Number(m[1]));
+  const c = /^#cp\/(pelicula|serie)\/(\d+)/.exec(href ?? '');
+  return c ? `${c[1] === 'serie' ? 's' : 'p'}${Number(c[2])}` : null;
 };
+const FICHAS = 'a[href^="#juego/"], a[href^="#cp/pelicula/"], a[href^="#cp/serie/"]';
+export const esFicha = (hash) => /^#(juego|cp\/pelicula|cp\/serie)\//.test(hash ?? '');
+const normalizar = (id) => (/^[ps]\d+$/.test(String(id)) ? String(id) : datos.canonico(Number(id)));
+const rutaDe = (id) => (typeof id === 'string' ? `#cp/${id[0] === 's' ? 'serie' : 'pelicula'}/${id.slice(1)}` : `#juego/${id}`);
 
 // Al tocar un juego fuera de una ficha: con lista si está dentro de una, si no, sin ella.
 document.addEventListener('click', (e) => {
-  const a = e.target.closest?.('a[href^="#juego/"]');
+  const a = e.target.closest?.(FICHAS);
   if (!a || location.hash.startsWith('#juego/')) return;
   const cont = a.closest('[data-lista]');
   if (!cont) { lista = null; return; }
   const ids = [];
-  for (const x of cont.querySelectorAll('a[href^="#juego/"]')) {
+  for (const x of cont.querySelectorAll(FICHAS)) {
     const id = idDe(x.getAttribute('href'));
     if (id != null && !ids.includes(id)) ids.push(id);
   }
@@ -39,7 +46,7 @@ export function olvidarGaleria() { lista = null; direccion = null; }
 /** Posición de un juego en la lista actual (o null si no hay lista o no está en ella). */
 export function posicion(id) {
   if (!lista) return null;
-  const i = lista.indexOf(datos.canonico(Number(id)));
+  const i = lista.indexOf(normalizar(id));
   if (i < 0) return null;
   return { i, total: lista.length, anterior: lista[i - 1] ?? null, siguiente: lista[i + 1] ?? null };
 }
@@ -84,14 +91,14 @@ export function activarDeslizar(pantalla, id, capa = pantalla) {
 
   // Precargar las portadas del anterior y del siguiente.
   for (const x of [pos.anterior, pos.siguiente]) {
-    const j = x != null ? datos.juegoConocido(x) : null;
+    const j = typeof x === 'number' ? datos.juegoConocido(x) : null;
     if (j?.cover_id) precargar(j.cover_id);
   }
 
   let x0 = 0, y0 = 0, t0 = 0, modo = null; // null: sin decidir · 'h' · 'v'
   const ir = (destino, dir) => {
     direccion = dir;
-    reemplazarRuta(`#juego/${destino}`);
+    reemplazarRuta(rutaDe(destino));
   };
   const soltar = () => {
     capa.style.transition = 'transform .16s ease-out';

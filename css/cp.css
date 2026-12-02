@@ -992,3 +992,44 @@ body.cp-arrastrando { cursor: grabbing; }
   .cp-ficha-vistos { padding-top: 28px; }
   .cp-perfil-cuerpo { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---------------------------------------------------------------------------
+   Personas de CP, Comparar y Afinidad
+   --------------------------------------------------------------------------- */
+.cp-gente { margin: 10px 0 0; }
+.cp-gente .el-grupo-fila { padding-left: 16px; padding-right: 16px; }
+.cp-comparar { padding-bottom: 24px; }
+.cp-comparar .comparar-tarjeta { margin: 20px 16px 0; background: var(--cp-fila); }
+.cp-comparar .cp-comparar-datos { margin: 16px 0 0; }
+.cp-comparar .cp-pista { margin: 12px 0 0; text-align: center; }
+.cp-comparar .discrepa, .cp-comparar .coincide { padding-left: 4px; }
+.cp-afin { list-style: none; margin: 0; padding: 14px 16px 24px; max-width: 760px; }
+.cp-afin-vacia { padding: 24px 16px; }
+.cp-afin-fila { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--cp-linea); color: var(--cp-crema); text-decoration: none; }
+.cp-afin-n { width: 18px; flex: 0 0 auto; text-align: center; font-family: var(--fuente-titulos); color: var(--cp-texto-2); }
+.cp-afin-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.cp-afin-texto strong { font-size: 16px; }
+.cp-afin-texto small { font-size: 12px; color: var(--cp-texto-2); }
+.cp-afin-barra { display: block; height: 5px; border-radius: 3px; background: var(--cp-linea); overflow: hidden; }
+.cp-afin-barra > i { display: block; height: 100%; border-radius: 3px; background: var(--acento-base); }
+.cp-afin-pct { flex: 0 0 auto; font-family: var(--fuente-titulos); font-size: 22px; }
+
+/* Selección múltiple y deslizar entre fichas en CP */
+body.seleccionando .cp-barra { visibility: hidden; }
+body.seleccionando [data-sel] .cp-marcas, body.seleccionando [data-sel] .cp-busq-mas, body.seleccionando [data-sel] .cp-vista-boton { display: none; }
+.sel-marcado:not([data-sel-tipo]) .cp-poster { box-shadow: 0 0 0 3px var(--acento-base); }
+.cp-sel-letras { display: flex; gap: 6px; margin-bottom: 10px; }
+.cp-sel-letras .letra { flex: 1; width: auto; min-width: 0; height: 48px; border: 0; font-size: 18px; }
+.cp.es-ficha { overflow-x: clip; }
+html[data-cp] .galeria-indicador { z-index: 30; }
+@media (max-width: 767px) {
+  .cp-perfil-pestanas.con-atajo { flex-wrap: wrap; }
+  .cp-perfil-pestanas.con-atajo .cp-segmentado, .cp-perfil-pestanas.con-atajo .cp-aldia-atajo { flex: 1 0 100%; justify-content: center; box-sizing: border-box; }
+}
+@media (min-width: 768px) {
+  .cp-gente { margin-top: 20px; }
+  .cp-gente .el-grupo-fila { padding-left: 0; padding-right: 0; }
+  .cp-comparar, .cp-afin { max-width: 860px; margin: 0 auto; }
+  html[data-cp] .sel-cab { left: 220px; }
+  html[data-cp] .sel-barra { left: calc(50% + 110px); }
+}

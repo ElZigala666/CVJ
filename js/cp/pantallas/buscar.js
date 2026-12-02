@@ -29,7 +29,7 @@ function opinion(m) {
 
 function fila(m, valorar) {
   return `
-    <li class="cp-busq-fila" data-k="b-${esc(m.id)}">
+    <li class="cp-busq-fila" data-k="b-${esc(m.id)}" data-sel="${esc(m.id)}" data-sel-tipo="fila">
       <a class="cp-busq-enlace" href="${rutaMedio(m)}"${valorar ? ` data-cp-valorar-id="${esc(m.id)}"` : ''}>
         ${poster(m, { ancho: 56, clase: 'cp-poster-busq' })}
         <span class="cp-busq-texto">
@@ -73,7 +73,7 @@ export function render(el, { sub }) {
       <div class="cp-filtros" role="tablist" aria-label="Tipo">
         ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="cp-filtro" data-filtro="${v}">${t}</button>`).join('')}
       </div>
-      <div data-ref="lista"></div>
+      <div data-ref="lista" data-lista></div>
     </div>`;
   const q = el.querySelector('#cp-q');
   const lista = el.querySelector('[data-ref="lista"]');

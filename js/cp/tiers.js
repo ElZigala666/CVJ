@@ -42,7 +42,7 @@ function item(x, { prioridad, orden, ancho }) {
   const m = x.medio;
   const url = urlPoster(m.poster, ancho);
   return `
-    <a class="tier-item cp-tier-item"${orden ? ` data-orden="${esc(x.clave)}"` : ''} href="${rutaMedio(m)}" aria-label="${esc(m.titulo)}${m.tipo === 'serie' ? ' (serie)' : ''}, ${formatearNota(x.nota)}" draggable="false">
+    <a class="tier-item cp-tier-item"${orden ? ` data-orden="${esc(x.clave)}"` : ` data-sel="${esc(m.id)}"`} href="${rutaMedio(m)}" aria-label="${esc(m.titulo)}${m.tipo === 'serie' ? ' (serie)' : ''}, ${formatearNota(x.nota)}" draggable="false">
       <div class="portada portada-tier" style="--bloque:${colorBloque(m.id)}">
         ${url ? `<img src="${esc(url)}" alt="" loading="${prioridad ? 'eager' : 'lazy'}" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">` : `<span class="portada-titulo portada-titulo-arriba">${esc(m.titulo)}</span>`}
         ${m.tipo === 'serie' ? '<i class="cp-franja" aria-hidden="true"></i>' : ''}

@@ -27,6 +27,9 @@
 //   { "accion": "apelaciones", "admin_id" }  → { apelaciones: [{ ...apelacion, texto, respuesta }] }
 //   { "accion": "apelacion_aceptar", "admin_id", "apelacion_id" }
 //   { "accion": "apelacion_rechazar", "admin_id", "apelacion_id", "respuesta"? }
+// "Soy ese" (migración 061):
+//   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null }
+//   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
 // El WhatsApp del Dictador (migración 043, privado: solo sale en las páginas de enlace):
 //   { "accion": "whatsapp", "admin_id" }                → { numero }
 //   { "accion": "whatsapp", "admin_id", "numero": "" }  guardar (vacío = quitarlo)
@@ -202,6 +205,46 @@ async function whatsapp(c: Record<string, unknown>) {
   return { ok: true, numero: n };
 }
 
+// "Soy ese": crear o cambiar un personaje (nombre y foto) y resolver solicitudes.
+const FOTO = /^https:\/\/[^\s"'<>]{5,480}$/;
+async function sePersonaje(c: Record<string, unknown>): Promise<{ ok: true; id: string }> {
+  const cambios: Record<string, unknown> = {};
+  if (c.nombre !== undefined) {
+    const n = String(c.nombre ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!n) throw new ErrorAdmin("nombre", "Escribe un nombre.");
+    cambios.nombre = n;
+  }
+  if (c.foto !== undefined) {
+    if (c.foto !== null && !FOTO.test(String(c.foto))) throw new ErrorAdmin("parametros", "Esa imagen no vale.");
+    cambios.foto = c.foto === null ? null : { url: String(c.foto) };
+  }
+  if (c.personaje_id) {
+    if (!UUID.test(String(c.personaje_id))) throw new ErrorAdmin("parametros", "Ese personaje no existe.", 404);
+    const { data: ya } = await sb.from("se_personajes").select("nombre").eq("id", c.personaje_id).maybeSingle();
+    if (!ya) throw new ErrorAdmin("parametros", "Ese personaje no existe.", 404);
+    if (cambios.nombre && cambios.nombre !== ya.nombre) cambios.manual = true; // TMDB o IGDB ya no lo renombran
+    const { error } = await sb.from("se_personajes").update(cambios).eq("id", c.personaje_id);
+    if (error) throw new ErrorAdmin("bd", error.message, 500);
+    return { ok: true, id: String(c.personaje_id) };
+  }
+  if (!cambios.nombre) throw new ErrorAdmin("nombre", "Escribe un nombre.");
+  const { data, error } = await sb.from("se_personajes")
+    .insert({ ...cambios, grupo: String(c.grupo ?? ""), manual: true, foto_mirada: true, orden: -1 }).select("id").single();
+  if (error) throw new ErrorAdmin("bd", "No se ha podido crear: " + error.message, 500);
+  return { ok: true, id: data.id };
+}
+async function seSolicitud(c: Record<string, unknown>) {
+  if (!UUID.test(String(c.solicitud_id ?? ""))) throw new ErrorAdmin("parametros", "Esa solicitud no existe.", 404);
+  const { data: s } = await sb.from("se_solicitudes").select("*").eq("id", c.solicitud_id).maybeSingle();
+  if (!s || s.estado !== "pendiente") throw new ErrorAdmin("resuelta", "Esa solicitud ya está resuelta.");
+  if (c.aprobar === true) {
+    await sePersonaje({ personaje_id: s.tipo === "foto" ? s.personaje_id : undefined, grupo: s.grupo, nombre: c.nombre ?? (s.tipo === "crear" ? s.nombre : undefined), foto: c.foto });
+  }
+  const { error } = await sb.rpc("se_resolver_solicitud", { p_admin: c.admin_id, p_id: s.id, p_aprueba: c.aprobar === true });
+  if (error) throw new ErrorAdmin("bd", error.message, 500);
+  return { ok: true };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   if (req.method !== "POST") return json({ ok: false, codigo: "parametros", error: "Usa POST" }, 405);
@@ -222,6 +265,8 @@ Deno.serve(async (req) => {
       case "apelaciones": return json(await apelaciones());
       case "apelacion_aceptar": return json(await apelacion("aceptar", c));
       case "apelacion_rechazar": return json(await apelacion("rechazar", c));
+      case "se_personaje": return json(await sePersonaje(c));
+      case "se_solicitud": return json(await seSolicitud(c));
       case "whatsapp": return json(await whatsapp(c));
       default: return json({ ok: false, codigo: "parametros", error: "Acción desconocida" }, 400);
     }

@@ -539,6 +539,27 @@ async function fotograma(p: Obj): Promise<Obj> {
   const [f] = await etiquetadas(p.persona_id, p.obras ?? []);
   return f ? { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma", foto_mirada: true } : { foto_mirada: true };
 }
+/** Para elegir la foto (admin): lo etiquetado del actor, lo de las obras y las fotos del actor. */
+async function imagenesPersonaje(id: unknown): Promise<Obj> {
+  const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
+  if (!p) throw new ErrorPublico("No existe", 404);
+  const bien = <T>(x: Promise<T>) => x.catch(() => null);
+  // Uno creado a mano no tiene obras: las de su grupo.
+  let obras: string[] = p.obras ?? [];
+  if (!obras.length && /^[sp]/.test(p.grupo)) obras = [p.grupo];
+  if (!obras.length && p.grupo[0] === "c") obras = (await tmdb(`/collection/${p.grupo.slice(1)}`)).parts?.map((x: Obj) => `p${x.id}`) ?? [];
+  const [etq, fotos, ...deObras] = await Promise.all([
+    p.persona_id ? bien(etiquetadas(p.persona_id, obras)) : null,
+    p.persona_id ? bien(tmdb(`/person/${p.persona_id}/images`)) : null,
+    ...obras.slice(0, 10).map(async (o) => {
+      const serie = o[0] === "s";
+      const [im, t1] = await Promise.all([bien(tmdb(`/${serie ? "tv" : "movie"}/${o.slice(1)}/images`)), serie ? bien(tmdb(`/tv/${o.slice(1)}/season/1`)) : null]);
+      return [...(im?.backdrops ?? []).slice(0, 25).map((x: Obj) => x.file_path), ...(t1?.episodes ?? []).map((x: Obj) => x.still_path)];
+    }),
+  ]);
+  const unicos = (l: (string | null | undefined)[]) => [...new Set(l.filter(Boolean))].slice(0, 90);
+  return { etiquetadas: unicos((etq ?? []).map((x: Obj) => x.ruta)), obra: unicos(deObras.flat()), actor: unicos((fotos?.profiles ?? []).map((x: Obj) => x.file_path)) };
+}
 /** Al elegir un personaje que aún no se ha mirado. */
 async function fotoPersonaje(id: unknown): Promise<Obj> {
   const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
@@ -654,6 +675,8 @@ Deno.serve(async (req) => {
         return json(await saga(cuerpo.id));
       case "personajes":
         return json(await personajes(cuerpo.grupo));
+      case "imagenes_personaje":
+        return json(await imagenesPersonaje(cuerpo.id));
       case "foto_personaje":
         return json(await fotoPersonaje(cuerpo.id));
       case "guardar_medios":

@@ -1423,7 +1423,8 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   return filas.length;
 }
 
-async function personajesDe(grupo: unknown) {
+/** Los juegos de un grupo (y sus versiones fusionadas) y su nombre. */
+async function juegosDeGrupo(grupo: unknown) {
   const m = /^(?:g([0-9a-f-]{36})|j(\d{1,9}))$/.exec(String(grupo ?? ""));
   if (!m) throw new ErrorPublico("grupo no válido");
   let ids: number[] = [];
@@ -1442,6 +1443,20 @@ async function personajesDe(grupo: unknown) {
   // Y las versiones fusionadas en ellos.
   const { data: al } = await sb.from("juegos_alias").select("alias_id").in("principal_id", ids);
   ids = [...new Set([...ids, ...(al ?? []).map((x: Obj) => Number(x.alias_id))])].slice(0, 200);
+  return { ids, nombre };
+}
+
+/** Para elegir la foto (admin): el arte y las capturas de los juegos. */
+async function imagenesGrupo(grupo: unknown) {
+  const { ids } = await juegosDeGrupo(grupo);
+  if (!ids.length) return { obra: [] };
+  const pedir = (t: string) => igdb<Obj[]>(t, `fields image_id; where game = (${ids.join(",")}); limit 60;`).catch(() => []);
+  const l = [...await pedir("artworks"), ...await pedir("screenshots")];
+  return { obra: [...new Set(l.map((x) => x.image_id).filter(Boolean))] };
+}
+
+async function personajesDe(grupo: unknown) {
+  const { ids, nombre } = await juegosDeGrupo(grupo);
   const lista: Obj[] = ids.length ? await igdb<Obj[]>("characters", `fields name, akas, mug_shot.image_id, games; where games = (${ids.join(",")}); limit 300;`) : [];
   const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
   const dentro = new Set(ids);
@@ -1507,6 +1522,8 @@ Deno.serve(async (req) => {
         if (!Number.isInteger(id) || id <= 0) throw new ErrorPublico("igdb_id no válido");
         return json(await artesDe(id));
       }
+      case "imagenes_grupo":
+        return json(await imagenesGrupo(cuerpo.grupo));
       case "personajes":
         return json(await personajesDe(cuerpo.grupo));
       case "fusionar_versiones":

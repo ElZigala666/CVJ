@@ -477,13 +477,15 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   const usados = new Set<string>();
   // Creado a mano por el admin (no viene de la fuente): no se toca.
   const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => a.startsWith("igdb:"));
+  const ordenes = new Map<string, number>();
   const filas = lista.flatMap((p) => {
     const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)));
     const ya = iguales.find((x: Obj) => !usados.has(x.id));
+    if (ya && aMano(ya)) ordenes.set(ya.id, p.orden); // solo su sitio en la lista
     if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
     // Un fotograma ya encontrado no se cambia por la foto del actor.
-    const foto: Obj = ya?.foto_tipo === "fotograma" || ya?.encuadre ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    const foto: Obj = (ya?.foto_tipo === "fotograma" || ya?.encuadre) && (!p.persona_id || ya.persona_id === p.persona_id) ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
     return [{
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
@@ -495,6 +497,7 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
     if (error) throw new Error(error.message);
   }
+  for (const [id, orden] of ordenes) await sb.from("se_personajes").update({ orden }).eq("id", id);
   // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
   const van = new Set(filas.map((f) => f.id));
   const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto).map((x: Obj) => x.id);
@@ -552,17 +555,25 @@ async function personajes(id: unknown): Promise<Obj> {
   for (const x of papeles.sort((a, b) => b.peso - a.peso)) {
     const alias = aliasDe(x.papel);
     if (!alias.length) continue;
-    const g = grupos.find((y) => y.alias.some((a: string) => alias.includes(a))
-      || (y.personas.has(x.persona) && [...palabras(y.alias)].some((w) => palabras(alias).has(w))));
+    const conNombre = grupos.filter((y) => y.alias.some((a: string) => alias.includes(a)));
+    // Antes, el mismo actor; y con otro actor, solo si no coinciden en la misma obra (varias "Barbie" en
+    // Barbie son personajes distintos; dos Dumbledore en películas distintas, el mismo).
+    const g = conNombre.find((y) => y.personas.has(x.persona))
+      ?? grupos.find((y) => y.personas.has(x.persona) && [...palabras(y.alias)].some((w) => palabras(alias).has(w)))
+      ?? conNombre.find((y) => !y.obras.has(x.obra));
     if (g) {
       for (const a of alias) if (!g.alias.includes(a)) g.alias.push(a);
       g.peso += x.peso; g.obras.add(x.obra); g.veces.set(x.papel, (g.veces.get(x.papel) ?? 0) + 1);
       g.personas.set(x.persona, { ...x, veces: (g.personas.get(x.persona)?.veces ?? 0) + 1 });
-    } else grupos.push({ alias, peso: x.peso, obras: new Set([x.obra]), veces: new Map([[x.papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
+    } else if (conNombre.length) {
+      // Nombre repetido: el primero del reparto se lo queda; este, con el de su actor.
+      const papel = `${x.papel} (${x.actor})`.slice(0, 80);
+      grupos.push({ alias: [normal(papel)], peso: x.peso, orden: x.orden, obras: new Set([x.obra]), veces: new Map([[papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
+    } else grupos.push({ alias, orden: x.orden, peso: x.peso, obras: new Set([x.obra]), veces: new Map([[x.papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
   }
   // Fuera los papeles genéricos ("Reporter", "Opponent"): una palabra común o muchos actores.
   const generico = /^(reporter|opponent|challenger|fight commentator|commentator|announcer|ring announcer|referee|policeman|police officer|officer|cop|nurse|doctor|waiter|waitress|bartender|guard|soldier|student|teacher|man|woman|boy|girl|driver|party guest|dancer|fan|thug|boxer|fighter|extra|crowd|customer|death eater|detective|judge|secretary|photographer|journalist|newscaster|news anchor|priest|receptionist|singer|agent|security guard)( ?#? ?\d+)?$/;
-  for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].alias.every((a: string) => generico.test(a)) || grupos[i].personas.size >= 5) grupos.splice(i, 1);
+  for (let i = grupos.length - 1; i >= 0; i--) if (grupos[i].alias.every((a: string) => generico.test(a)) || (grupos[i].personas.size >= 5 && grupos[i].orden > 12)) grupos.splice(i, 1);
   grupos.sort((a, b) => b.peso - a.peso);
   const lista: Obj[] = grupos.slice(0, MAX_PERSONAJES).map((g, i) => {
     // deno-lint-ignore no-explicit-any

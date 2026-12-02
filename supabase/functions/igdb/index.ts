@@ -1397,9 +1397,11 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
   const usados = new Set<string>();
   // Creado a mano por el admin (no viene de la fuente): no se toca.
   const aMano = (x: Obj) => x.manual && !x.persona_id && !(x.alias ?? []).some((a: string) => /^(igdb|fandom):/.test(a));
+  const ordenes = new Map<string, number>();
   const filas = lista.flatMap((p) => {
     const iguales = (hay ?? []).filter((x: Obj) => (x.alias ?? []).some((a: string) => p.alias.includes(a)) || p.alias.includes(fandom.norm(x.nombre)));
     const ya = iguales.find((x: Obj) => !usados.has(x.id));
+    if (ya && aMano(ya)) ordenes.set(ya.id, p.orden); // solo su sitio en la lista
     if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
     // La foto que ya tenía (de IGDB o de Fandom) se queda; si no, la de IGDB.
@@ -1415,6 +1417,7 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
     if (error) throw new Error(error.message);
   }
+  for (const [id, orden] of ordenes) await sb.from("se_personajes").update({ orden }).eq("id", id);
   // Los que ya no salen y nadie ha elegido (ni creó el admin), fuera.
   const van = new Set(filas.map((f) => f.id));
   const sobran = (hay ?? []).filter((x: Obj) => !van.has(x.id) && !x.manual && !x.foto && !x.oculto && !x.anadido_por).map((x: Obj) => x.id);
@@ -1653,7 +1656,7 @@ async function anadirPersonaje(c: Obj) {
   const w = (g.wikidata ?? []).find((x: Obj) => [x.en, x.es, ...(x.alias ?? [])].some((n) => n && fandom.norm(n) === k));
   const { clave, ...resto } = fila;
   const { data, error } = await sb.from("se_personajes").insert({
-    grupo, alias: [k, clave], foto_mirada: true, orden: 0, anadido_por: c.usuario,
+    grupo, alias: [k, clave], foto_mirada: true, orden: 5000, anadido_por: c.usuario,
     buscable: w ? [...new Set([w.en, w.es, ...(w.alias ?? [])].filter(Boolean))].slice(0, 24) : [], ...resto,
   }).select("id").single();
   if (error) throw new Error(error.message);

@@ -31,7 +31,8 @@
 //   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null, "encuadre"?: {x, y, zoom} }
 //   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
 //   { "accion": "se_eliminar", "personaje_id" } · { "se_fusionar", "queda", "sobra", "foto_de" } ·
-//   { "se_recuperar", "grupo" } (los ocultos) · { "se_distintos", "grupo", "pareja": "id|id" }
+//   { "se_recuperar", "grupo" } (los ocultos) · { "se_distintos", "grupo", "pareja": "id|id" } ·
+//   { "se_deshacer_foto", "cambio_id" }
 // El WhatsApp del Dictador (migración 043, privado: solo sale en las páginas de enlace):
 //   { "accion": "whatsapp", "admin_id" }                → { numero }
 //   { "accion": "whatsapp", "admin_id", "numero": "" }  guardar (vacío = quitarlo)
@@ -237,7 +238,7 @@ async function sePersonaje(c: Record<string, unknown>): Promise<{ ok: true; id: 
   }
   if (!cambios.nombre) throw new ErrorAdmin("nombre", "Escribe un nombre.");
   const { data, error } = await sb.from("se_personajes")
-    .insert({ ...cambios, alias: [String(cambios.nombre).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim()], grupo: String(c.grupo ?? ""), manual: true, foto_mirada: true, orden: -1 }).select("id").single();
+    .insert({ ...cambios, alias: [String(cambios.nombre).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim()], grupo: String(c.grupo ?? ""), manual: true, foto_mirada: true, orden: 5000 }).select("id").single();
   if (error) throw new ErrorAdmin("bd", "No se ha podido crear: " + error.message, 500);
   return { ok: true, id: data.id };
 }
@@ -254,6 +255,9 @@ async function seGestion(c: Record<string, unknown>) {
   } else if (c.accion === "se_fusionar") {
     if (!esUuid(c.queda) || !esUuid(c.sobra)) throw new ErrorAdmin("parametros", "Elige dos personajes.");
     await llamar("se_fusionar_personajes", { p_admin: c.admin_id, p_queda: c.queda, p_sobra: c.sobra, p_foto_de: esUuid(c.foto_de) ? c.foto_de : c.queda });
+  } else if (c.accion === "se_deshacer_foto") {
+    if (!esUuid(c.cambio_id)) throw new ErrorAdmin("parametros", "Ese cambio no existe.", 404);
+    await llamar("se_deshacer_foto", { p_cambio: c.cambio_id });
   } else if (c.accion === "se_recuperar") {
     return { ok: true, n: await llamar("se_recuperar_ocultos", { p_grupo: String(c.grupo ?? "") }) };
   } else {
@@ -300,7 +304,7 @@ Deno.serve(async (req) => {
       case "apelacion_aceptar": return json(await apelacion("aceptar", c));
       case "apelacion_rechazar": return json(await apelacion("rechazar", c));
       case "se_personaje": return json(await sePersonaje(c));
-      case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": return json(await seGestion(c));
+      case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": case "se_deshacer_foto": return json(await seGestion(c));
       case "se_solicitud": return json(await seSolicitud(c));
       case "whatsapp": return json(await whatsapp(c));
       default: return json({ ok: false, codigo: "parametros", error: "Acción desconocida" }, 400);

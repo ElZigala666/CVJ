@@ -221,7 +221,7 @@ export async function resumen(p: Pagina): Promise<string | null> {
 export type Personaje = { host: string; titulo: string; url: string | null; w: number; h: number; largo: number; prota: boolean; juegos: string[] };
 const INFOBOX = /(infobox.*(character|individual|npc)|(character|individual|npc)[ _-]*(infobox|box|template)|^template:(character|individual|personaje)$|infobox personaje|personaje infobox|ficha de personaje)/i;
 const CAT_SI = /(^|\b)(characters?|individuals|protagonists?|antagonists?|villains|personajes?|protagonistas|antagonistas|individuos|playable characters)(\b|$)/i;
-const REAL = /(^|\b)(voice actors?|actors|actresses|cast members|staff|developers|producers|directors|composers|writers|crew|real[ -]life (people|individuals)|real people|capcom (employees|staff)|disambiguations?|disambiguation pages)(\b|$)/i;
+const REAL = /( staff$| voice actors?$|^voice act(ors?|resses)$|^motion capture actors$|^(actors|actresses|cast members|developers|producers)$|^living people$|^real[ -](life )?people$|^disambiguations?$|^disambiguation pages$)/i;
 const CAT_NO = /(character (classes|creation|skins|outfits|themes|lists?|navbox)|lists of characters|real people|real-life|actors|cast|voice|crew|developers|memories|missions|quests|files?|notes|database|galler|templates|weapons|items|locations)/i;
 
 /** De unos títulos, los que son personajes, con su foto. juegos: para saber en cuáles sale. */

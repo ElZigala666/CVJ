@@ -34,13 +34,13 @@ const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', val
 let ultimoRefresco = 0;
 
 /** La pestaña activa (de la barra de CP) según la ruta. */
-function activaDe(sub, params) {
+function activaDe(sub, params, todas = false) {
   const yo = usuarioActual()?.id;
   if (sub === '' || sub === 'cartelera') return 'cartelera';
   if (sub === 'perfil') {
     if (params[1] && params[1] !== yo) return '';
     // #cp/perfil/{yo}/tiers|quiero|viendo: su pestaña si está en la barra; si no, Mi sala.
-    return params[2] && cfgBarra.config().pestanas.includes(params[2]) ? params[2] : 'perfil';
+    return params[2] && (todas ? cfgBarra.opcion(params[2]) : cfgBarra.config().pestanas.includes(params[2])) ? params[2] : 'perfil';
   }
   return sub;
 }
@@ -65,14 +65,18 @@ function barra(activa) {
 /** En escritorio, la barra lateral de CP: las mismas pestañas, en el mismo orden. */
 function lateral(activa) {
   const n = datos.avisosSinLeer();
-  const ids = cfgBarra.config().pestanas;
+  // Primero las de la barra del móvil, en su orden; después, todas las demás secciones.
+  const suyas = cfgBarra.config().pestanas;
+  const ids = [...suyas, ...cfgBarra.OPCIONES.map((o) => o.id).filter((x) => !suyas.includes(x))];
   return `
     <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('atras', { tam: 16, color: 'currentColor' })}${icono('logo', { tam: 16, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
     <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('md')}</a>
     <a class="cp-lateral-valorar" href="#cp/buscar">${icono('buscar', { tam: 18, color: 'currentColor' })}<span>Buscar</span></a>
     <nav class="cp-lateral-nav" aria-label="CP">
       ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span></a>`; }).join('')}
+      <a class="cp-lateral-tab${activa === 'soyese' ? ' activa' : ''}" href="#cp/soyese">${icono('pacto', { tam: 22, color: 'currentColor' })}<span>Soy ese</span></a>
       <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos">${icono('campana', { tam: 22, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
+      <button type="button" class="cp-lateral-tab" data-abrir-ajustes="ajustes-cp">${icono('ajustes', { tam: 22, color: 'currentColor' })}<span>Ajustes de CP</span></button>
     </nav>
     <p class="cp-lateral-tmdb"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">Datos de TMDB</a></p>`;
 }
@@ -93,7 +97,7 @@ export function render(el, { params = [] } = {}) {
   el.classList.add('cp-pantalla');
   el.innerHTML = `
     <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia${cfgBarra.config().pestanas.includes('aldia') ? '' : ' sin-barra-cp'}` : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
-      <aside class="cp-lateral" data-ref="lateral">${lateral(activa)}</aside>
+      <aside class="cp-lateral" data-ref="lateral">${lateral(activaDe(sub, params, true))}</aside>
       <div class="cp-contenido" data-ref="contenido"></div>
       <nav class="cp-barra" data-ref="barra" aria-label="CP">${barra(activa)}</nav>
     </div>`;
@@ -133,7 +137,7 @@ export function render(el, { params = [] } = {}) {
     const l = el.querySelector('[data-ref="lateral"]');
     const hb = barra(activa);
     if (b && b.__html !== hb) { b.innerHTML = hb; b.__html = hb; }
-    const hl = lateral(activa);
+    const hl = lateral(activaDe(sub, params, true));
     if (l && l.__html !== hl) { l.innerHTML = hl; l.__html = hl; }
     // La campana de la cabecera (Buscar la pinta una sola vez).
     const sin = datos.avisosSinLeer();

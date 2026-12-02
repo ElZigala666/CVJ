@@ -438,3 +438,12 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
 
 /* Tier list compacta en escritorio: portadas algo más grandes. */
 .tiers.compacta .portada-tier { width: 84px; }
+
+/* Todas las secciones en la barra lateral: si no caben, se desplaza. */
+@media (min-width: 768px) {
+  #barra { overflow-y: auto; scrollbar-width: thin; }
+  #barra > * { flex-shrink: 0; }
+  .barra-ajustes { border: 0; background: none; opacity: .62; cursor: pointer; }
+  .barra-ajustes:hover { opacity: 1; }
+}
+@media (min-width: 1024px) { #barra .barra-tab { padding-top: 8px; padding-bottom: 8px; } }

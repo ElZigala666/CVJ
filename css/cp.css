@@ -1078,3 +1078,21 @@ html[data-cp] .galeria-indicador { z-index: 30; }
   .cp-desc-cab { margin: 44px 0 -10px; }
   .cp-desc-hueco { height: 268px; background-size: 100% 225px; }
 }
+
+/* El logo abre el menú de secciones; hasta la primera vez, se agita de vez en cuando. */
+button.cp-cabecera-logo { padding: 0; border: 0; background: none; color: inherit; }
+.cp-cabecera-der { gap: 2px; }
+.cp-ficha-barra .cp-cabecera-logo { margin: 0 auto; }
+.cp-campana.en-sala + .cp-campana.en-sala { margin-left: 0; }
+.cp-ficha-barra .cp-cabecera-logo ~ .cp-campana.en-sala { margin-left: 0; }
+.cp-agita { animation: cp-agita 7s ease-in-out 2s infinite; }
+@keyframes cp-agita { 0%, 10%, 100% { transform: none; } 2%, 6% { transform: rotate(-5deg) scale(1.04); } 4%, 8% { transform: rotate(5deg) scale(1.04); } }
+@media (prefers-reduced-motion: reduce) { .cp-agita { animation: none; } }
+@media (min-width: 768px) {
+  .cp-lateral { overflow-y: auto; scrollbar-width: thin; }
+  .cp-lateral > *, .cp-lateral-tab { flex-shrink: 0; }
+  .cp-lateral-tab { height: 42px; }
+  button.cp-lateral-tab { border: 0; background: none; cursor: pointer; }
+  .cp-ficha-barra .cp-cabecera-logo { display: none; }
+  .cp-ficha-barra .cp-cabecera-logo + .cp-campana.en-sala { margin-left: auto; }
+}

@@ -57,12 +57,13 @@ const ESQUELETO = `
  * @param {{ foto: (ruta: string) => Node|null, indicador: (desde: string, hacia: string|null, p: number) => void, indicadorQuieto: () => void }} op
  *   foto: la vecina tal como está (si sigue montada) o su última foto; null = esqueleto.
  */
-export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuieto, principales = null, barra = null }) {
+export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuieto, principales = null, barra = null, indice = () => null, movido = () => vista, ruta = (id) => `#${id}` }) {
   const leerPrincipales = () => { if (principales) PRINCIPALES = principales(); };
   let g = null;        // el gesto en curso
   let capa = null;     // la pestaña vecina
   let capaRuta = null;
   let ocupadoAnim = false;
+  let el = null;       // lo que se mueve (en CP, el contenido sin su barra)
 
   const ancho = () => vista.getBoundingClientRect().width || window.innerWidth;
   const poner = (el, x, animar) => {
@@ -87,9 +88,8 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
   }
   function quitarCapa() { capa?.remove(); capa = null; capaRuta = null; }
   function limpiar() {
-    vista.style.transition = '';
-    vista.style.transform = '';
-    vista.style.willChange = '';
+    if (el) { el.style.transition = ''; el.style.transform = ''; el.style.willChange = ''; }
+    el = null;
     quitarCapa();
     indicadorQuieto();
   }
@@ -158,11 +158,11 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
       // Borde: rebote elástico, sin vecina.
       quitarCapa();
       const r = Math.sign(dx) * Math.min(72, Math.abs(dx) / 3);
-      poner(vista, r, false);
+      poner(g.el, r, false);
       return;
     }
     prepararCapa(vecina);
-    poner(vista, dx, false);
+    poner(g.el, dx, false);
     poner(capa, dx + dir * W, false);
     indicador(PRINCIPALES[i], vecina, Math.min(1, Math.abs(dx) / W));
   }
@@ -174,13 +174,13 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
     const sigue = !!vecina && (Math.abs(dx) > W / 3 || (Math.abs(v) > RAPIDO && Math.sign(v) === Math.sign(dx) && Math.abs(dx) > 24));
     ocupadoAnim = true;
     if (!sigue) {
-      poner(vista, 0, true);
+      poner(g.el, 0, true);
       if (capa) poner(capa, dir * W, true);
       indicador(PRINCIPALES[g.i], vecina ?? null, 0);
       setTimeout(() => { limpiar(); ocupadoAnim = false; }, DURACION + 20);
       return;
     }
-    poner(vista, -dir * W, true);
+    poner(g.el, -dir * W, true);
     poner(capa, 0, true);
     indicador(PRINCIPALES[g.i], vecina, 1);
     setTimeout(() => {
@@ -200,7 +200,7 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
       };
       window.addEventListener('cvj:pantalla', terminar);
       setTimeout(terminar, 1500);
-      location.hash = `#${vecina}`;
+      location.hash = ruta(vecina);
     }, DURACION);
   }
 
@@ -218,9 +218,9 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
       g = { sub: true, zona, x: t.clientX, y: t.clientY, dir: null, pasos: [{ x: t.clientX, t: e.timeStamp }] };
       return;
     }
-    const i = indiceActual();
+    const i = indice() ?? indiceActual();
     if (i < 0 || (!desdeBarra && ocupado(e.target, vista))) return;
-    g = { x: t.clientX, y: t.clientY, i, dir: null, pasos: [{ x: t.clientX, t: e.timeStamp }] };
+    g = { el: movido(), x: t.clientX, y: t.clientY, i, dir: null, pasos: [{ x: t.clientX, t: e.timeStamp }] };
   };
   vista.addEventListener('touchstart', (e) => empezar(e, false), { passive: true });
   // La barra de abajo también cambia de pestaña principal deslizando.
@@ -240,7 +240,7 @@ export function iniciarDeslizar(vista, { foto: fotoDe, indicador, indicadorQuiet
       if (Math.abs(dx) < Math.abs(dy) * 1.3 || document.body.classList.contains('seleccionando')) { g = null; return; }
       g.dir = 'h';
       g.x = t.clientX; // sin salto al empezar a seguir el dedo
-      if (!g.sub) vista.style.willChange = 'transform';
+      if (!g.sub) { el = g.el; el.style.willChange = 'transform'; }
     }
     if (e.cancelable) e.preventDefault();
     const d = t.clientX - g.x;

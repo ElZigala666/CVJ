@@ -10,6 +10,7 @@ import { REACCIONES, reaccion } from '../social.js';
 import * as datos from './datos.js';
 import { marquesina, esc, poster, matriz, verbo, rutaMedio, rutaPerfil, tipoTexto, cuando, avatares, ESTADOS } from './ui.js';
 import { marcas } from './marcar.js';
+import { sinTocar } from '../menu-secciones.js';
 
 /** "‹ CVJ": vuelve a la pantalla de CVJ desde la que se entró (js/app.js). */
 export const botonCvj = (clase = '') => `
@@ -23,14 +24,19 @@ export function botonAvisos(clase = '') {
   return `<a class="cp-campana ${clase}" href="#cp/avisos" aria-label="Avisos">${icono('campana', { tam: 22, color: 'currentColor' })}<b class="cp-contador" data-cp-avisos-n${n ? '' : ' hidden'}>${n > 99 ? '99+' : n}</b></a>`;
 }
 
+/** La lupa, a la izquierda de la campana: el mismo buscador que el "+". */
+export const botonLupa = (clase = '') => `<a class="cp-campana ${clase}" href="#cp/buscar" aria-label="Buscar una película o serie">${icono('buscar', { tam: 22, color: 'currentColor' })}</a>`;
+/** El logo: abre el menú con todas las secciones de CP. */
+export const botonLogo = () => `<button type="button" class="cp-cabecera-logo${sinTocar() ? ' cp-agita' : ''}" data-menu-secciones="cp" aria-label="Todas las secciones de CP" aria-haspopup="menu">${marquesina('sm')}</button>`;
+
 /** Cabecera de Cartelera, Buscar y Avisos: ‹ CVJ · la marquesina · avisos y mi avatar. */
 export function cabecera() {
   const yo = usuarioActual();
   return `
     <header class="cp-cabecera">
       ${botonCvj()}
-      <a class="cp-cabecera-logo" href="#cp" aria-label="CP, cartelera">${marquesina('sm')}</a>
-      <span class="cp-cabecera-der">${botonAvisos()}<a class="cp-cabecera-yo" href="#cp/perfil" aria-label="Mi sala">${avatar(cvj.usuario(yo?.id) ?? yo, 40)}</a></span>
+      ${botonLogo()}
+      <span class="cp-cabecera-der">${botonLupa()}${botonAvisos()}<a class="cp-cabecera-yo" href="#cp/perfil" aria-label="Mi sala">${avatar(cvj.usuario(yo?.id) ?? yo, 40)}</a></span>
     </header>`;
 }
 

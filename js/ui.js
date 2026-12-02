@@ -152,11 +152,11 @@ export function cabeceraAtras(titulo, subtitulo = '') {
 export function cabecera(usuario, junto = '') {
   return `
     <header class="cabecera">
-      <a class="marca" href="#inicio" aria-label="CVJ, ir a Inicio">
+      <button type="button" class="marca" data-menu-secciones="cvj" aria-label="Todas las secciones" aria-haspopup="menu">
         ${icono('logo', { tam: 30, color: 'var(--acento)' })}
         <span class="marca-texto">CVJ</span>
-      </a>
-      <span class="cabecera-derecha">${junto}<button type="button" class="cabecera-yo" data-menu-yo aria-label="Mi perfil y Ajustes" aria-haspopup="menu">${avatar(usuario, 40)}</button></span>
+      </button>
+      <span class="cabecera-derecha"><a class="cabecera-avisos" href="#buscar" aria-label="Buscar un juego">${icono('buscar', { tam: 24, color: 'currentColor' })}</a>${junto}<button type="button" class="cabecera-yo" data-menu-yo aria-label="Mi perfil y Ajustes" aria-haspopup="menu">${avatar(usuario, 40)}</button></span>
     </header>`;
 }
 

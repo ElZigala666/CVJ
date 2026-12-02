@@ -5,7 +5,7 @@
 //   c) populares y mejor valoradas de los géneros, idiomas y países que más veo.
 // Lo de r y c pasa por mis gustos (js/cp/gustos.js). No se acaba: cada fuente agotada deja sitio a
 // las demás y c va abriendo la mano (variantes). Gestos (la tarjeta sigue al dedo y gira un poco):
-//   derecha = vista · izquierda = no la he visto · arriba = quiero verla · tocar = Valorar.
+//   derecha = vista · izquierda = no la he visto · arriba = quiero verla · tocar = su ficha (al volver, la misma tarjeta: `pausa`).
 // Con botones equivalentes abajo (y flechas del teclado) y "Deshacer" el último. Tras "Vista",
 // la fila de letras S-F y "¿Cómo la viste?" (js/cp/marcar.js).
 import { tutorialPrimeraVez, enlaceTutorial } from '../../tutorial.js';
@@ -17,16 +17,16 @@ import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
 import * as gustos from '../gustos.js';
 import { notaALetra } from '../../notas.js';
-import { abrirValorar } from '../valorar.js';
-import { esc, tipoTexto } from '../ui.js';
+import { esc, tipoTexto, rutaMedio } from '../ui.js';
 import { marcar, restaurar, mostrarLetras, cerrarLetras } from '../marcar.js';
 
 const DECADAS = [['', 'Década'], ['2020', '2020s'], ['2010', '2010s'], ['2000', '2000s'], ['1990', '90s'], ['1980', '80s'], ['1970', '70s'], ['1960', '60s'], ['1950', '50s']];
 const UMBRAL = 110;
-const AYUDA = 'Derecha, vista · izquierda, no · arriba, quiero verla · toca para valorar';
+const AYUDA = 'Derecha, vista · izquierda, no · arriba, quiero verla · toca para ver la ficha';
 const PATRON = ['g', 'r', 'c', 'r', 'g', 'c'];
 const saltadas = new Set(); // las de esta sesión (por si aún no se han guardado)
 export const olvidarSaltadas = () => saltadas.clear();
+let pausa = null; // la tanda, mientras se mira la ficha de una
 const filtros = { tipo: 'pelicula', orden: 'ti', decada: '', genero: '' };
 
 export function render(el, { yo }) {
@@ -37,7 +37,7 @@ export function render(el, { yo }) {
   let cargando = false;
   let error = null;
   let generos = null;
-  const historial = []; // [{ m, accion, antes }]
+  let historial = []; // [{ m, accion, antes }]
   let vivo = true;
 
   const marcado = (id) => !!datos.miValoracion(yo.id, id);
@@ -51,7 +51,7 @@ export function render(el, { yo }) {
         ${enlaceTutorial('aldia')}
       </header>
       <div class="cp-aldia-filtros" data-ref="filtros"></div>
-      <div class="cp-aldia-pila" data-ref="pila"></div>
+      <div class="cp-aldia-pila" data-ref="pila" data-sin-deslizar></div>
       <div class="cp-aldia-botones">
         <button type="button" class="cp-aldia-boton no" data-aldia="no" aria-label="No la he visto">${icono('cerrar', { tam: 26, color: 'currentColor' })}</button>
         <button type="button" class="cp-aldia-boton quiero" data-aldia="quiero" aria-label="Quiero verla">${icono('quiero', { tam: 24, color: 'currentColor' })}</button>
@@ -228,18 +228,13 @@ export function render(el, { yo }) {
     }, carta ? 200 : 0);
   }
 
-  /** Tocar la tarjeta: Valorar completa; al guardar, la siguiente. */
-  function valorar() {
+  /** Tocar la tarjeta: su ficha (la tanda se queda guardada para la vuelta). */
+  function verFicha() {
     const m = cola[0];
-    if (!m || saliendo) return;
+    if (!m || saliendo || !vivo) return;
     cerrarLetras();
-    abrirValorar(m.id, {
-      alGuardar: () => {
-        if (!vivo || cola[0]?.id !== m.id) return;
-        historial.push({ m: cola.shift(), accion: 'valorada', antes: null });
-        pasar(el.querySelector('.cp-aldia-carta.arriba'), 1, 40);
-      },
-    });
+    pausa = { cola, fuentes, historial };
+    location.hash = rutaMedio(m);
   }
 
   /** Decidir la de arriba: 'vista' | 'quiero' | 'no'. */
@@ -299,7 +294,7 @@ export function render(el, { yo }) {
     c.style.transition = 'transform 240ms cubic-bezier(.2, 1.4, .4, 1)';
     c.style.transform = '';
     for (const v of ['--vista', '--no', '--quiero']) c.style.setProperty(v, '0');
-    if (toque) setTimeout(valorar, 30); // tras el clic: que no caiga en la hoja
+    if (toque) setTimeout(verFicha, 30); // tras el clic: que no caiga en la ficha
   };
   pila.addEventListener('pointerup', soltar);
   pila.addEventListener('pointercancel', soltar);
@@ -334,8 +329,24 @@ export function render(el, { yo }) {
   pintarFiltros();
   // Entrando directo, las personas del grupo pueden tardar un momento más (6 s como mucho).
   const hayGrupo = async () => { for (let i = 0; i < 30 && vivo && !datos.activos().length; i++) await new Promise((ok) => setTimeout(ok, 200)); };
-  cargando = true;
-  pintarPila();
+  const vuelta = pausa;
+  pausa = null;
+  if (vuelta) {
+    // Al volver de la ficha: la misma tanda. Si allí se ha marcado, esa tarjeta pasa sola.
+    ({ cola, fuentes, historial } = vuelta);
+    turno = 1;
+    pintarPila();
+    const m = cola[0];
+    if (m && marcado(m.id)) setTimeout(() => {
+      if (!vivo || saliendo || cola[0]?.id !== m.id) return;
+      historial.push({ m: cola.shift(), accion: 'valorada', antes: null });
+      pasar(el.querySelector('.cp-aldia-carta.arriba'), 1, 40);
+    }, 500);
+    else if (cola.length < 5) cargar();
+  } else {
+    cargando = true;
+    pintarPila();
+  }
   // Los géneros (para pedir los que más veo) y mis datos, antes de empezar; sin ellos, igual empieza.
   Promise.allSettled([tmdb.generos().then((gs) => { generos = gs; }), datos.estadoCarga() === 'frescos' ? null : datos.refrescar(), hayGrupo()])
     .then(() => { if (vivo && !turno) reiniciar(); else if (vivo) pintarFiltros(); });

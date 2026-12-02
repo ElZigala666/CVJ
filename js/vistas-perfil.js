@@ -137,6 +137,9 @@ const botonImagen = (lista) => `
     <button type="button" class="boton-secundario neutro con-icono" data-tiers-imagen="${esc(lista)}">${icono('compartir', { tam: 18, color: 'currentColor' })}<span>Compartir como imagen</span></button>
   </div>`;
 
+/** Todos sus juegos, también los que esconde el "+N" (para deslizar entre fichas). */
+const galeriaDe = (t) => ` data-galeria="${esc(LETRAS.flatMap((l) => t.filas[l]).filter((x) => !x.esColeccion).map((x) => x.medio?.id ?? x.juego.igdb_id).join(' '))}"`;
+
 export function htmlTiers(id) {
   const lista = `u:${id}`;
   const t = datosTiers(lista);
@@ -147,7 +150,7 @@ export function htmlTiers(id) {
   return `
     <p class="tiers-sub">${t.total} ${t.total === 1 ? 'juego' : 'juegos'}, según sus notas${datos.usuario(id)?.tiers_orden ? ' y su orden' : ''}</p>
     ${barraTiers(lista, t)}
-    <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : ' data-lista'}>
+    <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : ` data-lista${galeriaDe(t)}`}>
       ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => item(x.juego, x.esColeccion, formatearNota(x.nota),
         x.horas ? metricas.textoAprox(x.horas, x.estimadas) : '', n++ < 12, !orden, orden ? x.clave : null)))).join('')}
     </div>
@@ -163,7 +166,7 @@ export function htmlTiersGrupo() {
   return `
     <p class="tiers-sub">${t.total} ${t.total === 1 ? 'juego' : 'juegos'}, con la nota media de todos${conSolos() ? '' : ' (con 2 notas o más)'}</p>
     ${barraTiers('grupo', t)}
-    <div class="tiers ${modo}">
+    <div class="tiers ${modo}"${galeriaDe(t)}>
       ${LETRAS.map((l) => fila(l, 'grupo', modo, t.filas[l].map((x) => item(x.juego, x.esColeccion, formatearNota(x.nota), `${x.votos} ${x.votos === 1 ? 'nota' : 'notas'}`, n++ < 12, false)))).join('')}
     </div>
     ${botonImagen('grupo')}`;
@@ -180,7 +183,7 @@ export function htmlTiersFuente(lista) {
   return `
     ${f.sub ? `<p class="tiers-sub">${f.sub(t)}</p>` : ''}
     ${barraTiers(lista, t)}
-    <div class="tiers ${modo}${orden ? ' ordenando' : ''}">
+    <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : galeriaDe(t)}>
       ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 72 : 51 })), f.vacioRango)).join('')}
     </div>
     ${orden ? '' : botonImagen(lista)}`;

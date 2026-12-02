@@ -4471,3 +4471,20 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .se-antes i { font-style: normal; font-size: 12px; }
 .aviso-fila-extra:has(.se-antes) { display: block; -webkit-line-clamp: unset; overflow: visible; }
 .rec-hecho { font-size: 14px; color: var(--texto-2); }
+
+/* Menús con todas las secciones (js/menu-secciones.js) */
+.cabecera button.marca { padding: 0; border: 0; background: none; color: inherit; }
+.hoja-lateral .hoja-asa, .hoja-superior .hoja-asa { display: none; }
+.hoja-lateral .hoja-arrastre, .hoja-superior .hoja-arrastre { pointer-events: none; padding: 16px 20px 0; }
+.hoja-lateral .hoja-arrastre button, .hoja-superior .hoja-arrastre button { pointer-events: auto; }
+.capa-hoja.hoja-lateral { left: 0; }
+.capa-hoja.hoja-lateral .hoja { top: 0; bottom: 0; left: 0; width: min(300px, 84vw); max-width: none; max-height: none; height: 100%; border-radius: 0 24px 24px 0; padding-top: env(safe-area-inset-top); transform: translateX(-100%); }
+.capa-hoja.hoja-lateral.visible .hoja { transform: none; }
+.capa-hoja.hoja-superior .hoja { top: 0; bottom: auto; max-height: 92dvh; border-radius: 0 0 24px 24px; padding-top: env(safe-area-inset-top); transform: translate(-50%, -100%); }
+.capa-hoja.hoja-superior.visible .hoja { transform: translate(-50%, 0); }
+.menu-secciones { display: flex; flex-direction: column; gap: 2px; padding-bottom: env(safe-area-inset-bottom); }
+.menu-secciones > * { min-height: 48px; padding: 0 12px; border: 0; border-radius: 14px; background: none; color: var(--texto); display: flex; align-items: center; gap: 14px; font-size: 16px; font-weight: 600; text-decoration: none; text-align: left; }
+.menu-secciones > .activa { background: var(--acento-suave); color: var(--acento); }
+.menu-secciones > :active { background: var(--superficie-2); }
+.hoja-superior .menu-secciones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hoja-superior .menu-secciones > * { min-height: 76px; padding: 8px 4px; flex-direction: column; justify-content: center; gap: 6px; font-size: 13px; text-align: center; background: var(--superficie); }

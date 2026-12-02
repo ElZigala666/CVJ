@@ -11,6 +11,8 @@ import * as cfgBarra from './barra.js';
 import * as telon from './cp/telon.js';
 import * as prefsCp from './cp/preferencias.js';
 import { aplicarIcono } from './icono-app.js';
+import './menu-secciones.js';
+import * as barraCp from './cp/barra.js';
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -65,7 +67,10 @@ function cargarSegundoPlano() {
   segundoPlano = true;
   setTimeout(() => enCalma(() => {
     cargarSeleccion();
-    import('./deslizar.js').then((m) => m.iniciarDeslizar(vista, { foto: fotoDe, indicador: moverIndicador, indicadorQuieto: () => colocarIndicador(), principales: cfgBarra.principales, barra }));
+    import('./deslizar.js').then((m) => m.iniciarDeslizar(vista, { foto: fotoDe, indicador: moverIndicador, indicadorQuieto: () => colocarIndicador(), principales: () => (enCp() ? barraCp.config().pestanas : cfgBarra.principales()), barra,
+      indice: () => (enCp() ? (window.innerWidth < 768 ? barraCp.config().pestanas.indexOf(pestanaCp(leerRuta().params)) : -1) : null),
+      movido: () => (enCp() && vista.querySelector('.cp-contenido')) || vista,
+      ruta: (id) => (enCp() ? barraCp.ruta(id) : `#${id}`) }));
     import('./estimaciones.js').then((m) => m.iniciarEstimaciones());
     import('./insignias.js').then((m) => m.iniciarInsignias());
     for (const r of ['inicio', 'perfil', 'buscar', 'rankings', 'juego']) RUTAS[r]().catch(() => {});
@@ -104,11 +109,30 @@ function copiaDe(p) {
   for (const x of copia.querySelectorAll('input, textarea, select, button, a')) x.setAttribute('tabindex', '-1');
   return copia;
 }
+// CP: la pestaña de su barra en la que estoy ('' si no es ninguna) y sus fotos.
+const enCp = () => montada?.ruta === 'cp';
+function pestanaCp(params) {
+  const p = (params ?? []).filter(Boolean);
+  const yo = usuarioActual()?.id;
+  if (!p.length) return 'cartelera';
+  if (p[0] !== 'perfil') return p.length === 1 ? p[0] : '';
+  if (p.length > 1 && p[1] !== yo) return '';
+  return p[2] ?? 'perfil';
+}
+const fotosCp = new Map();
+function fotoCp() {
+  const id = pestanaCp(montada.params);
+  if (!barraCp.config().pestanas.includes(id)) return;
+  const copia = copiaDe(actual.pantalla);
+  for (const x of copia.querySelectorAll('.cp-barra, .cp-lateral')) x.remove();
+  fotosCp.set(id, copia);
+}
 function guardarFoto() {
+  if (actual?.pantalla && enCp()) { fotoCp(); return; }
   if (actual?.pantalla && esPestana(montada)) fotos.set(montada.ruta, copiaDe(actual.pantalla));
 }
 /** La vecina al deslizar: si sigue montada, una copia de cómo está ahora; si no, la última foto. */
-const fotoDe = (ruta) => (vivas.get(ruta) ? copiaDe(vivas.get(ruta).pantalla) : fotos.get(ruta)?.cloneNode(true) ?? null);
+const fotoDe = (ruta) => (enCp() ? fotosCp.get(ruta)?.cloneNode(true) ?? null : vivas.get(ruta) ? copiaDe(vivas.get(ruta).pantalla) : fotos.get(ruta)?.cloneNode(true) ?? null);
 
 // Las pestañas principales ya visitadas se quedan montadas (ocultas): volver es instantáneo y
 // sin repintar. Las demás pantallas se desmontan al salir.
@@ -123,6 +147,7 @@ function olvidarPestanas() {
   for (const x of vivas.values()) desmontar(x);
   vivas.clear();
   fotos.clear();
+  fotosCp.clear();
 }
 
 // Indicador de la barra inferior: bajo la pestaña activa; al deslizar, acompaña al dedo.
@@ -189,9 +214,11 @@ function pintarBarra() {
     const tab = `<a class="barra-tab barra-escritorio" href="#${ruta}" data-ruta="${ruta}">${icono(ruta, { tam: 24 })}<span>${texto}</span></a>`;
     // Columnas: solo en la barra lateral de escritorio (en el móvil, desde Inicio).
     return ruta === 'rankings' ? `${tab}<a class="barra-tab barra-solo-escritorio" href="#columnas" data-ruta="columnas">${icono('columnas', { tam: 24 })}<span>Columnas</span></a>` : tab;
-  }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas barra-soyese" href="#soyese" data-ruta="soyese">${icono('pacto', { tam: 20 })}<span>Soy ese</span></a><a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
+  }).join('') + [['tierlist', 'Tier list', 'trofeo'], ['cifras', 'Estadísticas', 'diana'], ['biblioteca', 'Biblioteca', 'monitor'], ['avisos', 'Avisos', 'aviso']].map(([r, t, ic]) => `<a class="barra-tab barra-solo-escritorio" href="#${r}" data-ruta="${r}">${icono(ic, { tam: 24 })}<span>${t}</span></a>`).join('')
+    + `<a class="barra-tab barra-solo-escritorio barra-propuestas barra-soyese" href="#soyese" data-ruta="soyese">${icono('pacto', { tam: 20 })}<span>Soy ese</span></a><a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
     // CP: en escritorio, discreto, con Propuestas y Cementerio (solo con CP activado).
-    + (cfgBarra.conCp() ? `<a class="barra-tab barra-solo-escritorio barra-cp-lateral" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 20 })}<span>CP</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>` : '');
+    + (cfgBarra.conCp() ? `<a class="barra-tab barra-solo-escritorio barra-cp-lateral" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 20 })}<span>CP</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>` : '')
+    + `<button type="button" class="barra-tab barra-solo-escritorio barra-ajustes" data-abrir-ajustes="ajustes">${icono('ajustes', { tam: 20 })}<span>Ajustes</span></button>`;
 }
 
 // Buscador de la barra lateral (escritorio): lo que se escribe va al buscador de la app.
@@ -325,7 +352,7 @@ function pintarContadorAvisos() {
   const ncp = cpNuevos();
   for (const p of barra.querySelectorAll('[data-cp-nuevo]')) p.hidden = !ncp;
   const html = `
-    <a class="cabecera-avisos esquina-avisos" href="#avisos" data-ruta="avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
+    <a class="cabecera-avisos" href="#buscar" aria-label="Buscar un juego">${icono('buscar', { tam: 22, color: 'currentColor' })}</a><a class="cabecera-avisos esquina-avisos" href="#avisos" data-ruta="avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
       ${icono('aviso', { tam: 24, color: 'currentColor' })}
       ${n ? `<b class="avisos-contador">${n > 99 ? '99+' : n}</b>` : ''}
     </a>${avatar(datos.usuario(yo.id) ?? yo, 40, '#perfil')}`;
@@ -616,6 +643,7 @@ document.addEventListener('click', (e) => {
 window.addEventListener('cvj:psn-asistente', () => { if (usuarioActual()) abrirAjustes(alSalir, { psn: true }); });
 // "Conectar PlayStation, Xbox o Steam" (bienvenida de Inicio): Ajustes en Plataformas.
 window.addEventListener('cvj:ajustes-plataformas', () => { if (usuarioActual()) abrirAjustes(alSalir, { plataformas: true }); });
+window.addEventListener('cvj:ajustes', () => { if (usuarioActual()) abrirAjustes(alSalir); });
 window.addEventListener('cvj:ajustes-cp', () => { if (usuarioActual()) abrirAjustes(alSalir, { cp: true }); });
 // Vuelta del inicio de sesión de Steam (?steam=vuelta&openid.…): validar y enseñar el resultado en Ajustes.
 if (/[?&]steam=vuelta/.test(location.search)) import('./steam.js').then((m) => m.revisarVuelta()?.then(() => { if (usuarioActual()) abrirAjustes(alSalir, { steam: true }); }));

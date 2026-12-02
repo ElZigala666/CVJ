@@ -42,6 +42,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   carga perezosa de pantallas. Las 4 pestañas principales ya visitadas siguen montadas
   (ocultas, `.pantalla[hidden]`) y volver es instantáneo; lo demás se desmonta al salir.
   Lo que haga una pantalla oculta (títulos, celebraciones, gestos en window) mira `el.hidden`.
+- `js/menu-secciones.js`: TODAS las secciones: en móvil, el logo de Inicio (panel izquierdo) y el logo CP
+  (panel de arriba; se agita hasta la primera vez: `preferencias.menu_cp`); en escritorio, las barras
+  laterales. Una sección nueva se añade ahí. Lupa a la izquierda de los avisos (CVJ y CP).
+  Deslizar entre pestañas vale también en CP (`movido` = `.cp-contenido`, `pestanaCp()` de app.js). Deslizar
+  entre fichas: `[data-galeria]` (ids enteros: tier lists), `[data-lista]` o el grupo más cercano.
 - Repintar: `pintarHtml(el, html)` (`js/ui.js`) en vez de `innerHTML` en lo que se actualiza
   con los datos: si el HTML es igual no toca nada; si cambia, solo los nodos afectados
   (clave: `data-k`, `href`, `id` o `src`; las imágenes no se recrean). `data-propio`: su
@@ -308,7 +313,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (solo series), 'hace'; se valoran igual: solo cambia si cuentan por defecto (`cuentaPorDefecto`: con
   nota sí; sin nota, solo lo visto entero; lo elegido a mano se respeta: `filaCon` de datos.js). Filtro en
   la Biblioteca y atajo "Para volver a verlas". "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
-  la tarjeta = Valorar, y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
+  la tarjeta = su ficha (al volver, la misma), y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
   idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.
   Buscar: arriba "Quizá buscas" (≤ 3, `js/cp/parecidos.js`: parecido del título + popularidad + grupo;
   candidatos de `cp_parecidos()` sobre `cp_titulos`, migración 058: unos 8000 títulos que llena la

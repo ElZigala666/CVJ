@@ -10,7 +10,7 @@ import { volver, rutaInterna } from '../../navegacion.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
-import { botonCvj, botonAvisos } from '../piezas.js';
+import { botonCvj, botonAvisos, botonLupa, botonLogo } from '../piezas.js';
 import { htmlTiersCp, bandeja } from '../tiers.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
@@ -72,7 +72,7 @@ export function render(el, { params }) {
         <div class="cp-ficha-barra">
           ${esMio ? '' : `<button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>`}
           ${botonCvj(esMio ? '' : 'flotante')}
-          ${esMio ? `${botonAvisos('en-sala')}<button type="button" class="cp-ficha-atras" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button>` : ''}
+          ${esMio ? `${botonLogo()}${botonLupa('en-sala')}${botonAvisos('en-sala')}<button type="button" class="cp-ficha-atras" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button>` : ''}
         </div>
         <section class="cp-perfil-cab">
           <div class="cp-perfil-marquesina">

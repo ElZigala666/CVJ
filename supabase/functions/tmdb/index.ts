@@ -18,6 +18,8 @@
 //   { "accion": "recomendar", "ids": ["p603", ...] (≤ 6), "pagina": 1 }
 //       → { resultados: [medio + por…] } (recomendadas y parecidas de cada uno; no se guardan)
 //   { "accion": "catalogo", "dia"?: 1-30 }   (tarea cp-catalogo) → llena cp_titulos ("Quizá buscas")
+//   { "accion": "fila", "fila": tendencias|cines|series|estrenos|mejores|porque (+ id)|genero (+ tipo, genero), "pagina" }
+//       → { resultados, paginas } ("Descubrir" de la Cartelera; caché de 6 h en cp_cache)
 //   { "accion": "generos" }   → { pelicula: [{id, nombre}], serie: [...] }
 //   { "accion": "emparejar", "filas": [{ imdb?, titulo?, anio?, tipo? }] }   (importar; ≤ 60)
 //       → { resultados: [medio | null] } en el mismo orden
@@ -311,6 +313,65 @@ async function descubrir(c: Obj): Promise<Obj> {
   if (!peli) p.without_genres = "10763,10767,10764";
   const r = await tmdb(peli ? "/discover/movie" : "/discover/tv", p);
   return { resultados: (r.results ?? []).filter((x: Obj) => x.poster_path).map((x: Obj) => basico(x, peli)), paginas: Math.min(500, r.total_pages ?? 1) };
+}
+
+// -----------------------------------------------------------------------------
+// Filas de "Descubrir" (Cartelera), con caché de unas horas en cp_cache
+// -----------------------------------------------------------------------------
+const CACHE_FILAS = 6 * 3600000;
+const hoyIso = (dias = 0) => new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+
+async function pedirFila(c: Obj): Promise<Obj> {
+  await conGeneros();
+  const page = String(Math.min(20, Math.max(1, Number(c.pagina) || 1)));
+  const es = { language: "es-ES", page, include_adult: "false" };
+  const lista = (r: Obj, peli: (x: Obj) => boolean, con: (x: Obj) => boolean = () => true) => ({
+    resultados: (r.results ?? []).filter((x: Obj) => x.poster_path && !x.adult && con(x))
+      .map((x: Obj) => ({ ...basico(x, peli(x)), fecha: x.release_date || x.first_air_date || null })),
+    paginas: Math.min(20, r.total_pages ?? 1),
+  });
+  switch (c.fila) {
+    case "tendencias":
+      return lista(await tmdb("/trending/all/week", es), (x) => x.media_type === "movie", (x) => x.media_type === "movie" || x.media_type === "tv");
+    case "cines":
+      return lista(await tmdb("/movie/now_playing", { ...es, region: "ES" }), () => true);
+    case "series":
+      return lista(await tmdb("/discover/tv", { ...es, sort_by: "popularity.desc", "air_date.gte": hoyIso(-60), "air_date.lte": hoyIso(14), "vote_count.gte": "30", without_genres: "10763,10767,10764,10766" }), () => false);
+    case "estrenos":
+      // Con la fecha de España (o la primera que haya); lo ya estrenado, fuera.
+      return lista(await tmdb("/discover/movie", { ...es, region: "ES", sort_by: "popularity.desc", "release_date.gte": hoyIso(1), "release_date.lte": hoyIso(180), with_release_type: "2|3" }), () => true, (x) => (x.release_date ?? "") > hoyIso());
+    case "mejores":
+      return lista(await tmdb("/movie/top_rated", es), () => true);
+    case "porque": {
+      const r = await recomendar({ ids: [c.id], pagina: c.pagina });
+      return { ...r, paginas: r.resultados.length ? 5 : 1 };
+    }
+    case "genero":
+      return await descubrir({ tipo: c.tipo, genero: c.genero, pagina: page });
+    default:
+      throw new ErrorPublico("Fila desconocida");
+  }
+}
+
+async function fila(c: Obj): Promise<Obj> {
+  if (c.fila === "porque") partirId(c.id); // valida
+  const clave = [c.fila, c.fila === "porque" ? c.id : "", c.fila === "genero" ? `${c.tipo === "serie" ? "s" : "p"}${Number(c.genero) || 0}` : "", Math.min(20, Math.max(1, Number(c.pagina) || 1))].join(":").slice(0, 60);
+  const { data } = await sb.from("cp_cache").select("datos, hasta").eq("clave", clave).maybeSingle();
+  if (data && new Date(data.hasta).getTime() > Date.now()) return data.datos;
+  let r: Obj;
+  try {
+    r = await pedirFila(c);
+  } catch (e) {
+    if (data) return data.datos; // TMDB falla: lo de antes
+    throw e;
+  }
+  if (r.resultados.length) {
+    const { error } = await sb.from("cp_cache").upsert({ clave, datos: r, hasta: new Date(Date.now() + CACHE_FILAS).toISOString() }, { onConflict: "clave" });
+    if (error) console.error("Caché de filas:", error.message);
+    // De vez en cuando, fuera lo caducado hace más de un día.
+    if (Math.random() < 0.05) await sb.from("cp_cache").delete().lt("hasta", new Date(Date.now() - 86400000).toISOString());
+  }
+  return r;
 }
 
 async function listaGeneros(): Promise<Obj> {
@@ -664,6 +725,8 @@ Deno.serve(async (req) => {
         return json(await estrenos());
       case "descubrir":
         return json(await descubrir(cuerpo));
+      case "fila":
+        return json(await fila(cuerpo));
       case "recomendar":
         return json(await recomendar(cuerpo));
       case "catalogo":

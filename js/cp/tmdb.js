@@ -19,11 +19,11 @@ async function llamar(cuerpo, signal) {
 }
 
 /** Películas y series (las primeras con duración o temporadas). */
-export async function buscar(texto, signal) {
-  const d = await llamar({ accion: 'buscar', texto }, signal);
+export async function buscar(texto, signal, pagina = 1) {
+  const d = await llamar({ accion: 'buscar', texto, pagina }, signal);
   const lista = Array.isArray(d?.resultados) ? d.resultados : [];
   for (const m of lista) datos.recordarMedio(m);
-  return lista;
+  return { lista, paginas: d?.paginas ?? 1 };
 }
 
 /** La ficha completa (y queda guardada en la tabla medios). */

@@ -279,6 +279,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   rápidas). "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
   la tarjeta = Valorar, y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
   idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.
+  Buscar: arriba "Quizá buscas" (≤ 3, `js/cp/parecidos.js`: parecido del título + popularidad + grupo;
+  candidatos de `cp_parecidos()` sobre `cp_titulos`, migración 058: unos 8000 títulos que llena la
+  acción `catalogo`, cron `cp-catalogo` diario) y debajo todo lo de TMDB, sin repetir.
   Temporadas (`js/cp/temporadas.js`, solo en la ficha de las series con más de una):
   `medios.temporadas_info` (null = sin mirar) y notas en `cp_temporadas` (migración 056). "Vista hasta
   aquí" = `cp_valoraciones.temporada` (la última = vista). La nota de la serie va aparte.

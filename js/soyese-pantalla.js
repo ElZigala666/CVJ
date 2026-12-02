@@ -49,6 +49,7 @@ export function montar(el, { ambito, params = [] }) {
     const ocupado = se.dePersonaje(p.personaje_id).filter((a) => a.usuario_id !== yo.id);
     const mia = p.para === yo.id && p.estado === 'pendiente';
     const fin = { aceptada: 'Pacto sellado', rechazada: 'Pacto rechazado', retirada: 'Propuesta retirada', pendiente: 'Esperando respuesta' }[p.estado];
+    const sinCp = p.estado === 'pendiente' && se.sinCp(p.para, ambito);
     const off = s.ocupado ? ' disabled' : '';
     return `
       <div class="se-pacto">
@@ -62,6 +63,7 @@ export function montar(el, { ambito, params = [] }) {
         <h1>${mia ? '¿Pacto?' : fin}</h1>
         <p class="se-pacto-frase"><strong>${esc(de?.nombre ?? '')}</strong> ${mia ? 'te propone ser' : `propone a <strong>${esc(para?.nombre ?? '')}</strong> ser`} <b>${esc(p.personaje.nombre)}</b></p>
         ${otra ? `<p class="se-nota">${p.de === yo.id ? 'Tú eres' : `${esc(de?.nombre ?? '')} es`} ${esc(otra.nombre)}.</p>` : ''}
+        ${sinCp && !mia ? `<p class="se-nota">Pendiente: ${esc(para?.nombre ?? '')} aún no ha activado CP.</p>` : ''}
         ${mia && ocupado.length ? `<p class="se-nota">${esc(ocupado.map((a) => datos.usuario(a.usuario_id)?.nombre).join(' y '))} ya lo quiere. Si aceptas, quedará en disputa.</p>` : ''}
         ${mia && actual ? `<p class="se-nota">Dejarás de ser ${esc(actual.personaje.nombre)}.</p>` : ''}
         ${mia ? `
@@ -116,7 +118,7 @@ export function montar(el, { ambito, params = [] }) {
     return `
       <a class="se-linea" href="${se.base(ambito)}/pacto/${esc(p.id)}" data-k="pr-${esc(p.id)}">
         ${se.foto(p.personaje, 52)}
-        <span><span><strong>${esc(datos.usuario(p.de)?.nombre ?? '')}</strong> ${mia ? 'te propone' : `propone a <strong>${esc(datos.usuario(p.para)?.nombre ?? '')}</strong>`} ser ${esc(p.personaje.nombre)}</span><small>${esc(se.nombreGrupo(p.grupo))} · ${esc(tiempoRelativo(p.creado_en).toLowerCase())}</small></span>
+        <span><span><strong>${esc(datos.usuario(p.de)?.nombre ?? '')}</strong> ${mia ? 'te propone' : `propone a <strong>${esc(datos.usuario(p.para)?.nombre ?? '')}</strong>`} ser ${esc(p.personaje.nombre)}</span><small>${esc(se.nombreGrupo(p.grupo))} · ${se.sinCp(p.para, ambito) ? `Pendiente: ${esc(datos.usuario(p.para)?.nombre ?? '')} aún no ha activado CP` : esc(tiempoRelativo(p.creado_en).toLowerCase())}</small></span>
         ${mia ? '<b class="se-responder">Responder</b>' : icono('adelante', { tam: 16, color: 'currentColor' })}
       </a>`;
   }
@@ -195,13 +197,13 @@ export function montar(el, { ambito, params = [] }) {
 
   function hojaProponer(p) {
     const tiene = new Set(se.dePersonaje(p.id).map((a) => a.usuario_id));
-    const l = se.gente(ambito).filter((u) => u.id !== yo.id);
+    const l = se.gente().filter((u) => u.id !== yo.id);
     abrirHoja({
       titulo: '¿A quién se lo propones?',
       antetitulo: p.nombre,
       html: `<div class="rec-hoja"><p class="ajustes-nota">Le llegará el pacto. Hasta que lo acepte, no cuenta.</p><div class="rec-gente">${l.map((u) => {
         const su = se.mia(u.id, id);
-        return `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${tiene.has(u.id) ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${su ? `<small>Ahora es ${esc(su.personaje.nombre)}</small>` : ''}</span></button>`;
+        return `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${tiene.has(u.id) ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${su ? `<small>Ahora es ${esc(su.personaje.nombre)}</small>` : se.sinCp(u.id, ambito) ? '<small>Sin CP</small>' : ''}</span></button>`;
       }).join('')}</div></div>`,
       alMontar(cuerpo, cerrar) {
         cuerpo.addEventListener('click', (e) => {

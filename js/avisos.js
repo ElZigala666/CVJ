@@ -49,7 +49,7 @@ const ICONO = {
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
   propuesta: 'urna', propuesta_apoyo: 'urna', apelacion: 'sello', completo: 'completado',
-  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
+  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
 };
 
 const mias = () => {
@@ -183,6 +183,10 @@ export function describir(n) {
     case 'reaccion': titulo = `${b(quienes(A))} ${ha(A)} reaccionado a ${cosa(d)}`; break;
     case 'respuesta': titulo = `${b(quienes(A))} ${ha(A)} respondido a ${cosa(d)}`; extra = d.texto ? `«${esc(d.texto)}»` : ''; break;
     case 'rec': titulo = `${b(quienes(A))} te recomienda ${b(juego?.nombre ?? 'un juego')}`; extra = d.texto ? `«${esc(d.texto)}»` : ''; break;
+    case 'cp_invita':
+      titulo = d.que === 'pacto' ? `${b(quienes(A))} te propone un pacto en CP: ${b(d.personaje ?? '')}` : `${b(quienes(A))} te recomienda una ${d.medio === 'serie' ? 'serie' : 'película'} en CP`;
+      extra = d.que === 'pacto' ? esc(d.saga ?? '') : `${esc(d.titulo ?? '')}${d.texto ? `: «${esc(d.texto)}»` : ''}`;
+      break;
     case 'rec_no': titulo = `${b(quienes(A))} ha rechazado tu recomendación`; extra = esc(juego?.nombre ?? ''); break;
     case 'rec_hecha': titulo = `${b(quienes(A))} jugó por fin a ${b(juego?.nombre ?? 'un juego')} (tu recomendación) y le puso ${b(`${formatearNota(d.nota)} ${notaALetra(d.nota)}`)}`; break;
     case 'lectura': titulo = `${b(quienes(A))} ${ha(A)} leído ${cosa({ entrada_id: d.entrada_id })}`; break;
@@ -252,6 +256,34 @@ function visual(n, tam = 40) {
     </span>`;
 }
 
+// Pacto o recomendación de CP a quien no lo tiene activado (la única excepción a la separación).
+// Van dentro del enlace de la fila: son <span role="button"> con su delegado.
+function botonesCp(n) {
+  const on = datos.usuario(n.usuario_id)?.cp_activo;
+  const bot = (que, t, clase) => `<span role="button" tabindex="0" class="rec-boton ${clase}" data-cp-invita="${que}" data-id="${esc(n.id)}">${t}</span>`;
+  return `<span class="rec-botones">${bot('ver', on ? 'Ver' : 'Activar CP y ver', 'si')}${bot('no', 'Descartar', 'no')}</span>`;
+}
+async function alInvitar(e) {
+  const x = e.target.closest?.('[data-cp-invita]');
+  if (!x) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const n = mias().find((y) => y.id === x.dataset.id);
+  const yo = usuarioActual();
+  if (!n || !yo) return;
+  if (x.dataset.cpInvita === 'no') {
+    if (await datos.descartarInvitacion(yo.id, n.id, aviso)) aviso('Descartado');
+    return;
+  }
+  if (!datos.usuario(yo.id)?.cp_activo) {
+    if (!await datos.actualizarUsuario(yo.id, { cp_activo: true }, aviso, 'No se ha podido activar CP. Prueba otra vez.')) return;
+    window.dispatchEvent(new Event('cvj:barra'));
+  }
+  abrir(n.id);
+}
+document.addEventListener('click', alInvitar, true);
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-cp-invita]')) alInvitar(e); }, true);
+
 /** Una fila del centro de avisos. */
 export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
   const { titulo, extra } = describir(n);
@@ -261,6 +293,7 @@ export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
       <span class="aviso-fila-texto">
         <span class="aviso-fila-titulo">${titulo}</span>
         ${extra ? `<span class="aviso-fila-extra">${extra}</span>` : ''}
+        ${n.tipo === 'cp_invita' ? botonesCp(n) : ''}
         ${n.tipo === 'rec' ? respuestaEnAviso('cvj', n.datos?.rec_id) : ''}
         <span class="aviso-fila-tiempo">${tiempoRelativo(n.actualizado_en ?? n.creado_en, ahora)}</span>
       </span>

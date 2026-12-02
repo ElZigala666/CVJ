@@ -238,6 +238,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   imágenes de `imagenes_personaje` (tmdb) o `imagenes_grupo` (igdb), o subida; recorte cuadrado de 400 px
   en el bucket avatares, `personajes/`) y las solicitudes de los demás (`se_solicitudes`, migración 061,
   `se_solicitar()`; se resuelven con `se_solicitud`), en Gestionar grupo y en `…/soyese/solicitudes`.
+- Pactos y recomendaciones de CP a quien NO tiene CP (migración 062): se puede elegir a cualquiera
+  ("Sin CP"); le llega un aviso de CVJ `cp_invita` (la única excepción a la separación) con "Activar CP y
+  ver" y "Descartar" (`cp_descartar_invitacion()`). Hasta entonces, pendiente, y solo lo ve quien lo mandó.
 - `js/social.js`: reacciones y respuestas (tira bajo reseñas y entradas, menú, hilo y
   filas de actividad).
 - `js/pantallas/`: `inicio`, `buscar`, `juego`, `perfil`, `rankings`

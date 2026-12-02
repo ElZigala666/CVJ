@@ -143,10 +143,12 @@ export const deGrupo = (g) => asignaciones(ambitoDe(g)).filter((a) => a.grupo ==
 export const dePersonaje = (id) => estado.asignaciones.filter((a) => a.personaje_id === id && a.personaje && vale(a.usuario_id, a.ambito));
 export const enDisputa = (id) => dePersonaje(id).length > 1;
 export const mia = (uid, g) => deGrupo(g).find((a) => a.usuario_id === uid) ?? null;
-export const propuestas = (ambito) => estado.propuestas.filter((p) => p.ambito === ambito && p.personaje && vale(p.de, ambito) && vale(p.para, ambito));
+export const propuestas = (ambito) => estado.propuestas.filter((p) => p.ambito === ambito && p.personaje && vale(p.de, ambito)
+  && (vale(p.para, ambito) || (p.estado === 'pendiente' && p.de === usuarioActual()?.id && datos.usuario(p.para)))); // a quien no tiene CP, solo lo ve quien lo propuso
+export const sinCp = (uid, ambito) => ambito === 'cp' && !datos.usuario(uid)?.cp_activo;
 export const propuesta = (id) => estado.propuestas.find((p) => p.id === id) ?? null;
 export const pendientesPara = (uid, ambito) => propuestas(ambito).filter((p) => p.estado === 'pendiente' && p.para === uid);
-export const gente = (ambito) => (datos.estado.usuarios ?? []).filter((u) => u.activo !== false && (ambito !== 'cp' || u.cp_activo));
+export const gente = () => (datos.estado.usuarios ?? []).filter((u) => u.activo !== false);
 
 // ---------------------------------------------------------------------------
 // Piezas

@@ -18,7 +18,7 @@ const fuentes = new Map();
 /**
  * Fuente: { lista(), cosa(r) → id, titulo(id), imagen(id, ancho) html, ruta(id), usuario(id),
  *   personas() (a quién se puede), hecha(uid, id) → valoración | null, crear(filas), responder(r, resp),
- *   aceptar, aceptada, yaHecha, hizo, verbo, unidad } (textos)
+ *   marca?(u) → texto discreto junto a esa persona ('Sin CP'), aceptar, aceptada, yaHecha, hizo, verbo, unidad } (textos)
  */
 export function registrarFuente(id, f) { fuentes.set(id, { id, ...f }); }
 const fuente = (id) => fuentes.get(id);
@@ -83,7 +83,7 @@ const TEXTO_ESTADO = (f, r) => {
 const filaEnviada = (f, r) => `
   <a class="rec-enlace rec-enviada" href="${f.ruta(f.cosa(r))}" data-k="env-${esc(r.id)}">
     ${f.imagen(f.cosa(r), 44)}
-    <span class="rec-texto"><strong>${esc(f.titulo(f.cosa(r)))}</strong><small>${avatar(f.usuario(r.para), 18)}<span>${esc(f.usuario(r.para).nombre)}: ${esc(TEXTO_ESTADO(f, r))}</span></small></span>
+    <span class="rec-texto"><strong>${esc(f.titulo(f.cosa(r)))}</strong><small>${avatar(f.usuario(r.para), 18)}<span>${estadoDe(f, r) === 'pendiente' && f.marca?.(f.usuario(r.para)) ? `Pendiente: ${esc(f.usuario(r.para).nombre)} aún no ha activado CP` : `${esc(f.usuario(r.para).nombre)}: ${esc(TEXTO_ESTADO(f, r))}`}</span></small></span>
   </a>`;
 
 const verTodas = (f, que, n) => (n > A_LA_VISTA ? `<button type="button" class="enlace-discreto" data-rec-todas="${que}" data-rec-fuente="${f.id}">Ver las ${n}</button>` : '');
@@ -162,7 +162,7 @@ function abrirRecomendar(f, cosa) {
   const yo = usuarioActual();
   if (!yo) return;
   const ya = new Set(f.lista().filter((r) => r.de === yo.id && String(f.cosa(r)) === String(cosa)).map((r) => r.para));
-  const gente = f.personas().filter((u) => u.id !== yo.id).map((u) => ({ u, no: ya.has(u.id) ? 'Ya se la has recomendado' : f.hecha(u.id, cosa) ? f.yaHecha : '' }))
+  const gente = f.personas().filter((u) => u.id !== yo.id).map((u) => ({ u, no: ya.has(u.id) ? 'Ya se la has recomendado' : f.hecha(u.id, cosa) ? f.yaHecha : '', marca: f.marca?.(u) ?? '' }))
     .sort((a, b) => !!a.no - !!b.no || a.u.nombre.localeCompare(b.u.nombre, 'es'));
   const elegidas = new Set();
   abrirHoja({
@@ -170,9 +170,9 @@ function abrirRecomendar(f, cosa) {
     antetitulo: f.titulo(cosa) ?? '',
     html: `
       <div class="rec-hoja">
-        ${gente.length ? `<div class="rec-gente">${gente.map(({ u, no }) => `
+        ${gente.length ? `<div class="rec-gente">${gente.map(({ u, no, marca }) => `
           <button type="button" class="rec-persona" data-uid="${esc(u.id)}" aria-pressed="false"${no ? ' disabled' : ''}>
-            ${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${no ? `<small>${no}</small>` : ''}</span><i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i>
+            ${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${no || marca ? `<small>${no || marca}</small>` : ''}</span><i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i>
           </button>`).join('')}</div>` : '<p class="ajustes-nota">Aún no hay a quién recomendársela.</p>'}
         <label class="rec-campo"><span>Mensaje (opcional)</span><textarea maxlength="${MAX_MENSAJE}" rows="2" placeholder="Por qué tiene que hacerte caso"></textarea></label>
         <button type="button" class="boton-principal" data-ref="enviar" disabled>Recomendar</button>

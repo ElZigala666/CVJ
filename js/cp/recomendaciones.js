@@ -1,6 +1,7 @@
 // Recomendaciones de películas y series (CP): la fuente 'cp' de js/recomendar.js.
 import { aviso } from '../ui.js';
 import { registrarFuente } from '../recomendar.js';
+import * as cvj from '../datos.js';
 import * as datos from './datos.js';
 import { poster, rutaMedio, visto } from './ui.js';
 import './tmdb.js'; // registra cómo asegurar el medio antes de guardar
@@ -12,7 +13,8 @@ registrarFuente('cp', {
   imagen: (id, ancho) => poster(datos.medio(id), { ancho, clase: 'rec-portada', franja: true }),
   ruta: (id) => rutaMedio(datos.medio(id)),
   usuario: (id) => datos.usuario(id),
-  personas: () => datos.activos(),
+  personas: () => (cvj.estado.usuarios ?? []).filter((u) => u.activo !== false), // también sin CP: le llega un aviso en CVJ
+  marca: (u) => (u?.cp_activo ? '' : 'Sin CP'),
   hecha: (uid, id) => { const v = datos.miValoracion(uid, id); return visto(v) ? v : null; },
   crear: (filas) => datos.recomendar(filas.map(({ cosa, ...f }) => ({ ...f, medio_id: cosa })), aviso),
   async responder(r, respuesta) {

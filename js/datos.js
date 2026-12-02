@@ -1346,7 +1346,16 @@ export async function borrarEnEvento(clave, id, onError) {
 // Notificaciones (migración 040). La lógica (textos, resumen, centro) está en js/avisos.js.
 // ---------------------------------------------------------------------------
 // El aviso agrupado de CP ("Novedades en CP") solo existe para quien tiene CP activado.
-export const notificaciones = () => (estado.notificaciones ?? []).filter((n) => n.tipo !== 'cp' || usuario(n.usuario_id)?.cp_activo === true);
+export const notificaciones = () => (estado.notificaciones ?? []).filter((n) => (n.tipo !== 'cp' || usuario(n.usuario_id)?.cp_activo === true) && !(n.tipo === 'cp_invita' && n.datos?.descartada));
+/** Descartar el aviso "te propone un pacto en CP" (lo propuesto sigue pendiente, sin más avisos). */
+export function descartarInvitacion(usuarioId, id, onError) {
+  return escribirOptimista(
+    (s) => { s.notificaciones = (s.notificaciones ?? []).map((n) => (n.id === id ? { ...n, leida: true, en_resumen: true, datos: { ...n.datos, descartada: true } } : n)); },
+    async () => { await api('rpc/cp_descartar_invitacion', { p_usuario: usuarioId, p_id: id }); },
+    onError,
+    'No se ha podido descartar.',
+  );
+}
 /** Marcar leídas (ids o todas) o, con resumen, solo "ya salió en el resumen al entrar". */
 export function marcarAvisos(usuarioId, ids = null, { resumen = false } = {}, onError) {
   const toca = (n) => n.usuario_id === usuarioId && (!ids || ids.includes(n.id));

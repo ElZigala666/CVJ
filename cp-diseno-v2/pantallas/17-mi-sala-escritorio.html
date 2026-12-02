@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="es"><head><style>.sc-placeholder{background:color-mix(in srgb,currentColor 8%,transparent);border:1px solid color-mix(in srgb,currentColor 50%,transparent);border-radius:2px;box-sizing:border-box;overflow:hidden}@keyframes sc-shine{0%{background-position:100% 50%}100%{background-position:0% 50%}}html.sc-dc-streaming .sc-placeholder,html.sc-dc-streaming .sc-interp.sc-missing{position:relative;background:color-mix(in srgb,currentColor 5%,transparent);border-color:transparent}html.sc-dc-streaming .sc-placeholder::before,html.sc-dc-streaming .sc-interp.sc-missing::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(217,119,87,0) 25%,rgba(247,225,211,.95) 37%,rgba(217,119,87,0) 63%);background-size:400% 100%;animation:sc-shine 1.4s ease infinite}html.sc-dc-streaming .sc-placeholder:nth-child(n+9 of .sc-placeholder)::before,html.sc-dc-streaming .sc-interp.sc-missing:nth-child(n+9 of .sc-interp.sc-missing)::before{animation:none;background:color-mix(in srgb,currentColor 8%,transparent)}.sc-placeholder-error{padding:4px 8px;font:11px/1.4 ui-monospace,monospace;color:color-mix(in srgb,currentColor 70%,transparent);word-break:break-word}.sc-interp.sc-missing{display:inline-block;width:2em;height:1em;overflow:hidden;vertical-align:text-bottom;background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.5);border-radius:2px;box-sizing:border-box;color:transparent;user-select:none}.sc-interp.sc-unresolved{font-family:ui-monospace,monospace;font-size:.85em;color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 10%,transparent);border-radius:3px;padding:0 3px}.sc-host.sc-has-error{position:relative}.sc-logic-error{position:absolute;top:8px;left:8px;z-index:2147483647;max-width:60ch;padding:6px 10px;background:#b00020;color:#fff;font:12px/1.4 ui-monospace,monospace;border-radius:4px;white-space:pre-wrap;pointer-events:none}@media print{@page{margin: 0.5cm;}figure,table{break-inside: avoid;}#dc-root,#dc-root > .sc-host{height: auto;}*,*::before,*::after{print-color-adjust: exact;-webkit-print-color-adjust: exact;backdrop-filter: none !important;-webkit-backdrop-filter: none !important;animation-delay: -99s !important;animation-duration: .001s !important;animation-iteration-count: 1 !important;animation-fill-mode: both !important;animation-play-state: running !important;transition-duration: 0s !important;}}</style><script>window.__resources = {"https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js":"blob:null/f4be5f6e-3bab-489a-a85f-408ed418cf03","https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js":"blob:null/7a7f112b-8e44-423f-8903-8f3fd34bd239"};</script>
+<meta charset="utf-8">
+<title>CP v2 · Mi sala escritorio</title>
+<script src="blob:null/45e4c1d4-a78f-407b-bbf3-2d0dab13073b"></script>
+<style>x-dc{display:none!important}</style><script src="blob:null/f4be5f6e-3bab-489a-a85f-408ed418cf03"></script><script src="blob:null/7a7f112b-8e44-423f-8903-8f3fd34bd239"></script><style data-dc-tpl="1">/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style><style data-dc-tpl="2">
+body{margin:0}
+.mu{color:#BFA994}
+.av{border-radius:50%;color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.tr{display:inline-block;border-radius:5px;padding:0 6px;font:700 12px/18px 'Space Grotesk',sans-serif;background:#FFE600;color:#141218}
+.st{display:flex;align-items:center;gap:10px;margin:0;font:700 13px 'Space Grotesk',sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.st i{width:7px;height:7px;border-radius:50%;background:#FFD27A;box-shadow:0 0 8px #FFD27A;flex:none}
+.st span{flex:1;height:1px;background:rgba(246,235,221,.14)}
+.more{font:600 12px Inter,sans-serif;letter-spacing:0;text-transform:none;color:#FFD27A;text-decoration:none;white-space:nowrap}
+.sb a{height:40px;border-radius:11px;padding:0 12px;display:flex;align-items:center;gap:10px;color:#F6EBDD;text-decoration:none;font:600 14px Inter,sans-serif}
+.sb a.on{background:rgba(255,210,122,.12);color:#FFE600}
+.sb a.sub{height:32px;padding-left:44px;font-size:13px;color:#BFA994}
+.sb svg{width:20px;height:20px;fill:currentColor;flex:none}
+.tile{border-radius:18px;background:rgba(255,236,210,.06);padding:16px;display:flex;flex-direction:column;gap:10px;color:#F6EBDD;text-decoration:none;min-height:150px;box-sizing:border-box}
+.tile h3{margin:0;display:flex;align-items:center;justify-content:space-between;font:700 16px 'Space Grotesk',sans-serif}
+</style></head>
+<body>
+<div id="dc-root"><div class="sc-host" data-sc-name="10000d14-2823-4b47-9edc-340445e619bb"><div data-dc-tpl="3" style="width: 1440px; height: 1000px; display: flex; background: rgb(22, 12, 10); color: rgb(246, 235, 221); font-family: Inter, system-ui, sans-serif; overflow: hidden;">
+  <aside data-dc-tpl="4" class="sb" style="width: 248px; flex: 0 0 auto; box-sizing: border-box; padding: 22px 16px; border-right: 1px solid rgba(201, 151, 63, 0.25); display: flex; flex-direction: column; gap: 4px;">
+    <a data-dc-tpl="5" href="CPAcceso.dc.html" style="background: rgba(255, 236, 210, 0.07); margin-bottom: 12px;"><svg data-dc-tpl="6" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="7" d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="#FFE600"></path></svg>Volver a CVJ</a>
+    <span data-dc-tpl="8" style="align-self: flex-start; margin: 0px 0px 14px 6px; display: inline-flex; padding: 9px 14px 8px; border-radius: 9px; background: rgb(122, 26, 22); box-shadow: rgb(201, 151, 63) 0px 0px 0px 2px inset; font: 700 22px / 1 &quot;Space Grotesk&quot;, sans-serif; letter-spacing: 0.08em; color: rgb(255, 241, 214);">CP</span>
+    <a data-dc-tpl="9" href="E2CarteleraEsc.dc.html"><svg data-dc-tpl="10" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="11" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"></path></svg>Cartelera</a>
+    <a data-dc-tpl="12" href="E2Descubrir.dc.html"><svg data-dc-tpl="13" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="14" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm4.5 5.5-6.4 2.6-2.6 6.4 6.4-2.6z" fill-rule="evenodd"></path></svg>Descubrir</a>
+    <a data-dc-tpl="15" href="E2Biblioteca.dc.html"><svg data-dc-tpl="16" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="17" d="M3 3h4v18H3zM9 3h4v18H9zM14.6 4.1l3.8-1.1 4.2 16.8-3.8 1.1z"></path></svg>Biblioteca</a>
+    <a data-dc-tpl="18" href="E2SalaEsc.dc.html" class="on"><svg data-dc-tpl="19" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="20" d="M12 2.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 21c0-4.4 4-7 9-7s9 2.6 9 7v1H3z"></path></svg>Mi sala</a>
+    <a data-dc-tpl="21" href="E2TierList.dc.html" class="sub">Tier list</a><a data-dc-tpl="22" href="E2Sagas.dc.html" class="sub">Sagas</a><a data-dc-tpl="23" href="E2SoyEse.dc.html" class="sub">Soy ese</a><a data-dc-tpl="24" href="E2Afinidad.dc.html" class="sub">Afinidad</a><a data-dc-tpl="25" href="E2Recos.dc.html" class="sub">Recomendaciones <span data-dc-tpl="26" class="tr" style="margin-left: auto;">2</span></a>
+    <span data-dc-tpl="27" style="flex: 1 1 0%;"></span>
+    <a data-dc-tpl="28" href="CPValorar.dc.html" style="background: rgb(255, 230, 0); color: rgb(20, 18, 24); justify-content: center; height: 46px; font-weight: 700;">Valorar</a>
+  </aside>
+
+  <main data-dc-tpl="29" style="position: relative; flex: 1 1 0%; min-width: 0px;">
+    <div data-dc-tpl="30" style="position: absolute; left: 0px; right: 0px; top: 0px; height: 300px; background: linear-gradient(120deg, rgb(30, 20, 16) 0%, rgb(90, 58, 34) 45%, rgb(42, 24, 20) 100%);"></div>
+    <div data-dc-tpl="31" style="position: absolute; left: 0px; right: 0px; top: 0px; height: 302px; background: linear-gradient(rgba(22, 12, 10, 0) 30%, rgba(22, 12, 10, 0.8) 75%, rgb(22, 12, 10) 100%);"></div>
+    <div data-dc-tpl="32" style="position: relative; padding: 150px 40px 0px; display: flex; align-items: flex-end; gap: 20px;">
+      <span data-dc-tpl="33" class="av" style="width: 112px; height: 112px; background: rgb(109, 40, 217); font-size: 42px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 5px, rgb(201, 151, 63) 0px 0px 0px 7px;">M</span>
+      <div data-dc-tpl="34" style="flex: 1 1 0%; display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px;">
+        <span data-dc-tpl="35" class="mu" style="font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;">Mi sala</span>
+        <h1 data-dc-tpl="36" style="margin: 0px; font: 700 44px / 1 &quot;Space Grotesk&quot;, sans-serif;">Marcos</h1>
+        <span data-dc-tpl="37" style="font-size: 14px;"><strong data-dc-tpl="38">165</strong> <span data-dc-tpl="39" class="mu">películas</span> · <strong data-dc-tpl="40">29</strong> <span data-dc-tpl="41" class="mu">series</span> · <strong data-dc-tpl="42">2.410</strong> <span data-dc-tpl="43" class="mu">horas</span> · <span data-dc-tpl="44" style="color: rgb(255, 210, 122); font-weight: 700;">Viendo</span> Cyberpunk: Edgerunners</span>
+      </div>
+      <span data-dc-tpl="45" style="display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 14px; border-radius: 14px; background: rgb(122, 26, 22); box-shadow: rgb(201, 151, 63) 0px 0px 0px 1.5px inset;"><span data-dc-tpl="46" style="font: 700 28px / 1 &quot;Space Grotesk&quot;, sans-serif;">6.8</span><span data-dc-tpl="47" class="tr">C</span><span data-dc-tpl="48" style="font-size: 11px;">nota media</span></span>
+      <a data-dc-tpl="49" href="E2Ponerse.dc.html" style="height: 48px; padding: 0px 20px; border-radius: 14px; background: rgb(255, 230, 0); color: rgb(20, 18, 24); display: flex; align-items: center; font-weight: 700; font-size: 15px; text-decoration: none;">Ponerse al día · 132</a>
+    </div>
+
+    <div data-dc-tpl="50" style="position: relative; padding: 28px 40px 0px; display: flex; gap: 28px;">
+      <div data-dc-tpl="51" style="flex: 1 1 0%; min-width: 0px; display: grid; grid-template-columns: repeat(3, minmax(0px, 1fr)); gap: 14px; align-content: start;">
+        
+          <a data-dc-tpl="53" class="tile" href="E2Biblioteca.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 0px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Biblioteca</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">255</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">194 vistas · 3 viendo · 42 quiero ver · 5 dejadas</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(216, 210, 196);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(74, 90, 42);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(90, 110, 128);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(63, 167, 214);"></span>
+            </span>
+          </a>
+        
+          <a data-dc-tpl="53" class="tile" href="E2TierList.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 0px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Tier list</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">60 sin colocar</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">16 en S · 28 en A · 40 en B</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(58, 26, 58);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(216, 210, 196);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(32, 36, 42);"></span>
+            </span>
+          </a>
+        
+          <a data-dc-tpl="53" class="tile" href="E2Sagas.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 0px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Sagas</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">5 por terminar</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">Te toca Matrix Resurrections</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(31, 58, 42);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(42, 58, 42);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(58, 74, 58);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(74, 74, 82);"></span>
+            </span>
+          </a>
+        
+          <a data-dc-tpl="53" class="tile" href="E2SoyEse.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 1.5px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Soy ese</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">1 propuesta</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">7 personajes · disputa por Rocky Balboa con Pablo</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(122, 90, 42);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(58, 58, 58);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(58, 42, 34);"></span>
+            </span>
+          </a>
+        
+          <a data-dc-tpl="53" class="tile" href="E2Afinidad.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 0px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Afinidad</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">Nico 75%</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">Javi 73% · Nacho y Pablo aún sin datos</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(190, 24, 93);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(14, 116, 144);"></span>
+            </span>
+          </a>
+        
+          <a data-dc-tpl="53" class="tile" href="E2Recos.dc.html" style="box-shadow: rgb(201, 151, 63) 0px 0px 0px 1.5px inset;">
+            <h3 data-dc-tpl="54"><span class="sc-interp">Recomendaciones</span> <span data-dc-tpl="55" style="font: 600 12px Inter, sans-serif; color: rgb(255, 210, 122);"><span class="sc-interp">2 sin responder</span></span></h3>
+            <span data-dc-tpl="56" style="font-size: 13px; line-height: 1.45;"><span class="sc-interp">Javi: Perfect Days · Nico: Arcane</span></span>
+            <span data-dc-tpl="57" style="display: flex; gap: 5px; margin-top: auto;">
+              <span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(46, 90, 90);"></span><span data-dc-tpl="59" style="width: 34px; height: 51px; border-radius: 5px; background: rgb(74, 42, 106);"></span>
+            </span>
+          </a>
+        
+      </div>
+      <aside data-dc-tpl="60" style="width: 360px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 14px;">
+        <h2 data-dc-tpl="61" class="st"><i data-dc-tpl="62"></i>Favoritas<span data-dc-tpl="63"></span><a data-dc-tpl="64" class="more" href="E2Biblioteca.dc.html">Todas ›</a></h2>
+        <span data-dc-tpl="65" class="mu" style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">Películas</span>
+        <div data-dc-tpl="66" style="display: grid; grid-template-columns: repeat(5, minmax(0px, 1fr)); gap: 8px;"><span data-dc-tpl="68" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(216, 210, 196);"></span><span data-dc-tpl="68" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(90, 110, 128);"></span><span data-dc-tpl="68" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(32, 36, 42);"></span><span data-dc-tpl="68" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(194, 85, 46);"></span><span data-dc-tpl="68" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(31, 58, 42);"></span></div>
+        <span data-dc-tpl="69" class="mu" style="font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;">Series</span>
+        <div data-dc-tpl="70" style="display: grid; grid-template-columns: repeat(5, minmax(0px, 1fr)); gap: 8px;"><span data-dc-tpl="72" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(74, 90, 42);"></span><span data-dc-tpl="72" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(63, 167, 214);"></span><span data-dc-tpl="72" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(122, 42, 58);"></span><span data-dc-tpl="72" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(58, 58, 58);"></span></div>
+        <h2 data-dc-tpl="73" class="st" style="margin-top: 8px;"><i data-dc-tpl="74"></i>Quiero ver<span data-dc-tpl="75"></span><a data-dc-tpl="76" class="more" href="E2Biblioteca.dc.html">42 ›</a></h2>
+        <div data-dc-tpl="77" style="display: grid; grid-template-columns: repeat(5, minmax(0px, 1fr)); gap: 8px;"><span data-dc-tpl="79" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(194, 117, 46);"></span><span data-dc-tpl="79" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(46, 90, 90);"></span><span data-dc-tpl="79" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(46, 122, 184);"></span><span data-dc-tpl="79" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(58, 26, 20);"></span><span data-dc-tpl="79" style="aspect-ratio: 2 / 3; border-radius: 6px; background: rgb(106, 74, 106);"></span></div>
+      </aside>
+    </div>
+  </main></div></div></div>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:1440,&quot;height&quot;:1000}}">
+class Component extends DCLogic {
+  renderVals() {
+    var t=function(tt,k,d,href,pos,hl){return {t:tt,k:k,d:d,href:href,pos:pos,bw:hl?'1.5px':'0'};};
+    return {
+      tiles:[t('Biblioteca','255','194 vistas · 3 viendo · 42 quiero ver · 5 dejadas','E2Biblioteca.dc.html',['#D8D2C4','#4A5A2A','#5A6E80','#3FA7D6']),
+             t('Tier list','60 sin colocar','16 en S · 28 en A · 40 en B','E2TierList.dc.html',['#3A1A3A','#D8D2C4','#20242A']),
+             t('Sagas','5 por terminar','Te toca Matrix Resurrections','E2Sagas.dc.html',['#1F3A2A','#2A3A2A','#3A4A3A','#4A4A52']),
+             t('Soy ese','1 propuesta','7 personajes · disputa por Rocky Balboa con Pablo','E2SoyEse.dc.html',['#7A5A2A','#3A3A3A','#3A2A22'],true),
+             t('Afinidad','Nico 75%','Javi 73% · Nacho y Pablo aún sin datos','E2Afinidad.dc.html',['#BE185D','#0E7490']),
+             t('Recomendaciones','2 sin responder','Javi: Perfect Days · Nico: Arcane','E2Recos.dc.html',['#2E5A5A','#4A2A6A'],true)],
+      favP:['#D8D2C4','#5A6E80','#20242A','#C2552E','#1F3A2A'],favS:['#4A5A2A','#3FA7D6','#7A2A3A','#3A3A3A'],quiero:['#C2752E','#2E5A5A','#2E7AB8','#3A1A14','#6A4A6A']
+    };
+  }
+}
+</script>
+
+
+</body></html>

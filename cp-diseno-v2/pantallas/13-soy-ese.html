@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="es"><head><style>.sc-placeholder{background:color-mix(in srgb,currentColor 8%,transparent);border:1px solid color-mix(in srgb,currentColor 50%,transparent);border-radius:2px;box-sizing:border-box;overflow:hidden}@keyframes sc-shine{0%{background-position:100% 50%}100%{background-position:0% 50%}}html.sc-dc-streaming .sc-placeholder,html.sc-dc-streaming .sc-interp.sc-missing{position:relative;background:color-mix(in srgb,currentColor 5%,transparent);border-color:transparent}html.sc-dc-streaming .sc-placeholder::before,html.sc-dc-streaming .sc-interp.sc-missing::before{content:'';position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,rgba(217,119,87,0) 25%,rgba(247,225,211,.95) 37%,rgba(217,119,87,0) 63%);background-size:400% 100%;animation:sc-shine 1.4s ease infinite}html.sc-dc-streaming .sc-placeholder:nth-child(n+9 of .sc-placeholder)::before,html.sc-dc-streaming .sc-interp.sc-missing:nth-child(n+9 of .sc-interp.sc-missing)::before{animation:none;background:color-mix(in srgb,currentColor 8%,transparent)}.sc-placeholder-error{padding:4px 8px;font:11px/1.4 ui-monospace,monospace;color:color-mix(in srgb,currentColor 70%,transparent);word-break:break-word}.sc-interp.sc-missing{display:inline-block;width:2em;height:1em;overflow:hidden;vertical-align:text-bottom;background:rgba(255,255,255,.3);border:1px solid rgba(0,0,0,.5);border-radius:2px;box-sizing:border-box;color:transparent;user-select:none}.sc-interp.sc-unresolved{font-family:ui-monospace,monospace;font-size:.85em;color:color-mix(in srgb,currentColor 50%,transparent);background:color-mix(in srgb,currentColor 10%,transparent);border-radius:3px;padding:0 3px}.sc-host.sc-has-error{position:relative}.sc-logic-error{position:absolute;top:8px;left:8px;z-index:2147483647;max-width:60ch;padding:6px 10px;background:#b00020;color:#fff;font:12px/1.4 ui-monospace,monospace;border-radius:4px;white-space:pre-wrap;pointer-events:none}@media print{@page{margin: 0.5cm;}figure,table{break-inside: avoid;}#dc-root,#dc-root > .sc-host{height: auto;}*,*::before,*::after{print-color-adjust: exact;-webkit-print-color-adjust: exact;backdrop-filter: none !important;-webkit-backdrop-filter: none !important;animation-delay: -99s !important;animation-duration: .001s !important;animation-iteration-count: 1 !important;animation-fill-mode: both !important;animation-play-state: running !important;transition-duration: 0s !important;}}</style><script>window.__resources = {"https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js":"blob:null/f0f09fc3-6812-4bab-b4c2-9c54c8a23754","https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js":"blob:null/4990583a-2500-4e75-b4e2-94fbf6115a91"};</script>
+<meta charset="utf-8">
+<title>CP v2 · Soy ese</title>
+<script src="blob:null/2c9f3e50-2d5a-4169-8cce-dd95d8c14989"></script>
+<style>x-dc{display:none!important}</style><script src="blob:null/f0f09fc3-6812-4bab-b4c2-9c54c8a23754"></script><script src="blob:null/4990583a-2500-4e75-b4e2-94fbf6115a91"></script><style data-dc-tpl="1">/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* cyrillic-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2JL7SUc.woff2) format('woff2');
+  unicode-range: U+0460-052F, U+1C80-1C8A, U+20B4, U+2DE0-2DFF, U+A640-A69F, U+FE2E-FE2F;
+}
+/* cyrillic */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa0ZL7SUc.woff2) format('woff2');
+  unicode-range: U+0301, U+0400-045F, U+0490-0491, U+04B0-04B1, U+2116;
+}
+/* greek-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2ZL7SUc.woff2) format('woff2');
+  unicode-range: U+1F00-1FFF;
+}
+/* greek */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1pL7SUc.woff2) format('woff2');
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa2pL7SUc.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 600;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+/* vietnamese */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url(https://fonts.gstatic.com/s/spacegrotesk/v22/V8mDoQDjQSkFtoMM3T6r8E7mPb54C-s0.woff2) format('woff2');
+  unicode-range: U+0102-0103, U+0110-0111, U+0128-0129, U+0168-0169, U+01A0-01A1, U+01AF-01B0, U+0300-0301, U+0303-0304, U+0308-0309, U+0323, U+0329, U+1EA0-1EF9, U+20AB;
+}
+/* latin-ext */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+/* latin */
+@font-face {
+  font-family: 'Space Grotesk';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("DATA_EMBEBIDA") format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+</style><style data-dc-tpl="2">
+body{margin:0}
+.scr{position:relative;overflow:hidden;background:radial-gradient(120% 22% at 50% -3%,#4A1712 0%,#160C0A 70%);background-color:#160C0A;color:#F6EBDD;font-family:Inter,system-ui,sans-serif}
+.ib{width:40px;height:40px;border-radius:12px;background:rgba(255,236,210,.08);display:inline-flex;align-items:center;justify-content:center;border:none;flex:none;text-decoration:none;color:#F6EBDD;cursor:pointer}
+.ib svg{width:20px;height:20px;fill:currentColor}
+.mu{color:#BFA994}
+.av{border-radius:50%;color:#fff;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.st{display:flex;align-items:center;gap:10px;margin:0;font:700 13px 'Space Grotesk',sans-serif;letter-spacing:.14em;text-transform:uppercase}
+.st i{width:7px;height:7px;border-radius:50%;background:#FFD27A;box-shadow:0 0 8px #FFD27A;flex:none}
+.st span{flex:1;height:1px;background:rgba(246,235,221,.14)}
+.sw{display:flex;gap:6px;overflow-x:auto;padding:4px 16px 0}
+.sw a{flex:none;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,236,210,.06);color:#BFA994;font:600 12px Inter,sans-serif;display:flex;align-items:center;text-decoration:none}
+.sw a.on{background:#F1E3C8;color:#2A1712;font-weight:700}
+.ch{position:relative;border-radius:10px;overflow:hidden;flex:none}
+.ch:before{content:'';position:absolute;left:50%;top:16%;width:42%;height:34%;border-radius:50%;background:rgba(255,241,214,.55);transform:translateX(-50%)}
+.ch:after{content:'';position:absolute;left:50%;top:56%;width:84%;height:60%;border-radius:50% 50% 0 0;background:rgba(255,241,214,.55);transform:translateX(-50%)}
+.nav{position:absolute;left:0;right:0;bottom:0;height:80px;box-sizing:border-box;padding:6px 6px 16px;background:rgba(22,12,10,.95);border-top:1px solid rgba(201,151,63,.35);display:flex;align-items:center;justify-content:space-around}
+.nav a{width:66px;display:flex;flex-direction:column;align-items:center;gap:4px;text-decoration:none;color:#BFA994;font:600 11px Inter,sans-serif}
+.nav a.on{color:#FFE600}
+.nav a.fab{width:54px;height:54px;border-radius:18px;background:#FFE600;margin-top:-14px;justify-content:center;color:#141218}
+.nav svg{width:24px;height:24px;fill:currentColor}
+</style></head>
+<body>
+<div id="dc-root"><div class="sc-host" data-sc-name="c6bac25e-d611-44b2-a2e2-5d5598b648bb"><div data-dc-tpl="3" class="scr" style="width: 390px; height: 1800px;">
+  <header data-dc-tpl="4" style="display: flex; align-items: center; gap: 10px; padding: 14px 16px 6px;">
+    <a data-dc-tpl="5" class="ib" href="E2Sala.dc.html" aria-label="Atrás"><svg data-dc-tpl="6" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="7" d="M14.6 3.4 16 4.8 8.8 12l7.2 7.2-1.4 1.4L6 12z"></path></svg></a>
+    <div data-dc-tpl="8" style="flex: 1 1 0%;"><span data-dc-tpl="9" style="display: block; font-size: 11px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: rgb(201, 151, 63);">Pacto de caballeros</span><h1 data-dc-tpl="10" style="margin: 0px; font: 700 24px / 1.1 &quot;Space Grotesk&quot;, sans-serif;">Soy ese</h1></div>
+    <button data-dc-tpl="11" type="button" class="ib" aria-label="Pedir un personaje" style="background: rgb(255, 230, 0); color: rgb(20, 18, 24);"><svg data-dc-tpl="12" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="13" d="M11 5h2v14h-2zM5 11h14v2H5z"></path></svg></button>
+  </header>
+  <nav data-dc-tpl="14" class="sw" aria-label="Secciones de Mi sala">
+    <a data-dc-tpl="15" href="E2Biblioteca.dc.html">Biblioteca</a><a data-dc-tpl="16" href="E2TierList.dc.html">Tier list</a><a data-dc-tpl="17" href="E2Sagas.dc.html">Sagas</a><a data-dc-tpl="18" href="E2SoyEse.dc.html" class="on">Soy ese</a><a data-dc-tpl="19" href="E2Afinidad.dc.html">Afinidad</a><a data-dc-tpl="20" href="E2Recos.dc.html">Recomendaciones</a>
+  </nav>
+
+  <section data-dc-tpl="21" style="margin: 18px 16px 0px; border-radius: 16px; background: rgb(42, 24, 20); box-shadow: rgb(201, 151, 63) 0px 0px 0px 1.5px inset; overflow: hidden;">
+    <button data-dc-tpl="22" type="button" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: transparent; color: rgb(246, 235, 221); font-family: inherit; cursor: pointer; text-align: left;">
+      <span data-dc-tpl="23" style="min-width: 24px; height: 24px; border-radius: 12px; background: rgb(255, 230, 0); color: rgb(20, 18, 24); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center;">3</span>
+      <span data-dc-tpl="24" style="flex: 1 1 0%; font-size: 14px; font-weight: 700;">Propuestas pendientes <span data-dc-tpl="25" class="mu" style="font-weight: 500;">· 2 para ti, 1 tuya</span></span>
+      <svg data-dc-tpl="26" width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" style="transform: none;"><path data-dc-tpl="27" d="M4 8h16l-8 9z" fill="#BFA994"></path></svg>
+    </button>
+    <div data-dc-tpl="28" style="display: flex; align-items: center; gap: 12px; padding: 0px 14px 14px;">
+      <span data-dc-tpl="29" class="ch" style="width: 44px; height: 56px; background: rgb(58, 42, 34);"></span>
+      <span data-dc-tpl="30" style="flex: 1 1 0%; font-size: 13px; line-height: 1.4;"><strong data-dc-tpl="31">Nico</strong> propone que tú seas <strong data-dc-tpl="32">Michael Corleone</strong> <span data-dc-tpl="33" class="mu">· El padrino</span></span>
+      <button data-dc-tpl="34" type="button" style="height: 34px; padding: 0px 10px; border-radius: 10px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; background: rgb(255, 230, 0); color: rgb(20, 18, 24); font: 700 12px Inter, sans-serif; cursor: pointer;">Aceptar</button>
+      <button data-dc-tpl="35" type="button" aria-label="Rechazar" class="ib" style="width: 34px; height: 34px;"><svg data-dc-tpl="36" viewBox="0 0 24 24" aria-hidden="true" style="width: 14px; height: 14px;"><path data-dc-tpl="37" d="M6 6l12 12M18 6 6 18" stroke="#F6EBDD" stroke-width="2.8" stroke-linecap="round" fill="none"></path></svg></button>
+    </div>
+    
+  </section>
+
+  <section data-dc-tpl="52" style="margin-top: 24px; padding: 0px 16px; display: flex; flex-direction: column; gap: 12px;">
+    <h2 data-dc-tpl="53" class="st"><i data-dc-tpl="54"></i>En disputa<span data-dc-tpl="55"></span></h2>
+    <div data-dc-tpl="56" style="border-radius: 18px; overflow: hidden; background: linear-gradient(90deg, rgb(58, 26, 74) 0%, rgb(42, 24, 20) 50%, rgb(26, 58, 42) 100%);">
+      <a data-dc-tpl="57" href="E2SoyEseSaga.dc.html" style="display: flex; align-items: flex-start; justify-content: space-between; padding: 16px 14px 12px; color: rgb(246, 235, 221); text-decoration: none;">
+        <span data-dc-tpl="58" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px;">
+          <span data-dc-tpl="59" class="av" style="width: 52px; height: 52px; background: rgb(109, 40, 217); font-size: 19px; box-shadow: rgb(255, 230, 0) 0px 0px 0px 3px;">M</span>
+          <strong data-dc-tpl="60" style="font-size: 13px;">Tú</strong>
+          <span data-dc-tpl="61" style="display: flex;"><span data-dc-tpl="62" class="av" style="width: 22px; height: 22px; background: rgb(180, 83, 9); font-size: 10px; box-shadow: rgb(42, 24, 20) 0px 0px 0px 2px;">N</span></span>
+          <span data-dc-tpl="63" class="mu" style="font-size: 11px;">1 apoyo</span>
+        </span>
+        <span data-dc-tpl="64" style="display: flex; flex-direction: column; align-items: center; gap: 6px;">
+          <span data-dc-tpl="65" class="ch" style="width: 64px; height: 80px; background: rgb(122, 90, 42); box-shadow: rgba(0, 0, 0, 0.5) 0px 8px 20px;"></span>
+          <strong data-dc-tpl="66" style="font: 700 14px &quot;Space Grotesk&quot;, sans-serif;">Rocky Balboa</strong>
+          <span data-dc-tpl="67" style="font: 700 12px &quot;Space Grotesk&quot;, sans-serif; letter-spacing: 0.2em; color: rgb(255, 210, 122);">VS</span>
+        </span>
+        <span data-dc-tpl="68" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 92px;">
+          <span data-dc-tpl="69" class="av" style="width: 52px; height: 52px; background: rgb(21, 128, 61); font-size: 19px;">P</span>
+          <strong data-dc-tpl="70" style="font-size: 13px;">Pablo</strong>
+          <span data-dc-tpl="71" style="display: flex;"><span data-dc-tpl="72" class="av" style="width: 22px; height: 22px; background: rgb(14, 116, 144); font-size: 10px; box-shadow: rgb(26, 58, 42) 0px 0px 0px 2px;">J</span><span data-dc-tpl="73" class="av" style="width: 22px; height: 22px; background: rgb(190, 24, 93); font-size: 10px; margin-left: -6px; box-shadow: rgb(26, 58, 42) 0px 0px 0px 2px;">N</span></span>
+          <span data-dc-tpl="74" class="mu" style="font-size: 11px;">2 apoyos</span>
+        </span>
+      </a>
+      <div data-dc-tpl="75" style="display: flex; height: 6px; margin: 0px 14px; border-radius: 3px; overflow: hidden; background: rgba(246, 235, 221, 0.12);"><span data-dc-tpl="76" style="width: 33%; background: rgb(255, 230, 0);"></span><span data-dc-tpl="77" style="flex: 1 1 0%;"></span><span data-dc-tpl="78" style="width: 66%; background: rgb(63, 174, 90);"></span></div>
+      <div data-dc-tpl="79" style="display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px;">
+        <span data-dc-tpl="80" class="mu" style="flex: 1 1 0%; font-size: 12px; line-height: 1.4;">El resto del grupo apoya a quien prefiera. No decide nada: el personaje sigue en disputa hasta que uno renuncie.</span>
+        <button data-dc-tpl="81" type="button" style="flex: 0 0 auto; height: 36px; padding: 0px 12px; border-radius: 11px; border: 1px solid rgba(246, 235, 221, 0.3); background: transparent; color: rgb(246, 235, 221); font: 700 12px Inter, sans-serif; cursor: pointer;">Renunciar</button>
+      </div>
+    </div>
+  </section>
+
+  <section data-dc-tpl="82" style="margin-top: 24px; padding: 0px 16px; display: flex; flex-direction: column; gap: 16px;">
+    <h2 data-dc-tpl="83" class="st"><i data-dc-tpl="84"></i>Repartos del grupo<span data-dc-tpl="85"></span></h2>
+    
+      <a data-dc-tpl="87" href="E2SoyEseSaga.dc.html" style="position: relative; display: block; border-radius: 20px; overflow: hidden; background: linear-gradient(120deg, rgb(90, 26, 22) 0%, rgb(122, 90, 42) 60%, rgb(42, 24, 20) 100%); color: rgb(246, 235, 221); text-decoration: none; padding: 16px 16px 14px;">
+        <span data-dc-tpl="88" style="position: absolute; inset: 0px; background: linear-gradient(rgba(22, 12, 10, 0) 0%, rgba(22, 12, 10, 0.85) 100%);"></span>
+        <span data-dc-tpl="89" style="position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;">
+          <strong data-dc-tpl="90" style="font: 700 22px / 1.05 &quot;Space Grotesk&quot;, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;"><span class="sc-interp">Rocky</span></strong>
+          <span data-dc-tpl="91" style="font-size: 12px; font-weight: 700; color: rgb(255, 210, 122); flex: 0 0 auto;"><span class="sc-interp">3</span> del grupo</span>
+        </span>
+        <span data-dc-tpl="92" style="position: relative; display: flex; gap: 10px; margin-top: 70px;">
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(122, 90, 42); box-shadow: rgb(255, 230, 0) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(109, 40, 217); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">M</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Rocky Balboa</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Tú</span></span>
+            </span>
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(58, 58, 58); box-shadow: rgba(246, 235, 221, 0.25) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(190, 24, 93); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">N</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Apollo Creed</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Nico</span></span>
+            </span>
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(74, 74, 58); box-shadow: rgba(246, 235, 221, 0.25) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(21, 128, 61); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">P</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Mickey</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Pablo</span></span>
+            </span>
+          
+        </span>
+      </a>
+    
+      <a data-dc-tpl="87" href="E2SoyEseSaga.dc.html" style="position: relative; display: block; border-radius: 20px; overflow: hidden; background: linear-gradient(120deg, rgb(42, 58, 74) 0%, rgb(90, 42, 42) 60%, rgb(42, 24, 20) 100%); color: rgb(246, 235, 221); text-decoration: none; padding: 16px 16px 14px;">
+        <span data-dc-tpl="88" style="position: absolute; inset: 0px; background: linear-gradient(rgba(22, 12, 10, 0) 0%, rgba(22, 12, 10, 0.85) 100%);"></span>
+        <span data-dc-tpl="89" style="position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;">
+          <strong data-dc-tpl="90" style="font: 700 22px / 1.05 &quot;Space Grotesk&quot;, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;"><span class="sc-interp">El mentalista</span></strong>
+          <span data-dc-tpl="91" style="font-size: 12px; font-weight: 700; color: rgb(255, 210, 122); flex: 0 0 auto;"><span class="sc-interp">2</span> del grupo</span>
+        </span>
+        <span data-dc-tpl="92" style="position: relative; display: flex; gap: 10px; margin-top: 70px;">
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(90, 42, 42); box-shadow: rgba(246, 235, 221, 0.25) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(190, 24, 93); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">N</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Patrick Jane</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Nico</span></span>
+            </span>
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(58, 58, 74); box-shadow: rgb(255, 230, 0) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(109, 40, 217); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">M</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Kimball Cho</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Tú</span></span>
+            </span>
+          
+        </span>
+      </a>
+    
+      <a data-dc-tpl="87" href="E2SoyEseSaga.dc.html" style="position: relative; display: block; border-radius: 20px; overflow: hidden; background: linear-gradient(120deg, rgb(26, 20, 16) 0%, rgb(74, 58, 42) 60%, rgb(42, 24, 20) 100%); color: rgb(246, 235, 221); text-decoration: none; padding: 16px 16px 14px;">
+        <span data-dc-tpl="88" style="position: absolute; inset: 0px; background: linear-gradient(rgba(22, 12, 10, 0) 0%, rgba(22, 12, 10, 0.85) 100%);"></span>
+        <span data-dc-tpl="89" style="position: relative; display: flex; align-items: baseline; justify-content: space-between; gap: 10px;">
+          <strong data-dc-tpl="90" style="font: 700 22px / 1.05 &quot;Space Grotesk&quot;, sans-serif; letter-spacing: 0.04em; text-transform: uppercase;"><span class="sc-interp">El padrino</span></strong>
+          <span data-dc-tpl="91" style="font-size: 12px; font-weight: 700; color: rgb(255, 210, 122); flex: 0 0 auto;"><span class="sc-interp">2</span> del grupo</span>
+        </span>
+        <span data-dc-tpl="92" style="position: relative; display: flex; gap: 10px; margin-top: 70px;">
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(58, 42, 34); box-shadow: rgb(255, 230, 0) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(109, 40, 217); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">M</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Vito Corleone</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Tú</span></span>
+            </span>
+          
+            <span data-dc-tpl="94" style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px;">
+              <span data-dc-tpl="95" style="position: relative;">
+                <span data-dc-tpl="96" class="ch" style="display: block; width: 68px; height: 86px; background: rgb(74, 42, 26); box-shadow: rgba(246, 235, 221, 0.25) 0px 0px 0px 2px;"></span>
+                <span data-dc-tpl="97" class="av" style="position: absolute; right: -6px; bottom: -6px; width: 26px; height: 26px; background: rgb(14, 116, 144); font-size: 11px; box-shadow: rgb(22, 12, 10) 0px 0px 0px 2px;"><span class="sc-interp">J</span></span>
+              </span>
+              <span data-dc-tpl="98" style="font-size: 12px; font-weight: 700; text-align: center; line-height: 1.2;"><span class="sc-interp">Sonny Corleone</span></span>
+              <span data-dc-tpl="99" class="mu" style="font-size: 11px; margin-top: -4px;"><span class="sc-interp">Javi</span></span>
+            </span>
+          
+        </span>
+      </a>
+    
+  </section>
+
+  <section data-dc-tpl="100" style="margin-top: 24px; padding: 0px 16px; display: flex; flex-direction: column; gap: 12px;">
+    <h2 data-dc-tpl="101" class="st"><i data-dc-tpl="102"></i>Solo tú<span data-dc-tpl="103"></span></h2>
+    <div data-dc-tpl="104" style="display: grid; grid-template-columns: repeat(2, minmax(0px, 1fr)); gap: 8px;">
+      
+        <a data-dc-tpl="106" href="E2SoyEseSaga.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(255, 236, 210, 0.05); color: rgb(246, 235, 221); text-decoration: none;">
+          <span data-dc-tpl="107" class="ch" style="width: 36px; height: 46px; background: rgb(31, 58, 42);"></span>
+          <span data-dc-tpl="108" style="display: flex; flex-direction: column; gap: 2px; min-width: 0px;"><strong data-dc-tpl="109" style="font-size: 12px;"><span class="sc-interp">Neo</span></strong><span data-dc-tpl="110" class="mu" style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><span class="sc-interp">Matrix</span></span></span>
+        </a>
+      
+        <a data-dc-tpl="106" href="E2SoyEseSaga.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(255, 236, 210, 0.05); color: rgb(246, 235, 221); text-decoration: none;">
+          <span data-dc-tpl="107" class="ch" style="width: 36px; height: 46px; background: rgb(42, 58, 74);"></span>
+          <span data-dc-tpl="108" style="display: flex; flex-direction: column; gap: 2px; min-width: 0px;"><strong data-dc-tpl="109" style="font-size: 12px;"><span class="sc-interp">Barney Stinson</span></strong><span data-dc-tpl="110" class="mu" style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><span class="sc-interp">Cómo conocí a vuestra madre</span></span></span>
+        </a>
+      
+        <a data-dc-tpl="106" href="E2SoyEseSaga.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(255, 236, 210, 0.05); color: rgb(246, 235, 221); text-decoration: none;">
+          <span data-dc-tpl="107" class="ch" style="width: 36px; height: 46px; background: rgb(74, 58, 42);"></span>
+          <span data-dc-tpl="108" style="display: flex; flex-direction: column; gap: 2px; min-width: 0px;"><strong data-dc-tpl="109" style="font-size: 12px;"><span class="sc-interp">Jules Winnfield</span></strong><span data-dc-tpl="110" class="mu" style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><span class="sc-interp">Pulp Fiction</span></span></span>
+        </a>
+      
+        <a data-dc-tpl="106" href="E2SoyEseSaga.dc.html" style="display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 12px; background: rgba(255, 236, 210, 0.05); color: rgb(246, 235, 221); text-decoration: none;">
+          <span data-dc-tpl="107" class="ch" style="width: 36px; height: 46px; background: rgb(74, 42, 106);"></span>
+          <span data-dc-tpl="108" style="display: flex; flex-direction: column; gap: 2px; min-width: 0px;"><strong data-dc-tpl="109" style="font-size: 12px;"><span class="sc-interp">Zoey</span></strong><span data-dc-tpl="110" class="mu" style="font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><span class="sc-interp">KPop Demon Hunters</span></span></span>
+        </a>
+      
+    </div>
+  </section>
+
+  <nav data-dc-tpl="111" class="nav">
+    <a data-dc-tpl="112" href="E2Cartelera.dc.html"><svg data-dc-tpl="113" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="114" d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6z"></path></svg>Cartelera</a>
+    <a data-dc-tpl="115" href="E2Descubrir.dc.html"><svg data-dc-tpl="116" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="117" d="M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zm4.5 5.5-6.4 2.6-2.6 6.4 6.4-2.6z" fill-rule="evenodd"></path></svg>Descubrir</a>
+    <a data-dc-tpl="118" href="CPValorar.dc.html" class="fab" aria-label="Valorar"><svg data-dc-tpl="119" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="120" d="M11 5h2v14h-2zM5 11h14v2H5z"></path></svg></a>
+    <a data-dc-tpl="121" href="E2Biblioteca.dc.html"><svg data-dc-tpl="122" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="123" d="M3 3h4v18H3zM9 3h4v18H9zM14.6 4.1l3.8-1.1 4.2 16.8-3.8 1.1z"></path></svg>Biblioteca</a>
+    <a data-dc-tpl="124" href="E2Sala.dc.html" class="on"><svg data-dc-tpl="125" viewBox="0 0 24 24" aria-hidden="true"><path data-dc-tpl="126" d="M12 2.5a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM3 21c0-4.4 4-7 9-7s9 2.6 9 7v1H3z"></path></svg>Mi sala</a>
+  </nav></div></div></div>
+<script type="text/x-dc" data-dc-script="" data-props="{&quot;$preview&quot;:{&quot;width&quot;:390,&quot;height&quot;:1800}}">
+class Component extends DCLogic {
+  constructor(p){super(p);this.state={pend:false};}
+  renderVals() {
+    var self=this;
+    var U={M:['Tú','M','#6D28D9'],I:['Nico','N','#BE185D'],J:['Javi','J','#0E7490'],P:['Pablo','P','#15803D']};
+    var c=function(p,col,u,tu){return {p:p,c:col,u:U[u][0],ui:U[u][1],uc:U[u][2],ring:u==='M'?'#FFE600':'rgba(246,235,221,.25)'};};
+    var sagas=[
+      {n:'Rocky',k:3,art:'linear-gradient(120deg,#5A1A16 0%,#7A5A2A 60%,#2A1814 100%)',cast:[c('Rocky Balboa','#7A5A2A','M'),c('Apollo Creed','#3A3A3A','I'),c('Mickey','#4A4A3A','P')]},
+      {n:'El mentalista',k:2,art:'linear-gradient(120deg,#2A3A4A 0%,#5A2A2A 60%,#2A1814 100%)',cast:[c('Patrick Jane','#5A2A2A','I'),c('Kimball Cho','#3A3A4A','M')]},
+      {n:'El padrino',k:2,art:'linear-gradient(120deg,#1A1410 0%,#4A3A2A 60%,#2A1814 100%)',cast:[c('Vito Corleone','#3A2A22','M'),c('Sonny Corleone','#4A2A1A','J')]}
+    ];
+    var solos=[['Neo','Matrix','#1F3A2A'],['Barney Stinson','Cómo conocí a vuestra madre','#2A3A4A'],['Jules Winnfield','Pulp Fiction','#4A3A2A'],['Zoey','KPop Demon Hunters','#4A2A6A']].map(function(x){return {p:x[0],n:x[1],c:x[2]};});
+    return {sagas:sagas,solos:solos,pendAbierto:this.state.pend,flecha:this.state.pend?'rotate(180deg)':'none',togglePend:function(){self.setState({pend:!self.state.pend});}};
+  }
+}
+</script>
+
+
+</body></html>

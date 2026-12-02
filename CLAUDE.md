@@ -529,6 +529,18 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `POST https://api.supabase.com/v1/projects/pthjktvmiaijhzvsbrnv/database/query` con el
   token de `.env.local` (no mostrarlo nunca).
 
+## Reglas de ahorro (siempre, aunque un prompt pida más comprobación)
+- Antes de leer archivos, guiarse por este CLAUDE.md y leer solo lo que haya que tocar; no
+  recorrer la app entera.
+- Capturas: como mucho una o dos por tarea, y solo si el cambio es visual y no se puede comprobar
+  de otra forma. Nada de varios tamaños ni de comparaciones exhaustivas con el diseño, salvo que
+  se pida expresamente.
+- Pruebas: las mínimas para estar seguro de que funciona. Los cambios de aspecto y textos, sin
+  pruebas (los comprueba el usuario en el móvil).
+- Resumen final corto: qué se ha hecho, qué falta y si el usuario tiene que hacer algo. Sin
+  tablas ni detalles de cómo se ha probado.
+- Tarea grande: primero la parte más importante, subirla y avisar antes de seguir.
+
 ## Cómo trabajar aquí
 - **Nada se queda cargando para siempre**: las peticiones llevan límite (`datos.conLimite`,
   `senalConLimite`; `api()` y la función de IGDB, 25 s). Lo que espera a los datos del grupo usa

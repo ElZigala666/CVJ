@@ -7,19 +7,27 @@ const UA = "wiki-name-lookup/1.0";
 
 export async function personajesDe(slugs: string[]): Promise<Nombres[]> {
   const salida = new Map<string, Nombres>();
-  const buenos = slugs.filter((x) => /^[a-z0-9-]+$/.test(x)).slice(0, 60);
+  const buenos = [...new Set(slugs.filter((x) => /^[a-z0-9-]+$/.test(x)))].slice(0, 48);
   if (!buenos.length) return [];
+  // De 16 en 16: con muchos juegos, la consulta entera tarda demasiado.
+  const ids = new Set<string>();
+  const tandas: string[][] = [];
+  for (let i = 0; i < buenos.length; i += 16) tandas.push(buenos.slice(i, i + 16));
+  for (const l of await Promise.all(tandas.map(idsDe))) for (const x of l) ids.add(x);
+  const lista = [...ids].slice(0, 400);
+  for (let i = 0; i < lista.length; i += 50) for (const x of await entidades(lista.slice(i, i + 50))) salida.set(x.id, x);
+  return [...salida.values()];
+}
+
+async function idsDe(buenos: string[]): Promise<string[]> {
   // Del juego, de su serie o de su franquicia.
   const q = `SELECT DISTINCT ?c WHERE { VALUES ?s { ${buenos.map((x) => `"${x}"`).join(" ")} } ?w wdt:P5794 ?s .
-    { ?c wdt:P1441 ?w } UNION { ?w wdt:P674 ?c } UNION { ?w wdt:P179 ?se . ?c wdt:P1441 ?se } UNION { ?w wdt:P8345 ?f . ?c wdt:P1441 ?f } UNION { ?w wdt:P179 ?se2 . ?se2 wdt:P674 ?c } UNION { ?w wdt:P8345 ?f2 . ?c wdt:P8345 ?f2 . ?c wdt:P31/wdt:P279* wd:Q95074 } } LIMIT 400`;
-  let ids: string[] = [];
+    { ?c wdt:P1441 ?w } UNION { ?w wdt:P674 ?c } UNION { ?w wdt:P179 ?se . ?c wdt:P1441 ?se } UNION { ?w wdt:P8345 ?f . ?c wdt:P1441 ?f } UNION { ?w wdt:P179 ?se2 . ?se2 wdt:P674 ?c } } LIMIT 400`;
   try {
     const r = await fetch(`https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(q)}`, { headers: { "User-Agent": UA, Accept: "application/sparql-results+json" }, signal: AbortSignal.timeout(20000) });
     if (!r.ok) return [];
-    ids = (await r.json()).results.bindings.map((b: Obj) => b.c.value.split("/").pop()).filter((x: string) => /^Q\d+$/.test(x));
+    return (await r.json()).results.bindings.map((b: Obj) => b.c.value.split("/").pop()).filter((x: string) => /^Q\d+$/.test(x));
   } catch { return []; }
-  for (let i = 0; i < ids.length; i += 50) for (const x of await entidades(ids.slice(i, i + 50))) salida.set(x.id, x);
-  return [...salida.values()];
 }
 
 async function entidades(ids: string[]): Promise<Nombres[]> {

@@ -229,12 +229,12 @@ export async function detalles(host: string, titulos: string[], juegos: string[]
   const salida = new Map<string, Personaje>();
   const lista = [...new Set(titulos.map((t) => t.replace(/[|#<>[\]{}]/g, " ").trim()).filter((t) => t && !t.includes("/") && !/^(list of|lista de)/i.test(t)))];
   const lotes: string[][] = [];
-  for (let i = 0; i < lista.length; i += 20) lotes.push(lista.slice(i, i + 20));
+  for (let i = 0; i < lista.length; i += 12) lotes.push(lista.slice(i, i + 12));
   await Promise.all(lotes.map(async (lote) => {
     const pags = new Map<string, Obj>();
     const de = new Map<string, string>();
     let mas: Record<string, string> = {};
-    for (let k = 0; k < 4; k++) {
+    for (let k = 0; k < 14; k++) { // hasta leerlas enteras: las de los importantes son larguísimas
       const d = await api(host, { action: "query", titles: lote.join("|"), redirects: "1", prop: "pageimages|templates|categories|info", piprop: "original|name", pilimit: "50", tllimit: "500", tlnamespace: "10", cllimit: "500", ...mas });
       const q = d?.query;
       if (!q) break;
@@ -260,6 +260,7 @@ export async function detalles(host: string, titulos: string[], juegos: string[]
       if (!caja && !porCat) continue;
       // Fuera la gente de verdad (actores, creadores) y las páginas de desambiguación.
       if (cats.some((x: string) => REAL.test(x)) || /\((disambiguation|desambiguaci[oó]n|actor|actress|voice actor)\)$/i.test(p.title)) continue;
+      if (/\b(family|familia|crew|gang|syndicate|brotherhood|order|clan|army|squad|team)$/i.test(p.title)) continue; // grupos, no personas
       const o = p.original;
       const vale = o?.source && !mala(p.pageimage ?? o.source, o.width ?? 0, o.height ?? 0);
       const nc = cats.map(norm).join(" | ");
@@ -357,7 +358,7 @@ export async function principalesDe(host: string, juego: string, saga: string, j
     }
   });
   const l = [...pesos.entries()].sort((a, b) => b[1] - a[1]).slice(0, 120);
-  const ps = await detalles(host, l.map(([t]) => t), juegos);
+  const ps = await detalles(host, l.slice(0, 90).map(([t]) => t), juegos);
   const porTitulo = new Map<string, { p: Personaje; n: number }>();
   for (const [t, p] of ps) {
     const ya = porTitulo.get(p.titulo);
@@ -367,6 +368,9 @@ export async function principalesDe(host: string, juego: string, saga: string, j
   // Relevancia: cuánto se nombra, si es protagonista y lo larga que es su página.
   const salida = [...porTitulo.values()].map((x) => ({ ...x, v: Math.log2(1 + x.n) * 2 + (x.p.prota ? 3 : 0) + Math.log10(1 + x.p.largo) * 1.6 }))
     .sort((a, b) => b.v - a.v).slice(0, MAX_POR_JUEGO).map((x) => ({ ...x.p, juegos: [juego] }));
+  // El protagonista: de los cinco primeros, el de la página más larga.
+  const cabeza = salida.slice(0, 5).reduce((a, b) => (b.largo > (a?.largo ?? 0) ? b : a), salida[0]);
+  if (cabeza) salida.sort((a, b) => Number(b === cabeza) - Number(a === cabeza));
   return salida.length >= 5 ? salida : await porCategoria(host, juego, juegos, salida);
 }
 

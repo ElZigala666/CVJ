@@ -1529,7 +1529,7 @@ async function personajesDe(grupo: unknown, conFotos = true) {
       ya.descripcion ??= x.description ?? null;
     } else juntos.push({ nombre: String(x.name).slice(0, 80), claves, gs: new Set(gs), alias: [`igdb:${x.id}`], foto: x.mug_shot?.image_id ?? null, descripcion: x.description ?? null });
   }
-  for (const x of juntos) x.prota = x.claves.some((k: string) => protas.has(k));
+  for (const x of juntos) x.prota = protas.size <= 40 && x.claves.some((k: string) => protas.has(k));
   // Dos formas del mismo nombre: iguales, o una contiene a la otra entera ("Ezio Auditore" y "Ezio Auditore da Firenze").
   const mismo = (a: string[], b: string[]) => a.some((x) => b.some((y) => { if (x === y) return true; const p = fandom.fuertes(x), q = fandom.fuertes(y); const [m, g] = p.length <= q.length ? [p, q] : [q, p]; return m.length >= 2 && m.every((w) => g.includes(w)); }));
   const deWd = (claves: string[]) => wd.find((w) => [w.en, w.es, ...w.alias].some((n) => n && claves.includes(norm(n))));
@@ -1544,7 +1544,7 @@ async function personajesDe(grupo: unknown, conFotos = true) {
     x.pos = Math.min(x.pos ?? 99, pos);
     x.wiki ??= { host: p.host, titulo: p.titulo };
     if (p.url && !x.fandom) x.fandom = p;
-    x.prota ||= p.prota || pos === 0;
+    x.prota ||= pos === 0 || (p.prota && pos < 4);
   }
   for (const x of juntos) { const w = deWd(x.claves); x.buscable = w ? [...new Set([w.en, w.es, ...w.alias].filter(Boolean))].slice(0, 24) : []; }
   juntos.sort((a, b) => Number(b.prota) - Number(a.prota) || Number((b.pos ?? 99) < 99) - Number((a.pos ?? 99) < 99) || b.gs.size - a.gs.size || Number(!!b.foto) - Number(!!a.foto) || a.nombre.localeCompare(b.nombre));

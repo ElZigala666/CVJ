@@ -1381,6 +1381,72 @@ async function emparejarPsn(e: EntradaPsn & { titleId?: string; depurar?: boolea
 }
 
 // -----------------------------------------------------------------------------
+// "Soy ese": personajes de una saga (g{uuid}) o de un juego suelto (j{id})
+// -----------------------------------------------------------------------------
+// deno-lint-ignore no-explicit-any
+type Obj = Record<string, any>;
+
+/** Guarda los personajes de un grupo: los ya conocidos (mismo alias) se actualizan, no se repiten. */
+async function guardarPersonajes(grupo: string, ambito: string, nombre: string, lista: Obj[]) {
+  const { error: e1 } = await sb.from("se_grupos").upsert({ id: grupo, ambito, nombre, personajes_en: new Date().toISOString() }, { onConflict: "id" });
+  if (e1) throw new Error(e1.message);
+  const { data: hay, error: e2 } = await sb.from("se_personajes").select("*").eq("grupo", grupo);
+  if (e2) throw new Error(e2.message);
+  const usados = new Set<string>();
+  const filas = lista.map((p) => {
+    const ya = (hay ?? []).find((x: Obj) => !usados.has(x.id) && (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+    if (ya) usados.add(ya.id);
+    // Un fotograma ya encontrado no se cambia por la foto del actor.
+    const foto = ya?.foto_tipo === "fotograma" ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    return {
+      id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
+      actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
+      foto_auto: p.foto_auto ?? null, foto_tipo: p.foto_tipo ?? null, foto_mirada: p.foto_mirada ?? false, manual: ya?.manual ?? false, ...foto,
+    };
+  });
+  for (let i = 0; i < filas.length; i += 100) {
+    const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  return filas.length;
+}
+
+async function personajesDe(grupo: unknown) {
+  const m = /^(?:g([0-9a-f-]{36})|j(\d{1,9}))$/.exec(String(grupo ?? ""));
+  if (!m) throw new ErrorPublico("grupo no válido");
+  let ids: number[] = [];
+  let nombre = "";
+  if (m[1]) {
+    const { data: s } = await sb.from("sagas").select("nombre").eq("id", m[1]).maybeSingle();
+    if (!s) throw new ErrorPublico("Esa saga no existe", 404);
+    nombre = s.nombre;
+    const { data } = await sb.from("sagas_juegos").select("juego_id").eq("saga_id", m[1]).eq("excluido", false);
+    ids = (data ?? []).map((x: Obj) => Number(x.juego_id));
+  } else {
+    ids = [Number(m[2])];
+    const { data } = await sb.from("juegos").select("nombre").eq("igdb_id", ids[0]).maybeSingle();
+    nombre = data?.nombre ?? "Juego";
+  }
+  // Y las versiones fusionadas en ellos.
+  const { data: al } = await sb.from("juegos_alias").select("alias_id").in("principal_id", ids);
+  ids = [...new Set([...ids, ...(al ?? []).map((x: Obj) => Number(x.alias_id))])].slice(0, 200);
+  const lista: Obj[] = ids.length ? await igdb<Obj[]>("characters", `fields name, akas, mug_shot.image_id, games; where games = (${ids.join(",")}); limit 300;`) : [];
+  const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+  const dentro = new Set(ids);
+  const veces = (c: Obj) => (c.games ?? []).filter((g: number) => dentro.has(g)).length;
+  const vistos = new Map<string, Obj>();
+  for (const c of lista.filter((x) => x.name).sort((a, b) => veces(b) - veces(a) || Number(!!b.mug_shot) - Number(!!a.mug_shot) || String(a.name).localeCompare(b.name))) {
+    const k = norm(c.name);
+    if (!k) continue;
+    const ya = vistos.get(k);
+    if (ya) { if (!ya.foto_auto && c.mug_shot?.image_id) Object.assign(ya, { foto_auto: `igdb:${c.mug_shot.image_id}`, foto_tipo: "igdb" }); continue; }
+    vistos.set(k, { nombre: String(c.name).slice(0, 80), alias: [k, `igdb:${c.id}`], foto_auto: c.mug_shot?.image_id ? `igdb:${c.mug_shot.image_id}` : null, foto_tipo: c.mug_shot?.image_id ? "igdb" : null, foto_mirada: true });
+  }
+  const filas = [...vistos.values()].slice(0, 120).map((x, i) => ({ ...x, orden: i }));
+  return { guardados: await guardarPersonajes(String(grupo), "cvj", nombre, filas) };
+}
+
+// -----------------------------------------------------------------------------
 // Servidor
 // -----------------------------------------------------------------------------
 Deno.serve(async (req) => {
@@ -1429,6 +1495,8 @@ Deno.serve(async (req) => {
         if (!Number.isInteger(id) || id <= 0) throw new ErrorPublico("igdb_id no válido");
         return json(await artesDe(id));
       }
+      case "personajes":
+        return json(await personajesDe(cuerpo.grupo));
       case "fusionar_versiones":
         return json(await fusionarVersiones());
       case "juego": {

@@ -24,6 +24,8 @@
 //   { "accion": "guardar_medios", "ids": ["p603", ...] }   (≤ 60) → los guarda en medios
 //   { "accion": "saga", "id": 1241 }   → { saga } (colección oficial de TMDB: sus películas en orden
 //       de estreno; se guarda en cp_sagas)
+//   { "accion": "personajes", "grupo": "c1575" | "s1396" | "p603" }   ("Soy ese") → llena se_personajes
+//   { "accion": "foto_personaje", "id": uuid }   → busca su fotograma si aún no se ha mirado
 //   { "accion": "estrenos" }   (tarea cp-estrenos, cada día)
 //       → revisa las series de las listas y avisa de las temporadas nuevas (cp_estreno()).
 // Todo en español (es-ES), con el título original y la sinopsis en inglés de respaldo.
@@ -399,6 +401,127 @@ async function saga(id: unknown): Promise<Obj> {
   return { saga: fila };
 }
 
+// -----------------------------------------------------------------------------
+// "Soy ese": personajes de una saga (c1575), una serie (s1396) o una película suelta (p603)
+// -----------------------------------------------------------------------------
+const MAX_PERSONAJES = 60;
+const CON_FOTOGRAMA = 30; // a los principales se les busca ya el fotograma; a los demás, al elegirlos
+
+/** Guarda los personajes de un grupo: los ya conocidos (mismo alias) se actualizan, no se repiten. */
+async function guardarPersonajes(grupo: string, ambito: string, nombre: string, lista: Obj[]) {
+  const { error: e1 } = await sb.from("se_grupos").upsert({ id: grupo, ambito, nombre, personajes_en: new Date().toISOString() }, { onConflict: "id" });
+  if (e1) throw new Error(e1.message);
+  const { data: hay, error: e2 } = await sb.from("se_personajes").select("*").eq("grupo", grupo);
+  if (e2) throw new Error(e2.message);
+  const usados = new Set<string>();
+  const filas = lista.map((p) => {
+    const ya = (hay ?? []).find((x: Obj) => !usados.has(x.id) && (x.alias ?? []).some((a: string) => p.alias.includes(a)));
+    if (ya) usados.add(ya.id);
+    // Un fotograma ya encontrado no se cambia por la foto del actor.
+    const foto = ya?.foto_tipo === "fotograma" ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    return {
+      id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
+      actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
+      foto_auto: p.foto_auto ?? null, foto_tipo: p.foto_tipo ?? null, foto_mirada: p.foto_mirada ?? false, manual: ya?.manual ?? false, ...foto,
+    };
+  });
+  for (let i = 0; i < filas.length; i += 100) {
+    const { error } = await sb.from("se_personajes").upsert(filas.slice(i, i + 100), { onConflict: "id" });
+    if (error) throw new Error(error.message);
+  }
+  return filas.length;
+}
+
+/** Los nombres de un papel: sin "(voice)", y cada parte de "Tony Stark / Iron Man". */
+const nombrePapel = (t?: string | null) => (limpio(t) ?? "").replace(/\s*\((voice|uncredited|voz|archive footage|singing voice)[^)]*\)/gi, "").replace(/\s+/g, " ").trim();
+const aliasDe = (t: string) => t.split("/").map((x) => normal(x.replace(/['"“”].*?['"“”]/g, " "))).filter((x) => x.length >= 2);
+const palabras = (a: string[]) => new Set(a.flatMap((x) => x.split(" ")).filter((x) => x.length >= 4));
+
+async function personajes(id: unknown): Promise<Obj> {
+  const m = /^([csp])(\d{1,9})$/.exec(String(id ?? ""));
+  if (!m) throw new ErrorPublico("grupo no válido");
+  const n = Number(m[2]);
+  // deno-lint-ignore no-explicit-any
+  const papeles: any[] = []; // { persona, actor, foto, papel, obra, peso }
+  let nombre = "";
+  const sumar = (c: Obj, papel: string, obra: string, orden: number, extra = 1) => {
+    const p = nombrePapel(papel);
+    if (!p || /^(self|himself|herself|narrator)\b/i.test(p) || /uncredited/i.test(papel)) return;
+    papeles.push({ persona: c.id, actor: c.name, foto: c.profile_path ?? null, papel: p.slice(0, 80), obra, orden, peso: extra / (1 + orden / 4) });
+  };
+  if (m[1] === "s") {
+    const d = await tmdb(`/tv/${n}`, { language: "es-ES", append_to_response: "aggregate_credits" });
+    nombre = limpio(d.name) ?? "Serie";
+    for (const c of (d.aggregate_credits?.cast ?? []).slice(0, 120)) {
+      for (const r of (c.roles ?? []).slice(0, 1)) sumar(c, r.character, `s${n}`, c.order ?? 99, 1 + Math.log(1 + (r.episode_count ?? 0)));
+    }
+  } else {
+    let ids = [n];
+    if (m[1] === "c") {
+      const c = await tmdb(`/collection/${n}`, { language: "es-ES" });
+      nombre = nombreSaga(c.name) ?? "Saga";
+      ids = (c.parts ?? []).filter((x: Obj) => x.media_type !== "tv").map((x: Obj) => x.id);
+    }
+    await enLotes(ids.slice(0, 40), 6, async (pid: number) => {
+      const d = await tmdb(`/movie/${pid}`, { language: "es-ES", append_to_response: "credits" });
+      if (!nombre) nombre = limpio(d.title) ?? "Película";
+      for (const c of (d.credits?.cast ?? []).slice(0, 60)) sumar(c, c.character, `p${pid}`, c.order ?? 99);
+    });
+  }
+  // Juntar el mismo personaje: mismo nombre, o el mismo actor con un nombre parecido.
+  // deno-lint-ignore no-explicit-any
+  const grupos: any[] = [];
+  for (const x of papeles.sort((a, b) => b.peso - a.peso)) {
+    const alias = aliasDe(x.papel);
+    if (!alias.length) continue;
+    const g = grupos.find((y) => y.alias.some((a: string) => alias.includes(a))
+      || (y.personas.has(x.persona) && [...palabras(y.alias)].some((w) => palabras(alias).has(w))));
+    if (g) {
+      for (const a of alias) if (!g.alias.includes(a)) g.alias.push(a);
+      g.peso += x.peso; g.obras.add(x.obra); g.veces.set(x.papel, (g.veces.get(x.papel) ?? 0) + 1);
+      g.personas.set(x.persona, { ...x, veces: (g.personas.get(x.persona)?.veces ?? 0) + 1 });
+    } else grupos.push({ alias, peso: x.peso, obras: new Set([x.obra]), veces: new Map([[x.papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
+  }
+  grupos.sort((a, b) => b.peso - a.peso);
+  const lista: Obj[] = grupos.slice(0, MAX_PERSONAJES).map((g, i) => {
+    // deno-lint-ignore no-explicit-any
+    const p: any = [...g.personas.values()].sort((a: any, b: any) => b.veces - a.veces || b.peso - a.peso)[0];
+    const papel = [...g.veces.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0];
+    return { nombre: papel, alias: g.alias, actor: p.actor, persona_id: p.persona, obras: [...g.obras], orden: i, foto_auto: p.foto ? `tmdb:${p.foto}` : null, foto_tipo: p.foto ? "actor" : null, foto_mirada: false };
+  });
+  await enLotes(lista.slice(0, CON_FOTOGRAMA), 8, async (p: Obj) => {
+    try { Object.assign(p, await fotograma(p)); } catch (e) { console.error("Fotograma", p.nombre, (e as Error).message); }
+  });
+  return { guardados: await guardarPersonajes(String(id), "cp", nombre, lista) };
+}
+
+/** Un fotograma etiquetado de ese actor en alguna de esas obras (si lo hay). */
+async function etiquetadas(persona: number, obras: string[]): Promise<Obj[]> {
+  const set = new Set(obras);
+  const r = await tmdb(`/person/${persona}/tagged_images`, { page: "1" });
+  const salida: Obj[] = [];
+  for (const x of r.results ?? []) {
+    const md = x.media ?? {};
+    const clave = x.media_type === "movie" ? `p${md.id}` : x.media_type === "tv" ? `s${md.id}` : `s${md.show_id ?? ""}`;
+    if (set.has(clave) && x.file_path && x.image_type !== "poster") salida.push({ ruta: x.file_path, ancho: x.width, alto: x.height, votos: x.vote_average ?? 0 });
+  }
+  return salida.sort((a, b) => b.votos - a.votos);
+}
+async function fotograma(p: Obj): Promise<Obj> {
+  if (!p.persona_id) return { foto_mirada: true };
+  const [f] = await etiquetadas(p.persona_id, p.obras ?? []);
+  return f ? { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma", foto_mirada: true } : { foto_mirada: true };
+}
+/** Al elegir un personaje que aún no se ha mirado. */
+async function fotoPersonaje(id: unknown): Promise<Obj> {
+  const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
+  if (!p) throw new ErrorPublico("No existe", 404);
+  if (p.foto_mirada) return { ok: true };
+  const { error } = await sb.from("se_personajes").update(await fotograma(p)).eq("id", p.id);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
 async function ficha(id: unknown): Promise<Obj> {
   const { tipo, tmdbId } = partirId(id);
   const fila = await fichaTmdb(tipo, tmdbId);
@@ -502,6 +625,10 @@ Deno.serve(async (req) => {
         return json(await emparejar(cuerpo.filas));
       case "saga":
         return json(await saga(cuerpo.id));
+      case "personajes":
+        return json(await personajes(cuerpo.grupo));
+      case "foto_personaje":
+        return json(await fotoPersonaje(cuerpo.id));
       case "guardar_medios":
         return json(await guardarMedios(cuerpo.ids));
       default:

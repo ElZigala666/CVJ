@@ -341,7 +341,7 @@ async function pedirFila(c: Obj): Promise<Obj> {
       // Con la fecha de España (o la primera que haya); lo ya estrenado, fuera.
       return lista(await tmdb("/discover/movie", { ...es, region: "ES", sort_by: "popularity.desc", "release_date.gte": hoyIso(1), "release_date.lte": hoyIso(180), with_release_type: "2|3" }), () => true, (x) => (x.release_date ?? "") > hoyIso());
     case "mejores":
-      return lista(await tmdb("/movie/top_rated", es), () => true);
+      return lista(await tmdb("/discover/movie", { ...es, sort_by: "vote_average.desc", "vote_count.gte": "8000" }), () => true); // clásicas de verdad: con muchos votos
     case "porque": {
       const r = await recomendar({ ids: [c.id], pagina: c.pagina });
       return { ...r, paginas: r.resultados.length ? 5 : 1 };
@@ -355,7 +355,7 @@ async function pedirFila(c: Obj): Promise<Obj> {
 
 async function fila(c: Obj): Promise<Obj> {
   if (c.fila === "porque") partirId(c.id); // valida
-  const clave = [c.fila, c.fila === "porque" ? c.id : "", c.fila === "genero" ? `${c.tipo === "serie" ? "s" : "p"}${Number(c.genero) || 0}` : "", Math.min(20, Math.max(1, Number(c.pagina) || 1))].join(":").slice(0, 60);
+  const clave = ["v2", c.fila, c.fila === "porque" ? c.id : "", c.fila === "genero" ? `${c.tipo === "serie" ? "s" : "p"}${Number(c.genero) || 0}` : "", Math.min(20, Math.max(1, Number(c.pagina) || 1))].join(":").slice(0, 60);
   const { data } = await sb.from("cp_cache").select("datos, hasta").eq("clave", clave).maybeSingle();
   if (data && new Date(data.hasta).getTime() > Date.now()) return data.datos;
   let r: Obj;

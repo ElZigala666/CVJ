@@ -274,6 +274,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Sagas (`htmlSaga` de `js/cp/pantallas/ficha.js`): la colección oficial de TMDB (`medios.saga` =
   {id, nombre} | {id: null}; null = sin mirar, la ficha la pide) y sus películas en `cp_sagas`
   (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
+  Temporadas (`js/cp/temporadas.js`, solo en la ficha de las series con más de una):
+  `medios.temporadas_info` (null = sin mirar) y notas en `cp_temporadas` (migración 056). "Vista hasta
+  aquí" = `cp_valoraciones.temporada` (la última = vista). La nota de la serie va aparte.
   Ajustes PROPIOS de CP (`js/cp/ajustes.js`, el icono de arriba a la derecha de Mi sala; en
   `usuarios.cp_preferencias`, `js/cp/preferencias.js`): acento (null = el de CVJ; en la sala de otro, su
   acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,

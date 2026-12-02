@@ -468,6 +468,29 @@ body.cp-arrastrando { cursor: grabbing; }
 .tier-juegos:has(.tier-item, .cp-hueco) > .tier-vacio { display: none; }
 .cp-val-cuenta { margin-top: -4px; }
 
+/* Temporadas de una serie, en su ficha */
+.cp-temporada {
+  position: relative; width: 96px; flex: 0 0 auto; padding: 0; border: 0; background: none; color: var(--cp-crema); text-align: left;
+  display: flex; flex-direction: column; gap: 3px;
+}
+.cp-temporada strong { margin-top: 3px; font-family: var(--fuente-titulos); font-size: 15px; }
+.cp-temporada small { font-size: 12px; color: var(--cp-texto-2); }
+.cp-temporada-nota { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--cp-texto-2); }
+.cp-temporada-nota b { color: var(--cp-crema); }
+.cp-temporada-vista {
+  position: absolute; top: 6px; right: 6px; width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: var(--acento-base); color: var(--sobre-acento);
+}
+.cp-temporadas-grafico { margin: 6px 0 0; padding: 14px; border-radius: 16px; background: var(--cp-butaca); }
+.cp-temporadas-grafico figcaption { font-size: 14px; color: var(--cp-texto-2); }
+.cp-temporadas-grafico figcaption b { color: var(--cp-crema); }
+.cp-temporadas-grafico > div { display: flex; align-items: flex-end; gap: 6px; height: 112px; margin-top: 8px; overflow-x: auto; scrollbar-width: none; }
+.cp-temporadas-grafico span { flex: 1 0 26px; max-width: 64px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--cp-texto-2); }
+.cp-temporadas-grafico em { font-style: normal; font-weight: 700; color: var(--cp-crema); }
+.cp-temporadas-grafico i { width: 100%; border-radius: 4px 4px 0 0; background: rgba(255, 236, 210, .25); }
+.cp-temporadas-grafico .mejor i { background: var(--acento-base); }
+.cp-hoja-temporada { display: flex; flex-direction: column; gap: 14px; }
+
 /* La saga de una película, al final de su ficha */
 .cp-saga-lista { list-style: none; margin: 0; padding: 0; }
 .cp-saga-parte { display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 14px; }
@@ -936,7 +959,7 @@ body.cp-arrastrando { cursor: grabbing; }
   .cp-ficha-acciones::after { content: ''; order: 9; flex-basis: 100%; }
   .cp-ficha-sinopsis, .cp-ficha-generos { grid-column: 2; margin-left: 0; margin-right: 0; max-width: 640px; }
   .cp-ficha-vistos { padding: 120px 0 0; }
-  .cp-saga { grid-column: 1 / -1; padding: 0; max-width: 760px; }
+  .cp-saga, .cp-temporadas { grid-column: 1 / -1; padding: 0; max-width: 760px; min-width: 0; }
 
   /* Mi sala: dos columnas */
   .cp-perfil { margin: 0 -32px; }

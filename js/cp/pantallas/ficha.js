@@ -12,6 +12,7 @@ import { botonCvj, entrada } from '../piezas.js';
 import { esc, poster, chipTipo, metaMedio, tituloSeccion, ESTADOS, estadosDe, visto, idDeRuta, nombres } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
 import { botonVista } from '../marcar.js';
+import { htmlTemporadas, abrirTemporada } from '../temporadas.js';
 
 const VIEJA = 7 * 86400000; // la ficha guardada se actualiza en segundo plano pasada una semana
 
@@ -102,19 +103,22 @@ export function render(el, { sub, params, yo }) {
             ${tituloSeccion('Quién la ha visto', { extra: vistos.length ? String(vistos.length) : '' })}
             ${vistos.length ? vistos.map((v) => entrada(v, { yoId: yo.id, modo: 'ficha' })).join('') : `<p class="cp-pista">Nadie del grupo la ha visto todavía.${mia?.estado === 'quiero' ? ' Cuando la veas, serás la primera entrada.' : ''}</p>`}
           </section>
+          ${htmlTemporadas(m, yo.id)}
           ${htmlSaga(m, yo.id, sagaFallo)}
         </div>
       </div>`);
     const sid = m.saga?.id;
     if (sid && !sagaPedida && Date.now() - new Date(datos.saga(sid)?.actualizado_en || 0).getTime() > VIEJA) pedirSaga(sid);
     // Ficha guardada hace tiempo (o solo lo de la búsqueda): se actualiza sin esperar.
-    if (!pidiendo && !refrescada && (!datos.enTabla(id) || m.parcial || (m.tipo === 'pelicula' && !m.saga) || Date.now() - new Date(m.actualizado_en || 0).getTime() > VIEJA)) pedir();
+    if (!pidiendo && !refrescada && (!datos.enTabla(id) || m.parcial || (serie ? !m.temporadas_info : !m.saga) || Date.now() - new Date(m.actualizado_en || 0).getTime() > VIEJA)) pedir();
   };
 
   const clic = (e) => {
     if (e.target.closest('[data-cp-atras]')) { volver('#cp'); return; }
     if (e.target.closest('[data-cp-reintentar]')) { pedir(); return; }
     if (e.target.closest('[data-cp-saga-otra]')) { pedirSaga(datos.medio(id)?.saga?.id); pintar(); return; }
+    const t = e.target.closest('[data-cp-temporada]');
+    if (t) { abrirTemporada(datos.medio(id), Number(t.dataset.cpTemporada)); return; }
     if (e.target.closest('[data-cp-valorar]')) { abrirValorar(id); return; }
     const est = e.target.closest('[data-cp-estado]');
     const fav = e.target.closest('[data-cp-favorita]');

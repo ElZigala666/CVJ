@@ -12,7 +12,7 @@ import { usuarioActual } from '../sesion.js';
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
 
-const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [] };
+const estado = { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [] };
 let indices = construir(estado);
 let cargadoPara = null; // usuario de la copia en memoria
 let frescos = false;
@@ -58,7 +58,7 @@ function leerCache(uid) {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE_CACHE) || 'null');
     if (c?.uid !== uid) return false;
-    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [] });
+    Object.assign(estado, { medios: c.medios ?? [], valoraciones: c.valoraciones ?? [], reacciones: c.reacciones ?? [], avisos: c.avisos ?? [], sagas: c.sagas ?? [], temporadas: c.temporadas ?? [] });
     return true;
   } catch { return false; }
 }
@@ -84,28 +84,34 @@ function prepararPara(uid) {
   if (cargadoPara === uid) return;
   cargadoPara = uid;
   frescos = false;
-  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [] });
+  if (!leerCache(uid)) Object.assign(estado, { medios: [], valoraciones: [], reacciones: [], avisos: [], sagas: [], temporadas: [] });
   indices = construir(estado);
 }
 
 /** Pide todo otra vez (al entrar en CP, cada minuto y con "Reintentar"). */
+// Fichas que llegan de TMDB durante una carga: la carga (pedida antes) no las pisa con lo viejo.
+const llegados = new Map();
+
 export function refrescar() {
   const uid = usuarioActual()?.id;
   if (!uid) return Promise.resolve();
   prepararPara(uid);
   if (cargando) return cargando;
+  llegados.clear();
   cargando = (async () => {
     try {
-      const [medios, valoraciones, reacciones, avisos, sagas] = await Promise.all([
+      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas] = await Promise.all([
         leer('medios', '&order=id'),
         leer('cp_valoraciones', '&order=id'),
         leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
         leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
         leer('cp_sagas', '&order=id').catch(() => estado.sagas), // no es esencial
+        leer('cp_temporadas', '&order=usuario_id,medio_id,temporada').catch(() => estado.temporadas),
       ]);
       if (cargadoPara !== uid) return;
+      const medios = llegados.size ? [...leidos.filter((m) => !llegados.has(m.id)), ...llegados.values()] : leidos;
       const antes = JSON.stringify(estado);
-      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas });
+      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas });
       frescos = true;
       fallo = false;
       if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
@@ -174,6 +180,7 @@ export function mediosGuardados(lista) {
   if (!buenos.length) return;
   const ids = new Set(buenos.map((m) => m.id));
   for (const id of ids) parciales.delete(id);
+  if (cargando) for (const m of buenos) llegados.set(m.id, m);
   estado.medios = [...estado.medios.filter((x) => !ids.has(x.id)), ...buenos];
   avisar();
 }
@@ -189,7 +196,7 @@ let asegurarMedio = null;
 export const alAsegurar = (fn) => { asegurarMedio = fn; };
 
 async function optimista(aplicar, guardar, onError, mensaje) {
-  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos };
+  const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas };
   aplicar(estado);
   avisar();
   try {
@@ -248,6 +255,24 @@ export function borrarValoracion(uid, medioId, onError) {
     async (sb) => { comprobar(await sb.from('cp_valoraciones').delete().eq('id', antes.id)); },
     onError,
     'No se ha podido quitar. Se ha deshecho el cambio.',
+  );
+}
+
+/** Notas por temporada de una serie (de todos). */
+export const temporadasDe = (medioId) => estado.temporadas.filter((t) => t.medio_id === medioId);
+
+/** Mi nota de una temporada (o null para quitarla). */
+export function guardarTemporada(uid, medioId, temporada, nota, onError) {
+  const clave = { usuario_id: uid, medio_id: medioId, temporada };
+  const fila = { ...clave, nota, actualizado_en: new Date().toISOString() };
+  return optimista(
+    (s) => { s.temporadas = [...s.temporadas.filter((t) => !(t.usuario_id === uid && t.medio_id === medioId && t.temporada === temporada)), ...(nota == null ? [] : [fila])]; },
+    async (sb) => {
+      if (nota == null) comprobar(await sb.from('cp_temporadas').delete().match(clave));
+      else comprobar(await sb.from('cp_temporadas').upsert(fila, { onConflict: 'usuario_id,medio_id,temporada' }));
+    },
+    onError,
+    'No se ha podido guardar la nota de la temporada.',
   );
 }
 

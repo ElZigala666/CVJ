@@ -447,3 +447,11 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
   .barra-ajustes:hover { opacity: 1; }
 }
 @media (min-width: 1024px) { #barra .barra-tab { padding-top: 8px; padding-bottom: 8px; } }
+/* Perfil: la esquina (Buscar · Avisos · Ajustes o avatar) hace de grupo; la barra le deja sitio. */
+.cab-grupo { display: none; }
+.cab-barra { right: 180px; }
+@media (min-width: 1024px) { .cab-cambiar { right: 48px; bottom: 20px; } }
+/* Barras de arriba de otras pantallas: sitio para la esquina. */
+.lectura-barra, .evento-cab-barra { padding-right: 180px; }
+@media (max-width: 1360px) { .editor-barra { padding-right: 180px; } }
+@media (min-width: 1024px) { .perfil-pestanas { top: 72px; } } /* al bajar, por debajo de la esquina */

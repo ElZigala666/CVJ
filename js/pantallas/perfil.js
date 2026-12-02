@@ -5,6 +5,7 @@
 //   #perfil/{id}/{pestaña}          en esa pestaña: tiers, estadisticas, biblioteca, columna
 //   (#estadisticas/{id}, ruta antigua, lleva a #perfil/{id}/estadisticas)
 import { icono } from '../icons.js';
+import { sinLeer } from '../avisos-boton.js';
 import * as datos from '../datos.js';
 import * as metricas from '../metricas.js';
 import { usuarioActual } from '../sesion.js';
@@ -179,9 +180,13 @@ function renderPerfil(el, id, alSalir, pedida = null) {
             ${esMio ? '' : `<button type="button" class="cab-boton" data-accion="atras" aria-label="Volver">${icono('atras', { tam: 20, color: '#FFFFFF' })}</button>`}
             ${cab.tipo === 'juego' ? `<a class="cab-favorito" href="#juego/${cab.juego.igdb_id}"><svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8 21 7v10l-9 5.2L3 17V7z" fill="${esc(accDueno)}"/></svg><span>Favorito · ${esc(cab.juego.nombre)}</span></a>` : ''}
             <span class="cab-hueco"></span>
-            ${esMio && conPerfil ? `<button type="button" class="cab-boton" data-accion="cabecera" aria-label="Cambiar cabecera">${icono('cabecera', { tam: 20, color: '#FFFFFF' })}</button>` : ''}
-            ${esMio ? `<button type="button" class="cab-boton" data-accion="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 20, color: '#FFFFFF' })}</button>` : ''}
+            <span class="cab-grupo">
+              <a class="cab-boton" href="#buscar" aria-label="Buscar un juego">${icono('buscar', { tam: 20, color: '#FFFFFF' })}</a>
+              <a class="cab-boton" href="#avisos" aria-label="Avisos${sinLeer() ? `: ${sinLeer()} sin leer` : ''}">${icono('aviso', { tam: 20, color: '#FFFFFF' })}${sinLeer() ? `<b class="avisos-contador">${sinLeer() > 99 ? '99+' : sinLeer()}</b>` : ''}</a>
+              ${esMio ? `<button type="button" class="cab-boton" data-accion="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 20, color: '#FFFFFF' })}</button>` : avatar(datos.usuario(yo.id) ?? yo, 44, '#perfil')}
+            </span>
           </div>
+          ${esMio && conPerfil ? `<button type="button" class="cab-boton cab-cambiar" data-accion="cabecera" aria-label="Cambiar cabecera">${icono('cabecera', { tam: 20, color: '#FFFFFF' })}</button>` : ''}
         </header>
         <div class="perfil-lado">
         <div class="perfil-datos">

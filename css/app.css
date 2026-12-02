@@ -4501,3 +4501,8 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .ajustes-seccion-cuerpo { display: flex; flex-direction: column; gap: 18px; padding: 4px 16px 16px; }
 .ajustes-seccion-cuerpo > :empty { display: none; }
 .ajustes-seccion .ajustes-salir { width: 100%; }
+/* Cabecera del perfil: un solo grupo a la derecha y "Cambiar cabecera" abajo */
+.cab-grupo { display: flex; align-items: center; gap: 8px; flex: none; }
+.cab-grupo .cab-boton { position: relative; text-decoration: none; }
+.cab-grupo .avisos-contador { top: -3px; right: -3px; }
+.cab-cambiar { position: absolute; z-index: 3; right: 16px; bottom: 14px; }

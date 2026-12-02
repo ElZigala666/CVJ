@@ -346,6 +346,7 @@ const esquina = document.createElement('div');
 esquina.className = 'esquina';
 esquina.hidden = true;
 document.body.appendChild(esquina);
+const enMiPerfil = (yo) => montada?.ruta === 'biblioteca' || (montada?.ruta === 'perfil' && (!montada.params?.[0] || montada.params[0] === yo.id));
 function pintarContadorAvisos() {
   const yo = usuarioActual();
   // Sin sesión (entrar, difunto, enlace de llamada sin sesión): nada.
@@ -360,7 +361,10 @@ function pintarContadorAvisos() {
     <a class="cabecera-avisos" href="#buscar" aria-label="Buscar un juego">${icono('buscar', { tam: 22, color: 'currentColor' })}</a><a class="cabecera-avisos esquina-avisos" href="#avisos" data-ruta="avisos" aria-label="Avisos${n ? `: ${n} sin leer` : ''}">
       ${icono('aviso', { tam: 24, color: 'currentColor' })}
       ${n ? `<b class="avisos-contador">${n > 99 ? '99+' : n}</b>` : ''}
-    </a>${avatar(datos.usuario(yo.id) ?? yo, 40, '#perfil')}`;
+    </a>${enMiPerfil(yo)
+    // En mi perfil ya estoy: Ajustes ocupa el sitio del avatar.
+    ? `<button type="button" class="cabecera-avisos" data-abrir-ajustes="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 22, color: 'currentColor' })}</button>`
+    : avatar(datos.usuario(yo.id) ?? yo, 40, '#perfil')}`;
   if (esquina.__html !== html) { esquina.innerHTML = html; esquina.__html = html; }
 }
 

@@ -85,11 +85,17 @@ export async function refrescarTodo(g) {
   await Promise.all([refrescar(), leerPersonajes(g).then((l) => { personajesDe.set(g, l); }).catch(() => {})]);
   avisar();
 }
-/** Imágenes para elegir la foto: { etiquetadas, obra, actor } (rutas de TMDB o 'igdb:id'). */
-export async function imagenesPara(g, personajeId) {
-  if (ambitoDe(g) === 'cvj') return { obra: ((await llamarFuncion('cvj', { accion: 'imagenes_grupo', grupo: g })).obra ?? []).map((x) => `igdb:${x}`) };
-  return llamarFuncion('cp', { accion: 'imagenes_personaje', id: personajeId });
+/** Imágenes para elegir la foto: { wiki, etiquetadas, obra, actor } (URL, rutas de TMDB o 'igdb:id'). */
+export async function imagenesPara(g, personajeId, nombre = '') {
+  if (ambitoDe(g) === 'cp') return llamarFuncion('cp', { accion: 'imagenes_personaje', id: personajeId });
+  const d = await llamarFuncion('cvj', { accion: 'imagenes_personaje', id: personajeId ?? null, grupo: g, nombre });
+  return { wiki: d.wiki ?? [], obra: (d.obra ?? []).map((x) => `igdb:${x}`) };
 }
+// Videojuegos: las wikis de Fandom (función igdb).
+export const deLaWiki = (g) => llamarFuncion('cvj', { accion: 'wiki_personajes', grupo: g });
+export const candidatas = (g) => llamarFuncion('cvj', { accion: 'candidatas_fotos', grupo: g });
+export const buscarFotos = (g) => llamarFuncion('cvj', { accion: 'se_fotos', grupo: g });
+export const ficha = (id) => llamarFuncion('cvj', { accion: 'se_ficha', id });
 export const retirar = (uid, propuestaId) => rpc('se_retirar', { p_usuario: uid, p_propuesta: propuestaId });
 
 // ---------------------------------------------------------------------------
@@ -157,17 +163,40 @@ export const base = (ambito) => (ambito === 'cp' ? '#cp/soyese' : '#soyese');
 export const rutaGrupo = (g) => `${base(ambitoDe(g))}/grupo/${g}`;
 
 function urlFoto(p, px) {
+  // El tamaño justo para el hueco (más si está ampliada).
+  const ancho = px * Math.min(2, window.devicePixelRatio || 1) * Math.max(1, Number(p?.encuadre?.zoom) || 1);
+  return aTamano(urlOriginal(p), ancho);
+}
+/** La imagen entera de un personaje (la que se encuadra), o null. */
+export function urlOriginal(p) {
   if (p?.foto?.url) return p.foto.url;
   const [t, ...resto] = String(p?.foto_auto ?? '').split(':');
   const r = resto.join(':');
-  if (t === 'tmdb') return `https://image.tmdb.org/t/p/${px > 90 ? 'w500' : 'w342'}${r}`;
-  if (t === 'igdb') return `https://images.igdb.com/igdb/image/upload/t_720p/${r}.jpg`;
+  if (t === 'tmdb') return `https://image.tmdb.org/t/p/w1280${r}`;
+  if (t === 'igdb') return `https://images.igdb.com/igdb/image/upload/t_1080p/${r}.jpg`;
+  if (t === 'fandom') return r;
   return null;
+}
+export const hayFoto = (p) => !!urlOriginal(p);
+function aTamano(u, ancho) {
+  if (!u) return null;
+  if (/static\.wikia\.nocookie\.net/.test(u)) return `${u.replace(/\/revision\/latest.*$/, '/revision/latest')}/scale-to-width-down/${ancho <= 220 ? 220 : ancho <= 480 ? 480 : 1000}`;
+  if (/image\.tmdb\.org/.test(u)) return u.replace(/\/t\/p\/\w+\//, `/t/p/${ancho <= 340 ? 'w500' : ancho <= 780 ? 'w780' : 'w1280'}/`);
+  if (/images\.igdb\.com/.test(u)) return u.replace(/t_\w+\//, ancho <= 700 ? 't_720p/' : 't_1080p/');
+  return u;
+}
+/** Estilo de la imagen según su encuadre { x, y, zoom } (el trozo de la original que se ve). */
+function estiloEnc(e) {
+  if (!e) return '';
+  const x = Number(e.x ?? 50);
+  const y = Number(e.y ?? 18);
+  const z = Math.max(1, Number(e.zoom) || 1);
+  return ` style="object-position:${x}% ${y}%;transform:scale(${z});transform-origin:${x}% ${y}%"`;
 }
 /** La foto del personaje, cuadrada y con marco (sin foto: su inicial). */
 export function foto(p, px = 64) {
   const url = urlFoto(p, px);
-  return `<span class="se-foto" style="--se:${px}px"><b aria-hidden="true">${esc((p?.nombre ?? '?').trim()[0]?.toUpperCase() ?? '?')}</b>${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async" onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`;
+  return `<span class="se-foto" style="--se:${px}px"><b aria-hidden="true">${esc((p?.nombre ?? '?').trim()[0]?.toUpperCase() ?? '?')}</b>${url ? `<img src="${esc(url)}" alt="" loading="lazy" decoding="async"${estiloEnc(p.encuadre)} onload="this.classList.add('ok')" onerror="this.remove()">` : ''}</span>`;
 }
 const nombreU = (uid, yo) => (uid === yo ? 'Tú' : datos.usuario(uid)?.nombre ?? 'Alguien');
 export const es = (uid, yo) => `<strong>${esc(nombreU(uid, yo))}</strong> ${uid === yo ? 'eres' : 'es'}`;

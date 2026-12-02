@@ -4428,3 +4428,15 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 @keyframes tut-asoma { from { opacity: 0; transform: scale(.4); } }
 .cp-aldia-cab .tut-enlace { margin: 0 0 0 auto; white-space: nowrap; font-size: 13px; }
 .cp-sagas .tut-enlace { margin-top: -8px; }
+
+/* Soy ese: wiki, completar fotos y quién es */
+.foto-marco.se-marco img { left: 0; top: 0; }
+.se-google { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.se-extra { display: flex; flex-direction: column; align-items: center; }
+.se-wiki { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.se-si-no { display: flex; gap: 8px; margin-top: 2px; }
+.se-si-no button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--superficie-2); color: var(--texto); display: flex; align-items: center; justify-content: center; }
+.se-si-no .si { background: var(--acento); color: var(--sobre-acento); }
+.se-pacto-quien { max-width: 340px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 14px; line-height: 1.45; }
+.se-pacto-quien p { margin: 0; color: rgba(243, 231, 208, .9); }
+.se-pacto-quien small { font-size: 13px; color: rgba(243, 231, 208, .7); }

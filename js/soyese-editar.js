@@ -1,6 +1,7 @@
 // "Soy ese": crear personajes y cambiar sus fotos (admin) y pedírselo al admin (los demás).
 //  · hojaEditor(): nombre y foto; la foto sale de lo etiquetado del actor, de la obra, de las fotos
-//    del actor o de una imagen propia, y se recorta en cuadrado (arrastrar y zoom) a 400 px.
+//    del actor, de la wiki de Fandom y de IGDB (juegos), de Google, pegada o subida. Se guarda la
+//    imagen ENTERA y, aparte, el encuadre { x, y, zoom } (arrastrar y zoom; "Reencuadrar" lo cambia).
 //  · solicitudes: htmlSolicitudes() y clicSolicitudes(), en Gestionar grupo y en #…/soyese/solicitudes.
 import { icono } from './icons.js';
 import { esc, aviso, avatar, tiempoRelativo } from './ui.js';
@@ -11,137 +12,190 @@ import { llamarAdmin } from './admin-api.js';
 import * as datos from './datos.js';
 import * as se from './soyese.js';
 
-const LADO = 400;
+const MAX_LADO = 1600; // la original se guarda entera, como mucho a este tamaño
+const MAX_ZOOM = 8;
 const BUCKET = 'avatares';
 export const soyAdmin = () => !!datos.usuario(usuarioActual()?.id)?.es_admin;
 
-const miniatura = (ref) => (ref.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_screenshot_med/${ref.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w300${ref}`);
-const grande = (ref) => (ref.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_1080p/${ref.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w1280${ref}`);
+const deWiki = (r) => /^https:\/\/static\.wikia/.test(r);
+const miniatura = (r) => (deWiki(r) ? `${r}/scale-to-width-down/260` : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_screenshot_med/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w300${r}`);
+const grande = (r) => (deWiki(r) ? r : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_1080p/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w1280${r}`);
 
-async function subir(blob) {
-  const sb = await cliente();
-  const ruta = `personajes/${crypto.randomUUID()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`;
-  const r = await sb.storage.from(BUCKET).upload(ruta, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
-  if (r.error) throw r.error;
-  return sb.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl;
+/** Sube una imagen propia entera (reducida si es enorme) y devuelve su URL. */
+async function subir(archivo) {
+  const url = URL.createObjectURL(archivo);
+  try {
+    const img = await new Promise((ok, mal) => { const i = new Image(); i.onload = () => ok(i); i.onerror = mal; i.src = url; });
+    const k = Math.min(1, MAX_LADO / Math.max(img.naturalWidth, img.naturalHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k));
+    c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    const aBlob = (t, q) => new Promise((r) => c.toBlob(r, t, q));
+    let b = await aBlob('image/webp', 0.88);
+    if (b?.type !== 'image/webp') b = await aBlob('image/jpeg', 0.88);
+    if (b && b.size > 950000) b = await aBlob(b.type, 0.7);
+    if (!b) throw new Error('imagen');
+    const sb = await cliente();
+    const ruta = `personajes/${crypto.randomUUID()}.${b.type === 'image/webp' ? 'webp' : 'jpg'}`;
+    const r = await sb.storage.from(BUCKET).upload(ruta, b, { contentType: b.type, cacheControl: '31536000', upsert: false });
+    if (r.error) throw r.error;
+    return sb.storage.from(BUCKET).getPublicUrl(ruta).data.publicUrl;
+  } finally { URL.revokeObjectURL(url); }
 }
 
-/** Recorte cuadrado dentro de `cont`. → { blob() } */
-function recortador(cont, src, alFallar) {
+/** Encuadre cuadrado sobre la imagen entera, dentro de `cont`. → { valor() } = { x, y, zoom } o null */
+function recortador(cont, src, inicial, alFallar) {
   cont.innerHTML = `
     <div class="foto-marco se-marco"><img alt="" draggable="false"></div>
-    <label class="foto-zoom"><span>Zoom</span><input type="range" min="1" max="6" step="0.01" value="1" class="deslizador" aria-label="Zoom"></label>
+    <label class="foto-zoom"><span>Zoom</span><input type="range" min="1" max="${MAX_ZOOM}" step="0.01" value="${inicial?.zoom ?? 1}" class="deslizador" aria-label="Zoom"></label>
     <p class="ajustes-nota">Arrastra hasta que se vea bien la cara.</p>`;
   const marco = cont.querySelector('.foto-marco');
   const vista = marco.querySelector('img');
   const zoom = cont.querySelector('input');
-  const img = new Image();
-  img.crossOrigin = 'anonymous';
-  const s = { base: 1, zoom: 1, x: 0, y: 0, lista: false };
+  // Lo que sobra por cada lado (px) y dónde está la imagen: x, y en % de ese sobrante.
+  const s = { W: 0, H: 0, zoom: Number(inicial?.zoom ?? 1), x: Number(inicial?.x ?? 50), y: Number(inicial?.y ?? 18) };
+  const tam = () => { const l = marco.clientWidth; const e = (l / Math.min(s.W, s.H)) * s.zoom; return { l, w: s.W * e, h: s.H * e }; };
+  const entre = (v) => Math.min(100, Math.max(0, v));
   const pintar = () => {
-    if (!s.lista) return;
-    const l = marco.clientWidth;
-    s.base = l / Math.min(img.naturalWidth, img.naturalHeight);
-    const e = s.base * s.zoom;
-    const mx = Math.max(0, (img.naturalWidth * e - l) / 2);
-    const my = Math.max(0, (img.naturalHeight * e - l) / 2);
-    s.x = Math.min(mx, Math.max(-mx, s.x));
-    s.y = Math.min(my, Math.max(-my, s.y));
-    Object.assign(vista.style, { width: `${img.naturalWidth * e}px`, height: `${img.naturalHeight * e}px`, transform: `translate(calc(-50% + ${s.x}px), calc(-50% + ${s.y}px))` });
+    if (!s.W) return;
+    const { l, w, h } = tam();
+    Object.assign(vista.style, { left: '0', top: '0', width: `${w}px`, height: `${h}px`, transform: `translate(${-(w - l) * s.x / 100}px, ${-(h - l) * s.y / 100}px)` });
   };
-  img.onload = () => {
-    s.lista = true;
-    vista.src = img.src;
-    // Las caras suelen estar arriba: en las verticales se empieza por ahí.
-    if (img.naturalHeight > img.naturalWidth) s.y = 1e6;
+  vista.onload = () => { s.W = vista.naturalWidth; s.H = vista.naturalHeight; pintar(); };
+  vista.onerror = alFallar;
+  vista.src = src;
+  const mover = (dx, dy) => {
+    const { l, w, h } = tam();
+    if (w - l > 1) s.x = entre(s.x - (dx / (w - l)) * 100);
+    if (h - l > 1) s.y = entre(s.y - (dy / (h - l)) * 100);
     pintar();
   };
-  img.onerror = alFallar;
-  img.src = src;
-  zoom.addEventListener('input', () => {
-    const antes = s.zoom;
-    s.zoom = Number(zoom.value);
-    s.x *= s.zoom / antes; s.y *= s.zoom / antes; // sin moverse de sitio
+  const ampliar = (z) => {
+    if (!s.W) return;
+    // El centro de lo que se ve no se mueve.
+    const a = tam();
+    const cx = ((a.w - a.l) * s.x / 100 + a.l / 2) / a.w;
+    const cy = ((a.h - a.l) * s.y / 100 + a.l / 2) / a.h;
+    s.zoom = Math.min(MAX_ZOOM, Math.max(1, z));
+    const b = tam();
+    s.x = b.w - b.l > 1 ? entre(((cx * b.w - b.l / 2) / (b.w - b.l)) * 100) : 50;
+    s.y = b.h - b.l > 1 ? entre(((cy * b.h - b.l / 2) / (b.h - b.l)) * 100) : 50;
+    zoom.value = String(s.zoom);
     pintar();
+  };
+  zoom.addEventListener('input', () => ampliar(Number(zoom.value)));
+  // Un dedo arrastra; dos, zoom.
+  const dedos = new Map();
+  let dist = 0;
+  marco.addEventListener('pointerdown', (e) => { dedos.set(e.pointerId, { x: e.clientX, y: e.clientY }); dist = 0; try { marco.setPointerCapture(e.pointerId); } catch { /* nada */ } });
+  marco.addEventListener('pointermove', (e) => {
+    const d = dedos.get(e.pointerId);
+    if (!d || !s.W) return;
+    if (dedos.size === 1) mover(e.clientX - d.x, e.clientY - d.y);
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dedos.size === 2) {
+      const [p, q] = [...dedos.values()];
+      const n = Math.hypot(p.x - q.x, p.y - q.y);
+      if (dist) ampliar(s.zoom * (n / dist));
+      dist = n;
+    }
   });
-  let a = null;
-  marco.addEventListener('pointerdown', (e) => { if (!s.lista) return; a = { x: e.clientX - s.x, y: e.clientY - s.y }; try { marco.setPointerCapture(e.pointerId); } catch { /* nada */ } });
-  marco.addEventListener('pointermove', (e) => { if (a) { s.x = e.clientX - a.x; s.y = e.clientY - a.y; pintar(); } });
-  for (const t of ['pointerup', 'pointercancel']) marco.addEventListener(t, () => { a = null; });
-  marco.addEventListener('wheel', (e) => { e.preventDefault(); zoom.value = String(s.zoom * (e.deltaY < 0 ? 1.08 : 0.92)); zoom.dispatchEvent(new Event('input')); }, { passive: false });
-  return {
-    async blob() {
-      if (!s.lista) return null;
-      const l = marco.clientWidth;
-      const e = s.base * s.zoom;
-      const c = document.createElement('canvas');
-      c.width = c.height = LADO;
-      const ctx = c.getContext('2d');
-      ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, img.naturalWidth / 2 - (l / 2 + s.x) / e, img.naturalHeight / 2 - (l / 2 + s.y) / e, l / e, l / e, 0, 0, LADO, LADO);
-      const aBlob = (t, q) => new Promise((r) => c.toBlob(r, t, q));
-      const b = await aBlob('image/webp', 0.86);
-      return b?.type === 'image/webp' ? b : aBlob('image/jpeg', 0.88);
-    },
-  };
+  for (const t of ['pointerup', 'pointercancel']) marco.addEventListener(t, (e) => { dedos.delete(e.pointerId); dist = 0; });
+  marco.addEventListener('wheel', (e) => { e.preventDefault(); ampliar(s.zoom * (e.deltaY < 0 ? 1.08 : 0.92)); }, { passive: false });
+  const red = (v) => Math.round(v * 10) / 10;
+  return { valor: () => (s.W ? { x: red(s.x), y: red(s.y), zoom: Math.round(s.zoom * 100) / 100 } : null) };
 }
 
 /**
- * Nombre y foto de un personaje. alGuardar({ nombre, foto }) → true si ha ido bien (foto: URL nueva,
- * null = quitar la puesta, undefined = no cambia).
- * @param {{ titulo, grupo, personaje?, nombre?, imagen?, conNombre?, galeria?, boton, nota? }} op
+ * Nombre y foto de un personaje. alGuardar({ nombre, foto, encuadre }) → true si ha ido bien (foto:
+ * URL nueva, null = quitar la puesta, undefined = no cambia).
  */
-function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = null, conNombre = true, galeria = true, boton, nota = '', alGuardar }) {
+function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = null, conNombre = true, galeria = true, boton, nota = '', directo = false, alGuardar }) {
   let foto = imagen ?? undefined; // lo que se guardará
-  let propia = null;
+  let encuadre;
   let recorte = null;
   let ocupado = false;
+  let pegar = null;
+  const cvj = se.ambitoDe(grupo) === 'cvj';
   abrirHoja({
     titulo,
     antetitulo: se.nombreGrupo(grupo),
     html: '<div class="rec-hoja se-editor" data-ref="ed"></div>',
-    alCerrar() { if (propia) URL.revokeObjectURL(propia); },
+    alCerrar() { if (pegar) document.removeEventListener('paste', pegar); },
     alMontar(cuerpo, cerrar) {
       const cont = cuerpo.querySelector('[data-ref="ed"]');
-      const archivo = '<label class="boton-secundario neutro foto-elegir"><input type="file" accept="image/*" data-archivo hidden><span>Subir una imagen</span></label>';
+      const google = () => `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(`${nombre || personaje?.nombre || ''} ${personaje?.juegos?.[0]?.nombre ?? se.nombreGrupo(grupo)}`.trim())}`;
+      const previa = () => ({ ...(personaje ?? {}), nombre: nombre || personaje?.nombre || '?', ...(foto ? { foto: { url: foto }, encuadre } : foto === null ? { foto: null, encuadre: null } : {}) });
       const inicio = () => {
         recorte = null;
-        const previa = { ...(personaje ?? {}), nombre: nombre || personaje?.nombre || '?', foto: foto ? { url: foto } : foto === null ? null : personaje?.foto };
         cont.innerHTML = `
           ${nota ? `<p class="ajustes-nota">${esc(nota)}</p>` : ''}
-          <div class="se-editor-foto">${se.foto(previa, 132)}</div>
+          <div class="se-editor-foto">${se.foto(previa(), 132)}</div>
           ${conNombre ? `<label class="rec-campo"><span>Nombre</span><input class="psn-input" data-nombre maxlength="80" autocomplete="off" value="${esc(nombre)}"></label>` : ''}
-          ${galeria ? `<button type="button" class="boton-secundario neutro" data-a="galeria">Elegir una imagen</button>` : ''}
-          ${archivo}
+          ${galeria ? `<button type="button" class="boton-secundario neutro" data-a="galeria">${cvj ? 'Imágenes de la wiki y de IGDB' : 'Elegir una imagen'}</button>` : ''}
+          <a class="boton-secundario neutro se-google" data-google href="${esc(google())}" target="_blank" rel="noopener">Buscar en Google ${icono('externo', { tam: 16, color: 'currentColor' })}</a>
+          <div class="fila-botones">
+            <button type="button" class="boton-secundario neutro" data-a="pegar">Pegar imagen</button>
+            <label class="boton-secundario neutro foto-elegir"><input type="file" accept="image/*" data-archivo hidden><span>Subir archivo</span></label>
+          </div>
+          ${foto ? '<button type="button" class="enlace-discreto" data-a="encuadrar">Ajustar el encuadre</button>' : ''}
           ${foto || (foto === undefined && personaje?.foto && galeria) ? '<button type="button" class="enlace-discreto" data-a="quitar">Quitar esta foto</button>' : ''}
           <button type="button" class="boton-principal" data-a="guardar">${esc(boton)}</button>`;
       };
-      const recortar = (src) => {
-        cont.innerHTML = '<div data-ref="rec"></div><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-a="inicio">Cancelar</button><button type="button" class="boton-principal" data-a="usar">Usar esta foto</button></div>';
-        recorte = recortador(cont.querySelector('[data-ref="rec"]'), src, () => { aviso('No se ha podido abrir esa imagen'); inicio(); });
+      const recortar = (src, valor = null) => {
+        foto = src;
+        cont.innerHTML = '<div data-ref="rec"></div><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-a="otra">Elegir otra</button><button type="button" class="boton-principal" data-a="usar">Usar esta foto</button></div>';
+        recorte = recortador(cont.querySelector('[data-ref="rec"]'), src, valor, () => { aviso('No se ha podido abrir esa imagen'); foto = undefined; inicio(); });
+      };
+      const conArchivo = async (f) => {
+        if (!f || ocupado) return;
+        ocupado = true;
+        cont.innerHTML = '<p class="ajustes-nota">Subiendo la imagen…</p>';
+        try { recortar(await subir(f)); } catch (err) {
+          console.warn('[soy ese] foto', err?.message || err);
+          aviso('No se ha podido usar esa imagen. Prueba otra.');
+          inicio();
+        }
+        ocupado = false;
       };
       const elegir = async () => {
         cont.innerHTML = '<p class="ajustes-nota">Buscando imágenes…</p><button type="button" class="enlace-discreto" data-a="inicio">Cancelar</button>';
         try {
-          const d = await se.imagenesPara(grupo, personaje?.id);
+          const d = await se.imagenesPara(grupo, personaje?.id, nombre);
           if (!cont.isConnected || !cont.querySelector('[data-a="inicio"]')) return;
-          const secciones = [['Con el actor etiquetado', d.etiquetadas], [se.ambitoDe(grupo) === 'cvj' ? 'De los juegos' : 'De la película o serie', d.obra], ['Del actor', d.actor]].filter(([, l]) => l?.length);
+          const secciones = [['De la wiki de Fandom', d.wiki], ['Con el actor etiquetado', d.etiquetadas], [cvj ? 'De IGDB' : 'De la película o serie', d.obra], ['Del actor', d.actor]].filter(([, l]) => l?.length);
           cont.innerHTML = `
             <button type="button" class="enlace-discreto" data-a="inicio">Volver</button>
             ${secciones.map(([t, l]) => `<span class="campo-titulo">${t} (${l.length})</span><div class="se-galeria">${l.map((r) => `<button type="button" data-img="${esc(r)}"><img src="${esc(miniatura(r))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`).join('')
-            || '<p class="ajustes-nota">No hay imágenes. Puedes subir una.</p>'}`;
-        } catch (e) {
-          if (cont.isConnected) cont.innerHTML = `<p class="ajustes-nota">No se han podido cargar las imágenes.</p><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-a="inicio">Volver</button><button type="button" class="boton-principal" data-a="galeria">Reintentar</button></div>`;
+            || '<p class="ajustes-nota">No hay imágenes. Búscala en Google o sube una.</p>'}`;
+        } catch {
+          if (cont.isConnected) cont.innerHTML = '<p class="ajustes-nota">No se han podido cargar las imágenes.</p><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-a="inicio">Volver</button><button type="button" class="boton-principal" data-a="galeria">Reintentar</button></div>';
         }
       };
-      cont.addEventListener('input', (e) => { if (e.target.matches('[data-nombre]')) nombre = e.target.value; });
-      cont.addEventListener('change', (e) => {
-        const f = e.target.matches('[data-archivo]') && e.target.files?.[0];
-        if (!f) return;
-        if (propia) URL.revokeObjectURL(propia);
-        propia = URL.createObjectURL(f);
-        recortar(propia);
+      // Pegar: con el botón o con Ctrl+V.
+      pegar = (e) => {
+        const f = [...(e.clipboardData?.items ?? [])].find((x) => x.type.startsWith('image/'))?.getAsFile();
+        if (f && cont.isConnected) { e.preventDefault(); conArchivo(f); }
+      };
+      document.addEventListener('paste', pegar);
+      const delPortapapeles = async () => {
+        try {
+          for (const it of await navigator.clipboard.read()) {
+            const t = it.types.find((x) => x.startsWith('image/'));
+            if (t) { await conArchivo(await it.getType(t)); return; }
+          }
+          aviso('No hay ninguna imagen copiada');
+        } catch { aviso('El navegador no deja leer lo copiado. Prueba con Ctrl+V o «Subir archivo».'); }
+      };
+      cont.addEventListener('input', (e) => {
+        if (!e.target.matches('[data-nombre]')) return;
+        nombre = e.target.value;
+        cont.querySelector('[data-google]')?.setAttribute('href', google());
       });
+      cont.addEventListener('change', (e) => { if (e.target.matches('[data-archivo]')) conArchivo(e.target.files?.[0]); });
       cont.addEventListener('click', async (e) => {
         const im = e.target.closest('[data-img]');
         if (im) { recortar(grande(im.dataset.img)); return; }
@@ -149,35 +203,27 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
         if (!b || ocupado) return;
         const a = b.dataset.a;
         if (a === 'inicio') inicio();
+        else if (a === 'otra') { foto = imagen ?? undefined; inicio(); }
         else if (a === 'galeria') elegir();
-        else if (a === 'quitar') { foto = personaje?.foto && galeria ? null : undefined; inicio(); }
+        else if (a === 'pegar') delPortapapeles();
+        else if (a === 'encuadrar') recortar(foto, encuadre);
+        else if (a === 'quitar') { foto = personaje?.foto && galeria ? null : undefined; encuadre = undefined; inicio(); }
         else if (a === 'usar') {
-          ocupado = true;
-          b.disabled = true;
-          b.textContent = 'Subiendo…';
-          try {
-            const blob = await recorte?.blob();
-            if (!blob) throw new Error('sin imagen');
-            foto = await subir(blob);
-            inicio();
-          } catch (err) {
-            console.warn('[soy ese] foto', err?.message || err);
-            aviso('No se ha podido subir la foto. Prueba otra vez.');
-            b.disabled = false;
-            b.textContent = 'Usar esta foto';
-          }
-          ocupado = false;
+          encuadre = recorte?.valor() ?? undefined;
+          if (!encuadre) { aviso('Espera a que cargue la imagen'); return; }
+          inicio();
         } else if (a === 'guardar') {
           const n = nombre.replace(/\s+/g, ' ').trim();
           if (conNombre && !n) { aviso('Escribe un nombre'); return; }
           ocupado = true;
           b.disabled = true;
-          const ok = await alGuardar({ nombre: conNombre ? n : undefined, foto });
+          const ok = await alGuardar({ nombre: conNombre ? n : undefined, foto, encuadre: foto ? encuadre : undefined });
           ocupado = false;
           if (ok) cerrar(); else b.disabled = false;
         }
       });
       inicio();
+      if (directo) elegir();
     },
   });
 }
@@ -196,10 +242,38 @@ export const editarPersonaje = (p) => hojaEditor({
   titulo: 'Cambiar personaje', grupo: p.grupo, personaje: p, nombre: p.nombre, boton: 'Guardar',
   alGuardar: (c) => porAdmin('se_personaje', { personaje_id: p.id, ...c }, 'Personaje guardado', p.grupo),
 });
-export const crearPersonaje = (grupo) => hojaEditor({
-  titulo: 'Crear personaje', grupo, boton: 'Crear', galeria: se.ambitoDe(grupo) === 'cvj',
+export const ponerFoto = (p) => hojaEditor({
+  titulo: `Foto de ${p.nombre}`, grupo: p.grupo, personaje: p, conNombre: false, boton: 'Guardar', directo: true,
+  alGuardar: (c) => (c.foto === undefined ? Promise.resolve(true) : porAdmin('se_personaje', { personaje_id: p.id, foto: c.foto, encuadre: c.encuadre }, 'Foto guardada', p.grupo)),
+});
+/** Admin: mover o ampliar la foto que ya tiene, sin cambiarla. */
+export function reencuadrar(p) {
+  const src = se.urlOriginal(p);
+  if (!src) return;
+  abrirHoja({
+    titulo: 'Reencuadrar',
+    antetitulo: p.nombre,
+    html: '<div class="rec-hoja"><div data-ref="rec"></div><button type="button" class="boton-principal" data-a="guardar">Guardar encuadre</button></div>',
+    alMontar(cuerpo, cerrar) {
+      const r = recortador(cuerpo.querySelector('[data-ref="rec"]'), src, p.encuadre, () => aviso('No se ha podido abrir la foto'));
+      cuerpo.querySelector('[data-a="guardar"]').addEventListener('click', async (e) => {
+        const encuadre = r.valor();
+        if (!encuadre) return;
+        const b = e.currentTarget;
+        b.disabled = true;
+        if (await porAdmin('se_personaje', { personaje_id: p.id, encuadre }, 'Encuadre guardado', p.grupo)) cerrar(); else b.disabled = false;
+      });
+    },
+  });
+}
+export const crearPersonaje = (grupo, nombre = '') => hojaEditor({
+  titulo: 'Crear personaje', grupo, nombre, boton: 'Crear', galeria: se.ambitoDe(grupo) === 'cvj',
   nota: se.ambitoDe(grupo) === 'cvj' ? '' : 'Para elegir entre las imágenes de la película o serie, créalo primero y luego cámbiale la foto.',
-  alGuardar: (c) => porAdmin('se_personaje', { grupo, ...c }, 'Personaje creado', grupo),
+  alGuardar: async (c) => {
+    const ok = await porAdmin('se_personaje', { grupo, ...c }, 'Personaje creado', grupo);
+    if (ok && !c.foto && se.ambitoDe(grupo) === 'cvj') se.buscarFotos(grupo).then(() => se.refrescarTodo(grupo)).catch(() => {});
+    return ok;
+  },
 });
 
 // ---------------------------------------------------------------------------
@@ -208,8 +282,8 @@ export const crearPersonaje = (grupo) => hojaEditor({
 const enviar = async (cuerpo) => {
   try { await se.solicitar({ p_usuario: usuarioActual().id, p_personaje: null, p_nombre: null, p_imagen: null, ...cuerpo }); aviso('Solicitud enviada'); return true; } catch (e) { aviso(e.message); return false; }
 };
-export const pedirPersonaje = (grupo) => hojaEditor({
-  titulo: 'Pedir un personaje', grupo, boton: 'Enviar solicitud', galeria: false, nota: 'El admin lo revisa y lo crea. La imagen es opcional.',
+export const pedirPersonaje = (grupo, nombre = '') => hojaEditor({
+  titulo: 'Pedir un personaje', grupo, nombre, boton: 'Enviar solicitud', galeria: false, nota: 'El admin lo revisa y lo crea. La imagen es opcional.',
   alGuardar: (c) => enviar({ p_tipo: 'crear', p_grupo: grupo, p_nombre: c.nombre, p_imagen: c.foto ?? null }),
 });
 export const pedirFoto = (p) => hojaEditor({
@@ -262,5 +336,121 @@ export function clicSolicitudes(e) {
   return true;
 }
 
-/** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta. */
-export const botonFalta = () => `<button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${soyAdmin() ? 'Crear un personaje' : '¿Falta alguien? Pídelo'}</button>`;
+/** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta y, en juegos, las fotos. */
+export const botonFalta = (grupo) => `
+  <div class="se-extra">
+    <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>
+    ${soyAdmin() && se.ambitoDe(grupo) === 'cvj' ? `<button type="button" class="enlace-discreto se-falta" data-se-completar>${icono('imagen', { tam: 16, color: 'currentColor' })}Completar fotos de la saga</button>` : ''}
+  </div>`;
+
+/** Falta alguien: en juegos, de la lista de la wiki de Fandom (o a mano); en CP, a mano. */
+export function faltaPersonaje(grupo) {
+  const admin = soyAdmin();
+  const aMano = (n) => (admin ? crearPersonaje(grupo, n) : pedirPersonaje(grupo, n));
+  if (se.ambitoDe(grupo) === 'cp') { aMano(''); return; }
+  const elegidos = new Set();
+  let lista = null;
+  let q = '';
+  const norm = (t) => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const limpio = (t) => t.replace(/\s*\([^)]*\)$/, '');
+  abrirHoja({
+    titulo: admin ? 'Añadir personajes' : 'Pedir un personaje',
+    antetitulo: se.nombreGrupo(grupo),
+    html: `
+      <div class="rec-hoja">
+        <input type="search" class="psn-input" data-q placeholder="Buscar en la wiki" autocomplete="off">
+        <div class="se-wiki" data-ref="lista"><p class="ajustes-nota">Mirando la wiki de Fandom…</p></div>
+        <button type="button" class="enlace-discreto" data-a="mano">No está: escribir el nombre</button>
+        ${admin ? '<button type="button" class="boton-principal" data-a="anadir" disabled>Añadir</button>' : ''}
+      </div>`,
+    alMontar(cuerpo, cerrar) {
+      const caja = cuerpo.querySelector('[data-ref="lista"]');
+      const pintar = () => {
+        if (!lista) return;
+        const l = lista.filter((x) => !q || norm(x.titulo).includes(norm(q)));
+        caja.innerHTML = l.slice(0, 80).map((x) => `<button type="button" class="rec-persona" data-t="${esc(x.titulo)}" aria-pressed="${elegidos.has(x.titulo)}"><span class="rec-texto"><strong>${esc(x.titulo)}</strong>${x.protagonista ? '<small>Protagonista</small>' : ''}</span>${admin ? `<i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i>` : ''}</button>`).join('')
+          + (l.length > 80 ? `<p class="ajustes-nota">Y ${l.length - 80} más: busca por nombre.</p>` : '') || '<p class="ajustes-nota">Nadie con ese nombre en la wiki.</p>';
+        const b = cuerpo.querySelector('[data-a="anadir"]');
+        if (b) { b.disabled = !elegidos.size; b.textContent = elegidos.size > 1 ? `Añadir ${elegidos.size}` : 'Añadir'; }
+      };
+      se.deLaWiki(grupo).then((d) => { lista = d.lista ?? []; if (lista.length) pintar(); else caja.innerHTML = '<p class="ajustes-nota">No he encontrado la wiki de este juego. Puedes escribir el nombre.</p>'; })
+        .catch(() => { caja.innerHTML = '<p class="ajustes-nota">No se ha podido abrir la wiki. Puedes escribir el nombre.</p>'; });
+      cuerpo.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value.trim(); pintar(); } });
+      cuerpo.addEventListener('click', async (e) => {
+        const t = e.target.closest('[data-t]');
+        if (t) {
+          if (!admin) { cerrar(true); setTimeout(() => pedirPersonaje(grupo, limpio(t.dataset.t)), 220); return; }
+          if (elegidos.has(t.dataset.t)) elegidos.delete(t.dataset.t); else elegidos.add(t.dataset.t);
+          t.setAttribute('aria-pressed', String(elegidos.has(t.dataset.t)));
+          const b = cuerpo.querySelector('[data-a="anadir"]');
+          b.disabled = !elegidos.size;
+          b.textContent = elegidos.size > 1 ? `Añadir ${elegidos.size}` : 'Añadir';
+          return;
+        }
+        const b = e.target.closest('[data-a]');
+        if (b?.dataset.a === 'mano') { cerrar(true); setTimeout(() => aMano(q), 220); return; }
+        if (b?.dataset.a !== 'anadir' || !elegidos.size) return;
+        b.disabled = true;
+        b.textContent = 'Añadiendo…';
+        let n = 0;
+        for (const x of elegidos) if ((await llamarAdmin('se_personaje', { grupo, nombre: limpio(x) })).ok) n++;
+        await se.buscarFotos(grupo).catch(() => {});
+        await trasCambiar(grupo);
+        aviso(n === 1 ? '1 personaje añadido' : `${n} personajes añadidos`);
+        cerrar();
+      });
+    },
+  });
+}
+
+/** Admin: una foto candidata para cada personaje sin foto; aceptar o descartar de un toque. */
+export function completarFotos(grupo) {
+  abrirHoja({
+    titulo: 'Completar fotos',
+    antetitulo: se.nombreGrupo(grupo),
+    html: '<div class="rec-hoja" data-ref="cf"><p class="ajustes-nota">Buscando en las wikis de Fandom… Puede tardar un poco.</p></div>',
+    alMontar(cuerpo) {
+      const cont = cuerpo.querySelector('[data-ref="cf"]');
+      let lista = [];
+      const pintar = () => {
+        cont.innerHTML = lista.length ? `
+          <p class="ajustes-nota">${lista.length === 1 ? '1 foto' : `${lista.length} fotos`} por revisar. Debajo de cada una, la página de donde sale.</p>
+          <div class="se-rejilla">${lista.map((x) => `
+            <div class="se-carta" data-id="${esc(x.id)}">
+              ${se.foto({ nombre: x.nombre, foto: { url: x.url }, encuadre: x.encuadre }, 100)}
+              <strong>${esc(x.nombre)}</strong><small class="libre">${esc(x.titulo)}</small>
+              <span class="se-si-no"><button type="button" data-no aria-label="Descartar">${icono('cerrar', { tam: 18, color: 'currentColor' })}</button><button type="button" class="si" data-si aria-label="Aceptar">${icono('hecho', { tam: 18, color: 'currentColor' })}</button></span>
+            </div>`).join('')}</div>
+          ${lista.length > 1 ? '<button type="button" class="boton-principal" data-todas>Aceptar todas</button>' : ''}`
+          : '<p class="ajustes-nota">Nada por revisar. Para los que falten, toca el personaje y elige «Cambiar foto o nombre».</p>';
+      };
+      const guardar = (x) => llamarAdmin('se_personaje', { personaje_id: x.id, foto: x.url, encuadre: x.encuadre });
+      const buscar = () => se.candidatas(grupo).then((d) => { lista = d.lista ?? []; if (cont.isConnected) pintar(); })
+        .catch(() => { if (cont.isConnected) cont.innerHTML = '<p class="ajustes-nota">No se ha podido buscar. <button type="button" class="enlace-discreto" data-otra>Reintentar</button></p>'; });
+      buscar();
+      cont.addEventListener('click', async (e) => {
+        if (e.target.closest('[data-otra]')) { cont.innerHTML = '<p class="ajustes-nota">Buscando…</p>'; buscar(); return; }
+        const todas = e.target.closest('[data-todas]');
+        if (todas) {
+          todas.disabled = true;
+          todas.textContent = 'Guardando…';
+          const quedan = [];
+          for (const x of lista) if (!(await guardar(x)).ok) quedan.push(x);
+          lista = quedan;
+          pintar();
+          trasCambiar(grupo);
+          return;
+        }
+        const c = e.target.closest('[data-id]');
+        const si = e.target.closest('[data-si]');
+        if (!c || !(si || e.target.closest('[data-no]'))) return;
+        const x = lista.find((y) => y.id === c.dataset.id);
+        lista = lista.filter((y) => y !== x);
+        pintar();
+        if (!si) return;
+        const r = await guardar(x);
+        if (!r.ok) { aviso(r.error ?? 'No se ha podido guardar'); lista = [x, ...lista]; pintar(); } else trasCambiar(grupo);
+      });
+    },
+  });
+}

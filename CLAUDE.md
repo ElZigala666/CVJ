@@ -239,8 +239,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Datos propios (copia en "cvj.soyese.v1"; se piden al mirarlos y cada minuto). Se ve en las fichas,
   perfiles, actividad (pactos sellados), avisos (`se_*`) y Inicio / Cartelera (acceso).
   `js/soyese-editar.js`: crear personajes y cambiar fotos (admin: `se_personaje` de la función admin;
-  imágenes de `imagenes_personaje` (tmdb) o `imagenes_grupo` (igdb), o subida; recorte cuadrado de 400 px
-  en el bucket avatares, `personajes/`) y las solicitudes de los demás (`se_solicitudes`, migración 061,
+  imágenes de `imagenes_personaje` (tmdb o igdb: wiki de Fandom e IGDB), Google, pegar o subir al bucket
+  avatares `personajes/`; se guarda la imagen ENTERA y aparte `encuadre` {x, y, zoom}: "Reencuadrar") y las solicitudes de los demás (`se_solicitudes`, migración 061,
   `se_solicitar()`; se resuelven con `se_solicitud`), en Gestionar grupo y en `…/soyese/solicitudes`.
 - Pactos y recomendaciones de CP a quien NO tiene CP (migración 062): se puede elegir a cualquiera
   ("Sin CP"); le llega un aviso de CVJ `cp_invita` (la única excepción a la separación) con "Activar CP y
@@ -503,6 +503,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   etiquetado en TMDB de ese actor en esa obra; `foto` = la del admin), `se_asignaciones` (una por
   persona y grupo; dos en el mismo personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
   lectura: se escribe con `se_reclamar`, `se_renunciar`, `se_proponer`, `se_responder`, `se_retirar`.
+- Fandom (`supabase/functions/igdb/fandom.ts`, migración 064): `se_grupos.wikis` (de las webs de IGDB o por
+  nombre), foto automática fiable (`foto_auto` 'fandom:URL') para todo personaje de juego sin foto, cron
+  `cvj-fotos` cada hora (`se_fotos`), `wiki_personajes` (añadir de la wiki), `candidatas_fotos` (Completar
+  fotos) y `se_ficha` (descripción). Las fotos de Fandom solo se ven con referer (403 sin él).
 - `actividad` (feed: valoro/empezo/completo/abandono/pendiente/rejuega, `lote`,
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.

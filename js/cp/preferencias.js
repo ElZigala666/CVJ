@@ -1,6 +1,7 @@
 // Ajustes propios de CP, independientes de los de CVJ (usuarios.cp_preferencias, migración 053):
 //   acento: '#RRGGBB' o null (= el de CVJ) · sala: fondo de la sala (variantes de cine)
 //   cabecera: { tipo: 'telon' | 'arte' | 'liso', medio } (la de Mi sala)
+//   sagas: { si: [ids], no: [ids] } (las que sigo o no a mano: js/cp/pantallas/sagas.js)
 //   barra: { pestanas, inicio } (js/cp/barra.js) · cartelera: secciones visibles, en su orden.
 // La sala y el acento se aplican en <html data-cp> (variables en línea), y se quitan al salir.
 import * as cvj from '../datos.js';
@@ -33,6 +34,7 @@ export function de(uid = usuarioActual()?.id) {
     sala: SALAS[p.sala] ? p.sala : 'clasica',
     cabecera: { tipo: ['telon', 'arte', 'liso'].includes(cab.tipo) ? cab.tipo : 'telon', medio: typeof cab.medio === 'string' ? cab.medio : null },
     barra: p.barra ?? null,
+    sagas: { si: Array.isArray(p.sagas?.si) ? p.sagas.si : [], no: Array.isArray(p.sagas?.no) ? p.sagas.no : [] },
     cartelera: [...new Set(cartelera)],
   };
 }

@@ -15,6 +15,7 @@ import { abrirValorar } from '../valorar.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
 import { htmlEnFicha } from '../../recomendar.js';
+import { sigo, seguir } from './sagas.js';
 import { botonVista } from '../marcar.js';
 import { htmlMatiz, cambiosMatiz } from '../matiz.js';
 import { htmlTemporadas, abrirTemporada } from '../temporadas.js';
@@ -125,6 +126,8 @@ export function render(el, { sub, params, yo }) {
     if (e.target.closest('[data-cp-atras]')) { volver('#cp'); return; }
     if (e.target.closest('[data-cp-reintentar]')) { pedir(); return; }
     if (e.target.closest('[data-cp-saga-otra]')) { pedirSaga(datos.medio(id)?.saga?.id); pintar(); return; }
+    const sg = e.target.closest('[data-cp-seguir]');
+    if (sg) { const n = Number(sg.dataset.cpSeguir); seguir(n, !sigo(n)); pintar(); return; }
     const t = e.target.closest('[data-cp-temporada]');
     if (t) { abrirTemporada(datos.medio(id), Number(t.dataset.cpTemporada)); return; }
     if (e.target.closest('[data-cp-valorar]')) { abrirValorar(id); return; }
@@ -181,6 +184,7 @@ function htmlSaga(m, yoId, fallo) {
   return `
     <section class="cp-seccion cp-saga" data-k="saga">
       ${titulo}
+      ${g.partes.length > 1 ? `<div class="cp-saga-seguir"><button type="button" class="cp-boton-dorado" data-cp-seguir="${g.id}" aria-pressed="${sigo(g.id)}">${sigo(g.id) ? 'Siguiendo · Dejar de seguir' : 'Seguir esta saga'}</button><a href="#cp/sagas">Sagas que sigo</a></div>` : ''}
       <ol class="cp-saga-lista" data-lista>${g.partes.map((p) => {
         // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
         const base = { ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true };

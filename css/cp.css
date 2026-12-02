@@ -1035,3 +1035,24 @@ html[data-cp] .galeria-indicador { z-index: 30; }
   html[data-cp] .sel-cab { left: 220px; }
   html[data-cp] .sel-barra { left: calc(50% + 110px); }
 }
+
+/* Sagas que sigo (#cp/sagas) y "Seguir esta saga" en la ficha */
+.cp-saga-seguir { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cp-saga-seguir a { color: var(--cp-bombilla); font-size: 13px; font-weight: 600; min-height: 44px; display: inline-flex; align-items: center; }
+.cp-sagas { padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.cp-sagas > h1 { margin: 6px 0 0; font-family: var(--fuente-titulos); font-size: 28px; }
+.cp-sagas .cp-seccion { padding: 10px 0 0; }
+.cp-sagas .cp-seccion > article { padding: 14px; border-radius: 18px; background: var(--cp-fila); display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cp-sagas-cab { display: flex; align-items: center; gap: 10px; }
+.cp-sagas-cab > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.cp-sagas-cab strong { font-family: var(--fuente-titulos); font-size: 18px; line-height: 1.2; }
+.cp-sagas-cab small { font-size: 13px; color: var(--cp-texto-2); }
+.cp-sagas-cab button { width: 44px; height: 44px; flex: 0 0 auto; border: 0; border-radius: 50%; background: transparent; color: var(--cp-texto-2); display: flex; align-items: center; justify-content: center; }
+.cp-sagas-sig { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.cp-sagas-sig > span:first-child { flex: 1; min-width: 0; }
+.cp-sagas .cp-carrusel { margin: 0; padding: 2px 0 4px; }
+.cp-sagas .cp-mini { width: 76px; }
+.cp-sagas .cp-mini .cp-poster { width: 76px; }
+.cp-sagas .cp-mini.sin-ver .cp-poster { opacity: .4; }
+.cp-sagas .cp-mini-pie { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 768px) { .cp-sagas { padding: 28px 0 40px; max-width: 900px; } }

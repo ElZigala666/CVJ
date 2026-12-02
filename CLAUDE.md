@@ -291,6 +291,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Sagas (`htmlSaga` de `js/cp/pantallas/ficha.js`): la colección oficial de TMDB (`medios.saga` =
   {id, nombre} | {id: null}; null = sin mirar, la ficha la pide) y sus películas en `cp_sagas`
   (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
+  Sagas que sigo (`#cp/sagas`, `js/cp/pantallas/sagas.js`): las sagas con algo visto por mí, más o menos
+  las que sigo o dejo de seguir a mano (`cp_preferencias.sagas` = {si, no}).
   Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos',
   'hace'; estas dos, vistas pero por defecto sin tier list ni pedir nota (Valorar, ficha y letras
   rápidas). "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
@@ -313,8 +315,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (telón, el fondo de una película o serie, lisa), la barra (`js/cp/barra.js`, con el MISMO editor de
   CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`, sin pestaña fija (`INICIO` null); "+" en el
   centro (el buscador); de 2 a 6 entre Cartelera, Biblioteca, Ponerse al día, Mi sala, Tier list,
-  Quiero ver y Favoritas; `{ v: 2 }`, lo de antes se convierte. Falta "Sagas que sigo" (va con las
-  sagas). Avisos NO es pestaña: campana arriba (`botonAvisos()` de `js/cp/piezas.js`) y, en
+  Quiero ver, Favoritas y Sagas que sigo; `{ v: 2 }`, lo de antes se convierte. Avisos NO es pestaña: campana arriba (`botonAvisos()` de `js/cp/piezas.js`) y, en
   escritorio, fija en la lateral; la pestaña al entrar desde CVJ:
   `sessionStorage` "cvj.cp.recien") y las
   secciones de la Cartelera y su orden (`SECCIONES`: ahora en el grupo (con "Ver más": 4 en móvil, 9

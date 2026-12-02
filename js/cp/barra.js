@@ -14,6 +14,7 @@ export const OPCIONES = [
   { id: 'tiers', texto: 'Tier list', icono: 'trofeo', ruta: '#cp/perfil/{yo}/tiers' },
   { id: 'quiero', texto: 'Quiero ver', icono: 'quiero', ruta: '#cp/perfil/{yo}/quiero' },
   { id: 'favoritas', texto: 'Favoritas', icono: 'favorita', ruta: '#cp/perfil/{yo}/favoritas' },
+  { id: 'sagas', texto: 'Sagas', icono: 'saga', ruta: '#cp/sagas' },
 ];
 export const INICIO = null; // ninguna pestaña fija
 export const MIN = 2;

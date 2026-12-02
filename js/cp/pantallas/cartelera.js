@@ -3,6 +3,7 @@
 //   mejores "Mejor valoradas" por el grupo (con 2 notas o más; si casi no hay, con 1)
 //   vistas  "Más vistas" en el grupo
 //   quiero  "Las que más queremos ver" (avatares y cuántos quieren)
+//   d_…     "Descubrir": filas de TMDB (js/cp/descubrir.js), con más al bajar
 //   juntos  "Quieren ver lo mismo que tú": quién tiene en Quiero ver lo mismo que yo
 // En escritorio: la marquesina de la sala arriba y las secciones a lo ancho.
 import { icono } from '../../icons.js';
@@ -16,6 +17,7 @@ import { rutaPerfil, tituloSeccion, marquesina, visto, esc, poster, rutaMedio, a
 import { marcas } from '../marcar.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
+import * as desc from '../descubrir.js';
 import { htmlMejorRecomendador } from '../../recomendar.js';
 
 const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
@@ -165,8 +167,13 @@ export function render(el, { yo }) {
     const orden = prefs.de().cartelera;
     const vistos = activas().filter(visto);
     const personas = new Set(activas().map((v) => v.usuario_id)).size;
-    const cuerpo = orden.map((id) => seccion(id, yo?.id)).join('');
     const vacio = !activas().length;
+    // Mejor recomendador va tras lo del grupo; "Descubrir" empieza en su primera fila.
+    const primera = orden.findIndex(desc.ES_DESCUBRIR);
+    const mejor = vacio ? '' : htmlMejorRecomendador('cp', (t) => tituloSeccion(t, { icono: 'compartir' }));
+    const cabDesc = '<h2 class="cp-desc-cab" data-k="desc-t">Descubrir</h2>';
+    const trozos = orden.map((id, i) => `${i === primera ? `${mejor}${cabDesc}` : ''}${desc.ES_DESCUBRIR(id) ? desc.htmlSeccion(id) : vacio ? '' : seccion(id, yo?.id)}`);
+    const cuerpo = `${trozos.join('')}${primera < 0 ? mejor : ''}${orden.includes('d_mas') ? desc.htmlMas(!orden.includes('d_porque')) : ''}`;
     conservarScroll(el, () => pintarHtml(el, `
       ${cabecera()}
       <div class="cp-cartelera">
@@ -187,12 +194,17 @@ export function render(el, { yo }) {
             <h1>La sala está vacía</h1>
             <p>Aquí saldrá lo que vea el grupo. Empieza buscando una película o una serie que hayas visto, o una que quieras ver.</p>
             <a class="cp-boton-acento" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
-          </div>` : `${cuerpo}${htmlMejorRecomendador('cp', (t) => tituloSeccion(t, { icono: 'compartir' }))}`}
+          </div>` : ''}
+        ${cuerpo}
         ${datos.estadoCarga() === 'fallo' && vacio ? '<p class="cp-error">No se ha podido cargar la sala. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
         <p class="cp-tmdb-linea">Datos e imágenes de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
       </div>`));
+    vigia?.mirar();
   };
+  let vigia = null;
   pintar();
+  vigia = desc.observar(el, pintar);
+  vigia.mirar();
   const quitarDatos = datos.suscribir(pintar);
   const quitarSe = soyese.suscribir(pintar);
   const quitar = () => { quitarDatos(); quitarSe(); };
@@ -202,5 +214,5 @@ export function render(el, { yo }) {
     if (e.target.closest('[data-cp-mas]')) { cuantas += paso(); pintar(); }
   };
   el.addEventListener('click', clic);
-  return () => { quitar(); quitarCvj(); el.removeEventListener('click', clic); };
+  return () => { vigia.quitar(); quitar(); quitarCvj(); el.removeEventListener('click', clic); };
 }

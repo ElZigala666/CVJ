@@ -20,6 +20,14 @@ export const SECCIONES = [
   { id: 'vistas', nombre: 'Más vistas' },
   { id: 'quiero', nombre: 'Las que más queremos ver' },
   { id: 'juntos', nombre: 'Quieren ver lo mismo que tú' },
+  // "Descubrir" (js/cp/descubrir.js)
+  { id: 'd_tendencias', nombre: 'Tendencias esta semana' },
+  { id: 'd_cines', nombre: 'En cines' },
+  { id: 'd_porque', nombre: 'Porque viste…' },
+  { id: 'd_series', nombre: 'Series del momento' },
+  { id: 'd_estrenos', nombre: 'Próximos estrenos' },
+  { id: 'd_mejores', nombre: 'Mejor valoradas de siempre' },
+  { id: 'd_mas', nombre: 'Más por descubrir (al final)' },
 ];
 const IDS_SECCION = SECCIONES.map((x) => x.id);
 const esHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -28,7 +36,9 @@ const esHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 export function de(uid = usuarioActual()?.id) {
   const p = cvj.usuario(uid)?.cp_preferencias ?? {};
   const cab = p.cabecera ?? {};
-  const cartelera = Array.isArray(p.cartelera) ? p.cartelera.filter((x) => IDS_SECCION.includes(x)) : IDS_SECCION;
+  let cartelera = Array.isArray(p.cartelera) ? p.cartelera.filter((x) => IDS_SECCION.includes(x)) : IDS_SECCION;
+  // Guardada antes de que hubiera "Descubrir": sus filas, al final.
+  if (Array.isArray(p.cartelera) && p.cartelera_v !== 2) cartelera = [...cartelera, ...IDS_SECCION.filter((x) => x.startsWith('d_'))];
   return {
     acento: esHex(p.acento) ? p.acento.toUpperCase() : null,
     sala: SALAS[p.sala] ? p.sala : 'clasica',
@@ -44,7 +54,7 @@ export function guardar(cambios, onError) {
   const yo = usuarioActual();
   if (!yo) return Promise.resolve(false);
   const antes = cvj.usuario(yo.id)?.cp_preferencias ?? {};
-  return cvj.actualizarUsuario(yo.id, { cp_preferencias: { ...antes, ...cambios } }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
+  return cvj.actualizarUsuario(yo.id, { cp_preferencias: { ...antes, ...cambios, ...(cambios.cartelera ? { cartelera_v: 2 } : {}) } }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
 }
 
 const sobre = (hex) => (contraste(luz(hex), luz('#FFFFFF')) >= 2.6 ? '#FFFFFF' : '#141218');

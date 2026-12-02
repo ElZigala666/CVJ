@@ -298,6 +298,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Sagas (`htmlSaga` de `js/cp/pantallas/ficha.js`): la colección oficial de TMDB (`medios.saga` =
   {id, nombre} | {id: null}; null = sin mirar, la ficha la pide) y sus películas en `cp_sagas`
   (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
+  Descubrir (`js/cp/descubrir.js`, en la Cartelera): filas de TMDB (secciones `d_…` de `cartelera`, que
+  se ordenan u ocultan; `cartelera_v: 2`), pedidas al acercarse, con más páginas al deslizar y filas por
+  género al bajar (`d_mas`). Acción `fila` de la función tmdb, caché de 6 h en `cp_cache` (migración 063,
+  privada) y de 4 h en "cvj.cp.filas.v1".
   Sagas que sigo (`#cp/sagas`, `js/cp/pantallas/sagas.js`): las sagas con algo visto por mí, más o menos
   las que sigo o dejo de seguir a mano (`cp_preferencias.sagas` = {si, no}).
   Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos'

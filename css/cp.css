@@ -1061,3 +1061,20 @@ html[data-cp] .galeria-indicador { z-index: 30; }
 .cp-sagas .cp-mini-pie { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 768px) { .cp-sagas { padding: 28px 0 40px; max-width: 900px; } }
 @media (min-width: 768px) { .cp-matiz.en-ficha { grid-column: 2; margin: 24px 0 0; width: 100%; } }
+
+/* Descubrir (Cartelera): filas de TMDB */
+.cp-desc-cab { margin: 34px 16px -8px; font-family: var(--fuente-titulos); font-size: 26px; }
+.cp-desc { gap: 5px; }
+.cp-desc-titulo { font-size: 13px; line-height: 1.25; color: var(--cp-crema); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cp-desc .cp-quiero-pie { min-height: 18px; font-size: 12px; color: var(--cp-texto-2); }
+.cp-desc-tengo { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--cp-bombilla); }
+.cp-desc-grupo { position: absolute; left: 6px; top: 6px; z-index: 3; display: flex; align-items: center; pointer-events: none; }
+.cp-desc-grupo > * { box-shadow: 0 0 0 1.5px var(--cp-sala); border-radius: 50%; }
+.cp-desc-grupo > * + * { margin-left: -6px; }
+.cp-desc-grupo b { min-width: 20px; height: 20px; padding: 0 3px; border-radius: 10px; background: var(--cp-butaca); font-size: 11px; line-height: 20px; text-align: center; color: var(--cp-crema); }
+.cp-desc-hueco { height: 236px; border-radius: 10px; background: linear-gradient(var(--cp-fila), var(--cp-fila)) 0 0 / 100% 192px no-repeat; }
+.cp-desc-fin { padding: 28px 16px 8px; text-align: center; }
+@media (min-width: 768px) {
+  .cp-desc-cab { margin: 44px 0 -10px; }
+  .cp-desc-hueco { height: 268px; background-size: 100% 225px; }
+}

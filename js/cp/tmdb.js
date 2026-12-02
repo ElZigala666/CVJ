@@ -49,6 +49,12 @@ export async function descubrir(op, signal) {
   return { resultados: d?.resultados ?? [], paginas: d?.paginas ?? 1 };
 }
 
+/** Una fila de "Descubrir" (js/cp/descubrir.js): { fila, pagina, id?, tipo?, genero? }. */
+export async function fila(op) {
+  const d = await llamar({ accion: 'fila', ...op });
+  return { resultados: d?.resultados ?? [], paginas: d?.paginas ?? 1 };
+}
+
 /** Recomendaciones de TMDB a partir de varios títulos (cada una lleva "por" = de cuál sale). */
 export async function recomendar(ids, pagina = 1) {
   const d = await llamar({ accion: 'recomendar', ids, pagina });

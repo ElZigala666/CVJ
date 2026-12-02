@@ -63,7 +63,7 @@ function html() {
     </section>
     <section class="ajustes-bloque">
       <span class="campo-titulo">Cartelera</span>
-      <p class="ajustes-nota">Qué secciones salen y en qué orden.</p>
+      <p class="ajustes-nota">Qué secciones salen y en qué orden, también las de «Descubrir».</p>
       <ol class="ajb-lista">
         ${visibles.map((id, i) => `
           <li class="ajb-fila" data-id="${id}">

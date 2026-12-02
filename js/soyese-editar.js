@@ -295,7 +295,8 @@ export const pedirFoto = (p) => hojaEditor({
 export function htmlSolicitudes(ambito = null) {
   return se.solicitudes(ambito).map((s) => {
     const u = datos.usuario(s.de);
-    const que = s.tipo === 'crear' ? `Crear a <strong>${esc(s.nombre)}</strong>` : `Cambiar la foto de <strong>${esc(s.personaje?.nombre ?? '')}</strong>`;
+    const ya = s.tipo === 'segundo' ? se.mias(s.de, s.grupo).map((a) => a.personaje.nombre).join(' y ') : '';
+    const que = s.tipo === 'segundo' ? `Ya es <strong>${esc(ya || 'nadie')}</strong> y pide ser también <strong>${esc(s.personaje?.nombre ?? '')}</strong>` : s.tipo === 'crear' ? `Crear a <strong>${esc(s.nombre)}</strong>` : `Cambiar la foto de <strong>${esc(s.personaje?.nombre ?? '')}</strong>`;
     return `
       <div class="se-solicitud" data-k="sol-${esc(s.id)}">
         <div class="se-linea">
@@ -305,7 +306,7 @@ export function htmlSolicitudes(ambito = null) {
         </div>
         <div class="fila-botones">
           <button type="button" class="boton-secundario neutro boton-pequeno" data-sol-no="${esc(s.id)}">Rechazar</button>
-          <button type="button" class="boton-principal boton-pequeno" data-sol-si="${esc(s.id)}">Revisar y aprobar</button>
+          <button type="button" class="boton-principal boton-pequeno" data-sol-si="${esc(s.id)}">${s.tipo === 'segundo' ? 'Aprobar' : 'Revisar y aprobar'}</button>
         </div>
       </div>`;
   }).join('');
@@ -327,6 +328,11 @@ export function clicSolicitudes(e) {
     porAdmin('se_solicitud', { solicitud_id: id, aprobar: false }, 'Solicitud rechazada', s.grupo).then((ok) => { if (!ok) b.disabled = false; });
     return true;
   }
+  if (s.tipo === 'segundo') {
+    b.disabled = true;
+    porAdmin('se_solicitud', { solicitud_id: id, aprobar: true }, 'Aprobado: tiene los dos', s.grupo).then((ok) => { if (!ok) b.disabled = false; });
+    return true;
+  }
   // Aprobar: se puede retocar antes (nombre, foto y recorte).
   hojaEditor({
     titulo: s.tipo === 'crear' ? 'Aprobar personaje' : 'Aprobar foto', grupo: s.grupo, personaje: s.personaje ?? null,
@@ -341,6 +347,9 @@ export const botonFalta = (grupo) => `
   <div class="se-extra">
     <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>
     ${soyAdmin() && se.ambitoDe(grupo) === 'cvj' ? `<button type="button" class="enlace-discreto se-falta" data-se-completar>${icono('imagen', { tam: 16, color: 'currentColor' })}Completar fotos de la saga</button>` : ''}
+    ${soyAdmin() ? `
+      ${parecidos(grupo).length ? `<button type="button" class="enlace-discreto se-falta" data-se-duplicados>${icono('fusionar', { tam: 16, color: 'currentColor' })}Posibles duplicados (${parecidos(grupo).length})</button>` : ''}
+      <button type="button" class="enlace-discreto se-falta" data-se-reimportar>${icono('recargar', { tam: 16, color: 'currentColor' })}Reimportar personajes</button>` : ''}
   </div>`;
 
 /** Falta alguien: en juegos, de la lista de la wiki de Fandom (o a mano); en CP, a mano. */
@@ -450,6 +459,204 @@ export function completarFotos(grupo) {
         if (!si) return;
         const r = await guardar(x);
         if (!r.ok) { aviso(r.error ?? 'No se ha podido guardar'); lista = [x, ...lista]; pintar(); } else trasCambiar(grupo);
+      });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Gestión de personajes (admin): eliminar, fusionar, posibles duplicados y reimportar
+// ---------------------------------------------------------------------------
+const gente = (ids) => [...new Set(ids)].map((x) => datos.usuario(x)?.nombre).filter(Boolean).join(', ');
+
+export function eliminar(p) {
+  const u = se.usos(p.id);
+  const afecta = [
+    u.tienen.length ? `Lo ${u.tienen.length === 1 ? 'tiene' : 'tienen'}: ${gente(u.tienen.map((a) => a.usuario_id))}.` : '',
+    u.propuestas.length ? `Hay ${u.propuestas.length === 1 ? 'una propuesta' : `${u.propuestas.length} propuestas`} sin responder.` : '',
+  ].filter(Boolean).join(' ');
+  abrirHoja({
+    titulo: `¿Eliminar a ${p.nombre}?`,
+    antetitulo: se.nombreGrupo(p.grupo),
+    html: `
+      <div class="rec-hoja">
+        <p class="ajustes-nota">${afecta ? `${esc(afecta)} Se quedarán sin él y se les avisará.` : 'Nadie lo tiene ni se lo han propuesto a nadie.'} Si vino de IGDB o TMDB, queda oculto: se puede recuperar al reimportar.</p>
+        <div class="fila-botones"><button type="button" class="boton-secundario neutro" data-cerrar>Cancelar</button><button type="button" class="boton-secundario peligro" data-a="si">Eliminar</button></div>
+      </div>`,
+    alMontar(cuerpo, cerrar) {
+      cuerpo.querySelector('[data-a="si"]').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        if (await porAdmin('se_eliminar', { personaje_id: p.id }, `${p.nombre}: eliminado`, p.grupo)) cerrar(); else b.disabled = false;
+      });
+    },
+  });
+}
+
+/** Elegir con quién fusionar: los más parecidos, primero. */
+export function elegirFusion(p) {
+  const todos = (se.personajes(p.grupo) ?? []).filter((x) => x.id !== p.id);
+  let q = '';
+  abrirHoja({
+    titulo: '¿Con quién?',
+    antetitulo: `Fusionar ${p.nombre}`,
+    html: '<div class="rec-hoja"><input type="search" class="psn-input" data-q placeholder="Buscar personaje" autocomplete="off"><div class="se-wiki" data-ref="l"></div></div>',
+    alMontar(cuerpo, cerrar) {
+      const pintar = () => {
+        const l = todos.filter((x) => !q || limpia(x.nombre).includes(limpia(q))).sort((a, b) => parecido(b.nombre, p.nombre) - parecido(a.nombre, p.nombre)).slice(0, 60);
+        cuerpo.querySelector('[data-ref="l"]').innerHTML = l.map((x) => `<button type="button" class="rec-persona" data-id="${esc(x.id)}">${se.foto(x, 44)}<span class="rec-texto"><strong>${esc(x.nombre)}</strong>${x.actor ? `<small>${esc(x.actor)}</small>` : ''}</span></button>`).join('') || '<p class="ajustes-nota">Nadie con ese nombre.</p>';
+      };
+      cuerpo.addEventListener('input', (e) => { if (e.target.matches('[data-q]')) { q = e.target.value.trim(); pintar(); } });
+      cuerpo.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-id]');
+        if (!b) return;
+        cerrar(true);
+        setTimeout(() => fusionar(p, todos.find((x) => x.id === b.dataset.id)), 220);
+      });
+      pintar();
+    },
+  });
+}
+
+/** Cuál se queda y con qué foto. */
+export function fusionar(a, b, alTerminar = null) {
+  let queda = a.id;
+  // De salida, la foto del que la tenga.
+  let deFoto = se.hayFoto(a) || !se.hayFoto(b) ? a.id : b.id;
+  abrirHoja({
+    titulo: 'Fusionar personajes',
+    antetitulo: se.nombreGrupo(a.grupo),
+    html: '<div class="rec-hoja" data-ref="f"></div>',
+    alMontar(cuerpo, cerrar) {
+      const cont = cuerpo.querySelector('[data-ref="f"]');
+      const opcion = (x, que, on) => `<button type="button" class="rec-persona" data-${que}="${esc(x.id)}" aria-pressed="${on}">${se.foto(x, 64)}<span class="rec-texto"><strong>${esc(x.nombre)}</strong></span><i class="rec-check" aria-hidden="true">${icono('hecho', { tam: 16, color: 'currentColor' })}</i></button>`;
+      const pintar = () => {
+        const tienen = [a, b].map((x) => se.usos(x.id).tienen.map((y) => y.usuario_id));
+        const choca = tienen[0].length && tienen[1].length && gente(tienen[0]) !== gente(tienen[1]);
+        cont.innerHTML = `
+          <span class="campo-titulo">¿Cuál se queda?</span>${opcion(a, 'queda', queda === a.id)}${opcion(b, 'queda', queda === b.id)}
+          <span class="campo-titulo">¿Con qué foto?</span>${opcion(a, 'foto', deFoto === a.id)}${opcion(b, 'foto', deFoto === b.id)}
+          <p class="ajustes-nota">${choca ? `${esc(gente([...tienen[0], ...tienen[1]]))} quedarán en disputa por él. ` : 'Quien tuviera cualquiera de los dos tendrá el que se queda. '}No se puede deshacer.</p>
+          <button type="button" class="boton-principal" data-a="si">Fusionar</button>`;
+      };
+      pintar();
+      cont.addEventListener('click', async (e) => {
+        const q = e.target.closest('[data-queda]');
+        if (q) { queda = q.dataset.queda; pintar(); return; }
+        const f = e.target.closest('[data-foto]');
+        if (f) { deFoto = f.dataset.foto; pintar(); return; }
+        const s = e.target.closest('[data-a="si"]');
+        if (!s) return;
+        s.disabled = true;
+        if (await porAdmin('se_fusionar', { queda, sobra: queda === a.id ? b.id : a.id, foto_de: deFoto }, 'Fusionados', a.grupo)) { cerrar(true); alTerminar?.(); } else s.disabled = false;
+      });
+    },
+  });
+}
+
+// --- Posibles duplicados: nombres parecidos (solo se sugieren) --------------------
+const limpia = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+const TITULOS = new Set(['the', 'dr', 'mr', 'mrs', 'ms', 'sir', 'lord', 'lady', 'captain', 'general', 'detective', 'agent', 'don', 'king', 'queen', 'young', 'old']);
+const palabras = (t) => limpia(t).split(' ').filter((x) => x.length > 1 && !TITULOS.has(x));
+function letras(a, b) {
+  let previa = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const fila = [i];
+    for (let j = 1; j <= b.length; j++) fila[j] = Math.min(previa[j] + 1, fila[j - 1] + 1, previa[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    previa = fila;
+  }
+  return 1 - previa[b.length] / Math.max(1, a.length, b.length);
+}
+/** De 0 a 1. "Vito" y "Vito Scaletta": 0,9 (uno contiene al otro). */
+function parecido(a, b) {
+  const x = palabras(a);
+  const y = palabras(b);
+  if (!x.length || !y.length) return 0;
+  const [corto, largo] = x.length <= y.length ? [x, y] : [y, x];
+  return Math.max(corto.every((w) => largo.includes(w)) ? 0.9 : 0, letras(x.join(' '), y.join(' ')));
+}
+const memoria = new Map(); // grupo → { clave, lista }
+export function parecidos(grupo) {
+  const l = se.personajes(grupo) ?? [];
+  const no = new Set(se.grupo(grupo)?.distintos ?? []);
+  const clave = `${l.map((p) => p.id + p.nombre).join()}#${no.size}`;
+  const m = memoria.get(grupo);
+  if (m?.clave === clave) return m.lista;
+  // Un nombre suelto que encaja con varios ("John") no dice nada.
+  const encajan = (p) => l.filter((x) => x !== p && palabras(p.nombre).length === 1 && palabras(x.nombre).includes(palabras(p.nombre)[0])).length;
+  const lista = [];
+  for (let i = 0; i < l.length; i++) {
+    for (let j = i + 1; j < l.length; j++) {
+      const n = parecido(l[i].nombre, l[j].nombre);
+      if (n < 0.84 || no.has(`${l[i].id}|${l[j].id}`) || no.has(`${l[j].id}|${l[i].id}`)) continue;
+      if (encajan(l[i]) > 1 || encajan(l[j]) > 1) continue;
+      // Números o letras distintos al final ("Soldado 1" y "Soldado 2"): no son el mismo.
+      if (l[i].nombre.replace(/\D/g, '') !== l[j].nombre.replace(/\D/g, '')) continue;
+      lista.push({ a: l[i], b: l[j], n });
+    }
+  }
+  lista.sort((x, y) => y.n - x.n);
+  memoria.set(grupo, { clave, lista: lista.slice(0, 40) });
+  return memoria.get(grupo).lista;
+}
+export function duplicados(grupo) {
+  abrirHoja({
+    titulo: 'Posibles duplicados',
+    antetitulo: se.nombreGrupo(grupo),
+    html: '<div class="rec-hoja" data-ref="d"></div>',
+    alMontar(cuerpo, cerrar) {
+      const cont = cuerpo.querySelector('[data-ref="d"]');
+      const pintar = () => {
+        cont.innerHTML = parecidos(grupo).map(({ a, b }) => `
+          <div class="se-solicitud" data-par="${esc(`${a.id}|${b.id}`)}">
+            <div class="se-linea">${se.foto(a, 52)}<span><strong>${esc(a.nombre)}</strong><small>y</small><strong>${esc(b.nombre)}</strong></span>${se.foto(b, 52)}</div>
+            <div class="fila-botones"><button type="button" class="boton-secundario neutro boton-pequeno" data-a="no">No son el mismo</button><button type="button" class="boton-principal boton-pequeno" data-a="si">Fusionar…</button></div>
+          </div>`).join('') || '<p class="ajustes-nota">No queda ninguno por revisar.</p>';
+      };
+      pintar();
+      cont.addEventListener('click', async (e) => {
+        const bt = e.target.closest('[data-a]');
+        if (!bt) return;
+        const par = bt.closest('[data-par]').dataset.par;
+        const x = parecidos(grupo).find(({ a, b }) => `${a.id}|${b.id}` === par);
+        if (!x) return;
+        if (bt.dataset.a === 'si') { cerrar(true); setTimeout(() => fusionar(x.a, x.b, () => { if (parecidos(grupo).length) setTimeout(() => duplicados(grupo), 250); }), 220); return; }
+        bt.disabled = true;
+        if (await porAdmin('se_distintos', { grupo, pareja: par }, 'Anotado', grupo)) pintar(); else bt.disabled = false;
+      });
+    },
+  });
+}
+
+export function reimportar(grupo) {
+  abrirHoja({
+    titulo: 'Reimportar personajes',
+    antetitulo: se.nombreGrupo(grupo),
+    html: `
+      <div class="rec-hoja">
+        <p class="ajustes-nota">Vuelve a traerlos de ${se.ambitoDe(grupo) === 'cvj' ? 'IGDB, con sus fotos de Fandom' : 'TMDB'}. No toca los que has creado tú ni las fotos o encuadres que hayas cambiado.</p>
+        <label class="interruptor"><input type="checkbox" data-rec><span class="interruptor-texto"><strong>Recuperar también los que oculté</strong></span></label>
+        <button type="button" class="boton-principal" data-a="si">Reimportar</button>
+      </div>`,
+    alMontar(cuerpo, cerrar) {
+      cuerpo.querySelector('[data-a="si"]').addEventListener('click', async (e) => {
+        const b = e.currentTarget;
+        b.disabled = true;
+        b.textContent = 'Trayéndolos…';
+        try {
+          if (cuerpo.querySelector('[data-rec]').checked) {
+            const r = await llamarAdmin('se_recuperar', { grupo });
+            if (!r.ok) throw new Error(r.error);
+          }
+          await se.reimportar(grupo);
+          await trasCambiar(grupo);
+          aviso('Personajes al día');
+          cerrar();
+        } catch (err) {
+          aviso(err.message || 'No se han podido traer. Prueba otra vez.');
+          b.disabled = false;
+          b.textContent = 'Reimportar';
+        }
       });
     },
   });

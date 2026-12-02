@@ -29,7 +29,7 @@ export const GRUPOS = [
   { id: 'reaccion', nombre: 'Reacciones a lo tuyo', tipos: ['reaccion'] },
   { id: 'respuesta', nombre: 'Respuestas a lo tuyo', tipos: ['respuesta'] },
   { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_hecha'] },
-  { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta', 'se_solicitud', 'se_solicitud_si', 'se_solicitud_no'] },
+  { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta', 'se_solicitud', 'se_solicitud_si', 'se_solicitud_no', 'se_eliminado'] },
   { id: 'lectura', nombre: 'Lecturas de tu columna', tipos: ['lectura'] },
   { id: 'insignia', nombre: 'Insignias', tipos: ['insignia', 'insignia_perdida'] },
   { id: 'entrada', nombre: 'Entradas nuevas en las columnas', tipos: ['entrada'] },

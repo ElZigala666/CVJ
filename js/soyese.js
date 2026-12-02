@@ -69,16 +69,21 @@ export const estadoCarga = () => (frescos ? 'frescos' : fallo ? 'fallo' : 'carga
 async function rpc(nombre, cuerpo) {
   const r = await fetch(`${SUPABASE_URL}rpc/${nombre}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal: datos.senalConLimite(20000) });
   if (!r.ok) { const d = await r.json().catch(() => null); throw new Error(d?.message && r.status === 400 ? d.message : 'No se ha podido guardar. Revisa la conexión.'); }
+  const dato = await r.json().catch(() => null); // las que no devuelven nada, sin cuerpo
   await cargando;
   await refrescar();
+  return dato;
 }
-export const reclamar = (uid, personajeId) => rpc('se_reclamar', { p_usuario: uid, p_personaje: personajeId }).then(() => buscarFoto(personajeId));
-export const renunciar = (uid, grupoId) => rpc('se_renunciar', { p_usuario: uid, p_grupo: grupoId });
+// modo: 'cambiar' (deja el que tenía) | 'otro' (los dos: lo aprueba el admin). → 'puesto' | 'pedido'
+export const reclamar = (uid, personajeId, modo = 'cambiar') => rpc('se_reclamar', { p_usuario: uid, p_personaje: personajeId, p_modo: modo }).then((r) => { buscarFoto(personajeId); return r; });
+export const renunciar = (uid, grupoId, personajeId) => rpc('se_renunciar', { p_usuario: uid, p_grupo: grupoId, p_personaje: personajeId });
 export const proponer = (de, para, personajeId) => rpc('se_proponer', { p_de: de, p_para: para, p_personaje: personajeId }).then(() => buscarFoto(personajeId));
-export const responder = (uid, propuestaId, acepta) => rpc('se_responder', { p_usuario: uid, p_propuesta: propuestaId, p_acepta: acepta });
+export const responder = (uid, propuestaId, acepta, modo = 'cambiar') => rpc('se_responder', { p_usuario: uid, p_propuesta: propuestaId, p_acepta: acepta, p_modo: modo });
 export const solicitar = (cuerpo) => rpc('se_solicitar', cuerpo);
 /** Las solicitudes sin resolver (las resuelve el admin). */
 export const solicitudes = (ambito = null) => (estado.solicitudes ?? []).filter((s) => (!ambito || s.ambito === ambito) && datos.usuario(s.de));
+/** Vuelve a traer los personajes de la fuente (IGDB o TMDB). */
+export const reimportar = (g) => llamarFuncion(ambitoDe(g), { accion: 'personajes', grupo: g });
 /** Tras cambiar un personaje: sus datos en todas partes. */
 export async function refrescarTodo(g) {
   await cargando;
@@ -112,7 +117,7 @@ function buscarFoto(personajeId) {
   llamarFuncion('cp', { accion: 'foto_personaje', id: personajeId }).then(() => { personajesDe.delete(p.grupo); return cargarPersonajes(p.grupo); }).then(refrescar).catch(() => {});
 }
 
-const leerPersonajes = (g) => leer(`se_personajes?grupo=eq.${g}&order=orden,nombre&limit=300`);
+const leerPersonajes = (g) => leer(`se_personajes?grupo=eq.${g}&oculto=is.false&order=orden,nombre&limit=300`);
 /** Los personajes de un grupo (los pide a TMDB o IGDB si aún no están o son viejos). */
 export async function cargarPersonajes(g) {
   let lista = await leerPersonajes(g);
@@ -149,6 +154,11 @@ export const deGrupo = (g) => asignaciones(ambitoDe(g)).filter((a) => a.grupo ==
 export const dePersonaje = (id) => estado.asignaciones.filter((a) => a.personaje_id === id && a.personaje && vale(a.usuario_id, a.ambito));
 export const enDisputa = (id) => dePersonaje(id).length > 1;
 export const mia = (uid, g) => deGrupo(g).find((a) => a.usuario_id === uid) ?? null;
+export const mias = (uid, g) => deGrupo(g).filter((a) => a.usuario_id === uid);
+/** ¿He pedido ser también ese personaje? */
+export const pedido = (uid, personajeId) => (estado.solicitudes ?? []).some((s) => s.tipo === 'segundo' && s.de === uid && s.personaje_id === personajeId);
+/** Cuánta gente toca un personaje: quién lo tiene y las propuestas sin responder. */
+export const usos = (id) => ({ tienen: estado.asignaciones.filter((a) => a.personaje_id === id), propuestas: estado.propuestas.filter((p) => p.personaje_id === id && p.estado === 'pendiente') });
 export const propuestas = (ambito) => estado.propuestas.filter((p) => p.ambito === ambito && p.personaje && vale(p.de, ambito)
   && (vale(p.para, ambito) || (p.estado === 'pendiente' && p.de === usuarioActual()?.id && datos.usuario(p.para)))); // a quien no tiene CP, solo lo ve quien lo propuso
 export const sinCp = (uid, ambito) => ambito === 'cp' && !datos.usuario(uid)?.cp_activo;
@@ -276,10 +286,11 @@ export function textoAviso(tipo, quien, d = {}) {
     se_disputa: `${quien} también quiere ser ${p}: está en disputa`,
     se_renuncia: `${quien} ha renunciado a ser ${p}`,
     se_resuelta: `${quien} se retira: ${p} es tuyo`,
-    se_solicitud: d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
-    se_solicitud_si: d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
-    se_solicitud_no: `Tu petición sobre ${p} no ha salido adelante`,
+    se_eliminado: `Se ha eliminado el personaje ${p}`,
+    se_solicitud: d.solicitud === 'segundo' ? `${quien} ya es <strong>${esc(d.ya ?? '')}</strong> y pide ser también ${p}` : d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
+    se_solicitud_si: d.solicitud === 'segundo' ? `Aprobado: también eres ${p}` : d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
+    se_solicitud_no: d.solicitud === 'segundo' ? `No puedes ser también ${p}` : `Tu petición sobre ${p} no ha salido adelante`,
   }[tipo];
   return t ? { titulo: t, extra: esc(d.saga ?? '') } : null;
 }
-export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado' };
+export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado', se_eliminado: 'abandonado' };

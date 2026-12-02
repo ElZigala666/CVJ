@@ -501,8 +501,13 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - "Soy ese" (migración 060): `se_grupos`, `se_personajes` (los llenan las acciones `personajes` de las
   funciones igdb y tmdb, se repasan a los 14 días; `foto_auto` 'tmdb:/ruta' | 'igdb:id', primero lo
   etiquetado en TMDB de ese actor en esa obra; `foto` = la del admin), `se_asignaciones` (una por
-  persona y grupo; dos en el mismo personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
+  persona y grupo salvo que el admin apruebe un segundo: solicitud 'segundo'; dos personas en el mismo
+  personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
   lectura: se escribe con `se_reclamar`, `se_renunciar`, `se_proponer`, `se_responder`, `se_retirar`.
+- Gestión (migración 065): `se_resolver(grupo)` tras cada cambio (propuesta cumplida = pacto; sin sentido =
+  retirada). Admin: `se_eliminar` (los importados quedan `oculto`), `se_fusionar`, `se_recuperar`,
+  `se_distintos`; duplicados por nombre parecido en `js/soyese-editar.js` (`parecidos`, solo sugeridos).
+  Reimportar no toca lo creado a mano ni las fotos o encuadres del admin.
 - Fandom (`supabase/functions/igdb/fandom.ts`, migración 064): `se_grupos.wikis` (de las webs de IGDB o por
   nombre), foto automática fiable (`foto_auto` 'fandom:URL') para todo personaje de juego sin foto, cron
   `cvj-fotos` cada hora (`se_fotos`), `wiki_personajes` (añadir de la wiki), `candidatas_fotos` (Completar

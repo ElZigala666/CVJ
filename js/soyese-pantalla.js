@@ -37,7 +37,7 @@ export function montar(el, { ambito, params = [] }) {
     if (s.ocupado) return false;
     s.ocupado = true;
     pintar();
-    try { await fn(); aviso(hecho); return true; } catch (e) { aviso(e.message); return false; } finally { s.ocupado = false; pintar(); }
+    try { const r = await fn(); aviso(typeof hecho === 'function' ? hecho(r) : hecho); return true; } catch (e) { aviso(e.message); return false; } finally { s.ocupado = false; pintar(); }
   };
 
   function htmlPacto() {
@@ -46,7 +46,10 @@ export function montar(el, { ambito, params = [] }) {
     const de = datos.usuario(p.de);
     const para = datos.usuario(p.para);
     const otra = p.otro ?? se.mia(p.de, p.grupo)?.personaje;
-    const actual = se.mia(yo.id, p.grupo);
+    const actuales = se.mias(yo.id, p.grupo);
+    const actual = actuales[0] ?? null;
+    const pedido = se.pedido(yo.id, p.personaje_id);
+    const losMios = actuales.map((a) => a.personaje.nombre).join(' y ');
     const ocupado = se.dePersonaje(p.personaje_id).filter((a) => a.usuario_id !== yo.id);
     const mia = p.para === yo.id && p.estado === 'pendiente';
     const fin = { aceptada: 'Pacto sellado', rechazada: 'Pacto rechazado', retirada: 'Propuesta retirada', pendiente: 'Esperando respuesta' }[p.estado];
@@ -75,11 +78,13 @@ export function montar(el, { ambito, params = [] }) {
         ${otra ? `<p class="se-nota">${p.de === yo.id ? 'Tú eres' : `${esc(de?.nombre ?? '')} es`} ${esc(otra.nombre)}.</p>` : ''}
         ${sinCp && !mia ? `<p class="se-nota">Pendiente: ${esc(para?.nombre ?? '')} aún no ha activado CP.</p>` : ''}
         ${mia && ocupado.length ? `<p class="se-nota">${esc(ocupado.map((a) => datos.usuario(a.usuario_id)?.nombre).join(' y '))} ya lo quiere. Si aceptas, quedará en disputa.</p>` : ''}
-        ${mia && actual ? `<p class="se-nota">Dejarás de ser ${esc(actual.personaje.nombre)}.</p>` : ''}
+        ${mia && actual ? `<p class="se-nota">${pedido ? `Ya eres ${esc(losMios)}. Has pedido ser también este: lo decide el admin.` : `Ahora eres ${esc(losMios)}.`}</p>` : ''}
         ${mia ? `
           <div class="se-pacto-botones">
-            <button type="button" class="boton-principal" data-se-acepta="1"${off}>Aceptar el pacto</button>
-            <button type="button" class="boton-secundario neutro" data-se-acepta="0"${off}>Rechazar</button>
+            ${!actual ? `<button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar el pacto</button>` : `
+              ${actuales.length === 1 ? `<button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar y dejar de ser ${esc(actual.personaje.nombre)}</button>` : ''}
+              ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-se-acepta="otro"${off}>${ed.soyAdmin() ? 'Aceptar y ser los dos' : 'Pedir ser los dos'}</button>`}`}
+            <button type="button" class="boton-secundario neutro" data-se-acepta="no"${off}>Rechazar</button>
           </div>` : `
           <div class="se-pacto-botones">
             ${p.estado === 'pendiente' && p.de === yo.id ? `<button type="button" class="boton-secundario neutro" data-se-retirar${off}>Retirar la propuesta</button>` : ''}
@@ -107,17 +112,17 @@ export function montar(el, { ambito, params = [] }) {
     const ver = lista.filter((p) => !q || normal(p.nombre).includes(q) || normal(p.actor).includes(q));
     const cogido = (p) => (se.dePersonaje(p.id).length ? 1 : 0);
     const orden = [...ver].sort((a, b) => cogido(b) - cogido(a)); // los cogidos, primero
-    const m = se.mia(yo.id, id);
+    const misP = se.mias(yo.id, id);
     const vacia = s.error ? `${esc(s.error)} <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>`
       : s.pidiendo ? 'Buscando los personajes…' : q ? 'Nadie con ese nombre.' : 'No se han encontrado personajes.';
     return `
       ${barra(se.nombreGrupo(id), 'Soy ese')}
-      ${m ? `
-        <div class="se-mio">
+      ${misP.map((m) => `
+        <div class="se-mio" data-k="mio-${esc(m.id)}">
           ${se.foto(m.personaje, 64)}
           <span><small>${se.enDisputa(m.personaje_id) ? 'En disputa' : 'Eres'}</small><strong>${esc(m.personaje.nombre)}</strong></span>
-          <button type="button" class="boton-secundario neutro boton-pequeno" data-se-renunciar${s.ocupado ? ' disabled' : ''}>Renunciar</button>
-        </div>` : ''}
+          <button type="button" class="boton-secundario neutro boton-pequeno" data-se-renunciar="${esc(m.personaje_id)}"${s.ocupado ? ' disabled' : ''}>Renunciar</button>
+        </div>`).join('')}
       ${lista.length > 8 ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="Buscar personaje" autocomplete="off" value="${esc(s.texto)}">` : ''}
       ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : `<p class="se-nota">${vacia}</p>`}
       ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}`;
@@ -182,7 +187,9 @@ export function montar(el, { ambito, params = [] }) {
   function hojaPersonaje(p) {
     const as = se.dePersonaje(p.id);
     const soy = as.some((a) => a.usuario_id === yo.id);
-    const m = se.mia(yo.id, id);
+    const misP = se.mias(yo.id, id);
+    const m = misP[0];
+    const pedido = se.pedido(yo.id, p.id);
     const otros = as.filter((a) => a.usuario_id !== yo.id).map((a) => datos.usuario(a.usuario_id)?.nombre);
     abrirHoja({
       titulo: p.nombre,
@@ -192,19 +199,25 @@ export function montar(el, { ambito, params = [] }) {
       html: `
         <div class="rec-hoja">
           ${otros.length ? `<p class="ajustes-nota">${soy ? 'Lo disputas con' : otros.length > 1 ? 'Lo quieren' : 'Lo tiene'} ${esc(otros.join(' y '))}.${soy ? '' : ' Si lo quieres, quedará en disputa hasta que uno renuncie o elija otro.'}</p>` : ''}
-          ${!soy && m ? `<p class="ajustes-nota">Si lo eliges, dejarás de ser ${esc(m.personaje.nombre)}.</p>` : ''}
-          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>`}
-          <button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>
+          ${!soy && m ? `<p class="ajustes-nota">${pedido ? 'Has pedido ser también este: lo decide el admin.' : `Ya eres ${esc(misP.map((a) => a.personaje.nombre).join(' y '))}. Ser otro más lo tiene que aprobar el admin.`}</p>` : ''}
+          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
+            ${misP.length === 1 ? `<button type="button" class="boton-principal" data-r="soy">Cambiar (dejo de ser ${esc(m.personaje.nombre)})</button>` : ''}
+            ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro">${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
+          ${soy ? '' : '<button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>'}
           <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Pedir que cambien la foto'}</button>
           ${ed.soyAdmin() && se.hayFoto(p) ? '<button type="button" class="enlace-discreto" data-r="reencuadrar">Reencuadrar la foto</button>' : ''}
+          ${ed.soyAdmin() ? '<button type="button" class="enlace-discreto" data-r="fusionar">Fusionar con otro…</button><button type="button" class="enlace-discreto peligro-texto" data-r="eliminar">Eliminar personaje</button>' : ''}
         </div>`,
       alMontar(cuerpo, cerrar) {
         cuerpo.addEventListener('click', (e) => {
           const b = e.target.closest('[data-r]');
           if (!b) return;
           cerrar(true);
-          if (b.dataset.r === 'soy') hacer(() => se.reclamar(yo.id, p.id), otros.length ? `${p.nombre}: en disputa` : `Eres ${p.nombre}`);
-          else if (b.dataset.r === 'renunciar') hacer(() => se.renunciar(yo.id, id), `Has renunciado a ser ${p.nombre}`);
+          if (b.dataset.r === 'otro') hacer(() => se.reclamar(yo.id, p.id, 'otro'), (r) => (r === 'pedido' ? 'Pedido al admin' : `También eres ${p.nombre}`));
+          else if (b.dataset.r === 'fusionar') setTimeout(() => ed.elegirFusion(p), 220);
+          else if (b.dataset.r === 'eliminar') setTimeout(() => ed.eliminar(p), 220);
+          else if (b.dataset.r === 'soy') hacer(() => se.reclamar(yo.id, p.id), otros.length ? `${p.nombre}: en disputa` : `Eres ${p.nombre}`);
+          else if (b.dataset.r === 'renunciar') hacer(() => se.renunciar(yo.id, id, p.id), `Has renunciado a ser ${p.nombre}`);
           else if (b.dataset.r === 'foto') setTimeout(() => (ed.soyAdmin() ? ed.editarPersonaje(p) : ed.pedirFoto(p)), 220);
           else if (b.dataset.r === 'reencuadrar') setTimeout(() => ed.reencuadrar(p), 220);
           else setTimeout(() => hojaProponer(p), 220);
@@ -220,8 +233,8 @@ export function montar(el, { ambito, params = [] }) {
       titulo: '¿A quién se lo propones?',
       antetitulo: p.nombre,
       html: `<div class="rec-hoja"><p class="ajustes-nota">Le llegará el pacto. Hasta que lo acepte, no cuenta.</p><div class="rec-gente">${l.map((u) => {
-        const su = se.mia(u.id, id);
-        return `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${tiene.has(u.id) ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${su ? `<small>Ahora es ${esc(su.personaje.nombre)}</small>` : se.sinCp(u.id, ambito) ? '<small>Sin CP</small>' : ''}</span></button>`;
+        const su = se.mias(u.id, id).map((a) => a.personaje.nombre).join(' y ');
+        return `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${tiene.has(u.id) ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${su ? `<small>Ahora es ${esc(su)}</small>` : se.sinCp(u.id, ambito) ? '<small>Sin CP</small>' : ''}</span></button>`;
       }).join('')}</div></div>`,
       alMontar(cuerpo, cerrar) {
         cuerpo.addEventListener('click', (e) => {
@@ -240,20 +253,23 @@ export function montar(el, { ambito, params = [] }) {
     if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
     if (ed.clicSolicitudes(e)) return;
     if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id); return; }
+    if (t.closest('[data-se-duplicados]')) { ed.duplicados(id); return; }
+    if (t.closest('[data-se-reimportar]')) { ed.reimportar(id); return; }
     if (t.closest('[data-se-completar]')) { ed.completarFotos(id); return; }
     if (t.closest('[data-se-poner]')) { const x = se.propuesta(id)?.personaje; if (x) (ed.soyAdmin() ? ed.ponerFoto : ed.pedirFoto)(x); return; }
     const p = t.closest('[data-se-personaje]');
     if (p) { const x = se.personaje(p.dataset.sePersonaje); if (x) hojaPersonaje(x); return; }
-    if (t.closest('[data-se-renunciar]')) {
-      const m = se.mia(yo.id, id);
-      if (m) hacer(() => se.renunciar(yo.id, id), `Has renunciado a ser ${m.personaje.nombre}`);
+    const ren = t.closest('[data-se-renunciar]');
+    if (ren) {
+      const m = se.mias(yo.id, id).find((a) => a.personaje_id === ren.dataset.seRenunciar);
+      if (m) hacer(() => se.renunciar(yo.id, id, m.personaje_id), `Has renunciado a ser ${m.personaje.nombre}`);
       return;
     }
     if (t.closest('[data-se-retirar]')) { hacer(() => se.retirar(yo.id, id), 'Propuesta retirada'); return; }
     const a = t.closest('[data-se-acepta]');
     if (!a) return;
-    const si = a.dataset.seAcepta === '1';
-    hacer(() => se.responder(yo.id, id, si), si ? 'Pacto sellado' : 'Pacto rechazado').then((ok) => {
+    const si = a.dataset.seAcepta !== 'no';
+    hacer(() => se.responder(yo.id, id, si, si ? a.dataset.seAcepta : 'cambiar'), (r) => (r === 'pedido' ? 'Pedido al admin' : si ? 'Pacto sellado' : 'Pacto rechazado')).then((ok) => {
       if (ok && si) try { navigator.vibrate?.([20, 60, 40]); } catch { /* nada */ }
     });
   };

@@ -13,6 +13,10 @@
 //   { "accion": "descubrir", "tipo": "pelicula"|"serie", "orden": "populares"|"mejores",
 //     "pagina": 1, "decada": 1990 | null, "genero": 18 | null }
 //       → { resultados: [medio…], paginas } ("Ponerse al día"; no se guardan)
+//     Además, opcionales: "generos": [ids], "idiomas": ["en"], "paises": ["US"] (cualquiera de
+//     cada lista) y "amplio": true (también lo poco votado).
+//   { "accion": "recomendar", "ids": ["p603", ...] (≤ 6), "pagina": 1 }
+//       → { resultados: [medio + por…] } (recomendadas y parecidas de cada uno; no se guardan)
 //   { "accion": "generos" }   → { pelicula: [{id, nombre}], serie: [...] }
 //   { "accion": "emparejar", "filas": [{ imdb?, titulo?, anio?, tipo? }] }   (importar; ≤ 60)
 //       → { resultados: [medio | null] } en el mismo orden
@@ -112,6 +116,9 @@ const GENEROS: Record<string, string> = {
 };
 const generos = (d: Obj): string[] => (d.genres ?? []).map((g: Obj) => GENEROS[g.name] ?? g.name).filter(Boolean);
 
+/** Países de origen (códigos: ES, US...). */
+const paisesDe = (d: Obj): string[] => (d.origin_country?.length ? d.origin_country : (d.production_countries ?? []).map((c: Obj) => c.iso_3166_1)) ?? [];
+
 /** "Rocky - Colección", "Colección Alien", "Rocky Collection" → el nombre a secas. */
 const nombreSaga = (t?: string | null) => limpio(t?.replace(/\s*[-–:]?\s*[([]?\s*(colecci[oó]n|collection)\s*[)\]]?\s*$/i, "").replace(/^colecci[oó]n\s+(de\s+)?/i, ""));
 
@@ -131,6 +138,8 @@ function filaPelicula(d: Obj, en?: Obj | null): Obj {
     episodios: null,
     direccion: nombres(directores),
     generos: generos(d),
+    idioma: d.original_language ?? null,
+    paises: paisesDe(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),
     saga: { id: d.belongs_to_collection?.id ?? null, nombre: nombreSaga(d.belongs_to_collection?.name) },
     actualizado_en: new Date().toISOString(),
@@ -157,6 +166,8 @@ function filaSerie(d: Obj, en?: Obj | null): Obj {
     temporadas_info: emitidas.map((s: Obj) => ({ n: s.season_number, nombre: limpio(s.name), anio: anioDe(s.air_date), episodios: s.episode_count || null, poster: s.poster_path ?? null })),
     direccion: nombres((d.created_by ?? []).map((c: Obj) => c.name)),
     generos: generos(d),
+    idioma: d.original_language ?? null,
+    paises: paisesDe(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),
     actualizado_en: new Date().toISOString(),
   };
@@ -219,6 +230,41 @@ async function buscar(texto: string): Promise<Obj> {
 // -----------------------------------------------------------------------------
 // Ponerse al día: populares y mejor valoradas (con filtros), sin ficha (rápido)
 // -----------------------------------------------------------------------------
+// Nombres de los géneros (los listados solo traen números); se piden una vez por arranque.
+const nombresGenero = new Map<number, string>();
+async function conGeneros(): Promise<void> {
+  if (nombresGenero.size) return;
+  const ls = await Promise.all(["movie", "tv"].map((t) => tmdb(`/genre/${t}/list`, { language: "es-ES" })));
+  for (const l of ls) for (const g of l.genres ?? []) nombresGenero.set(g.id, GENEROS[g.name] ?? g.name);
+}
+
+/** [18, 35] → "18|35" (cualquiera de ellos), solo con lo que tenga buena forma. */
+const alguno = (l: unknown, forma: RegExp) => (Array.isArray(l) ? l : []).map(String).filter((x) => forma.test(x)).slice(0, 12).join("|");
+
+/** Recomendaciones de TMDB (y parecidas) de varios títulos: cada una con "por" = de cuál sale. */
+async function recomendar(c: Obj): Promise<Obj> {
+  await conGeneros();
+  const ids = [...new Set((Array.isArray(c.ids) ? c.ids : []).map(String))].slice(0, 6);
+  const pagina = String(Math.min(50, Math.max(1, Number(c.pagina) || 1)));
+  const vistos = new Set<string>();
+  const listas = await enLotes(ids, 6, async (id) => {
+    const { tipo, tmdbId } = partirId(id);
+    const peli = tipo === "pelicula";
+    const ruta = `/${peli ? "movie" : "tv"}/${tmdbId}`;
+    const pedir = (que: string) => tmdb(`${ruta}/${que}`, { language: "es-ES", page: pagina }).catch(() => ({ results: [] } as Obj));
+    const [r, parecidas] = await Promise.all([pedir("recommendations"), pedir("similar")]);
+    // Las parecidas son menos finas: solo con bastantes votos.
+    const l = [...(r.results ?? []), ...(parecidas.results ?? []).filter((x: Obj) => (x.vote_count ?? 0) >= 300)];
+    return l.filter((x: Obj) => x.poster_path && (x.vote_count ?? 0) >= 50).map((x: Obj) => ({ ...basico(x, peli), por: id }));
+  });
+  // Intercaladas: una de cada.
+  const resultados: Obj[] = [];
+  for (let i = 0; i < 40; i++) {
+    for (const l of listas) if (l[i] && !vistos.has(l[i].id)) { vistos.add(l[i].id); resultados.push(l[i]); }
+  }
+  return { resultados };
+}
+
 function basico(x: Obj, peli: boolean): Obj {
   return {
     id: `${peli ? "p" : "s"}${x.id}`,
@@ -230,18 +276,21 @@ function basico(x: Obj, peli: boolean): Obj {
     poster: x.poster_path ?? null,
     fondo: x.backdrop_path ?? null,
     duracion: null, temporadas: null, episodios: null, direccion: null,
-    generos: [], sinopsis: breve(x.overview),
+    generos: (x.genre_ids ?? []).map((n: number) => nombresGenero.get(n)).filter(Boolean),
+    idioma: x.original_language ?? null, paises: x.origin_country ?? [],
+    sinopsis: breve(x.overview),
     parcial: true,
   };
 }
 
 async function descubrir(c: Obj): Promise<Obj> {
+  await conGeneros();
   const peli = c.tipo !== "serie";
   const pagina = String(Math.min(500, Math.max(1, Number(c.pagina) || 1)));
   const p: Record<string, string> = {
     language: "es-ES", include_adult: "false", page: pagina,
     sort_by: c.orden === "mejores" ? "vote_average.desc" : "popularity.desc",
-    "vote_count.gte": c.orden === "mejores" ? (peli ? "2000" : "800") : "150",
+    "vote_count.gte": c.amplio ? "40" : c.orden === "mejores" ? (peli ? "2000" : "800") : "150",
   };
   const decada = Number(c.decada);
   if (decada >= 1900 && decada <= 2030) {
@@ -249,7 +298,12 @@ async function descubrir(c: Obj): Promise<Obj> {
     p[`${campo}.gte`] = `${decada}-01-01`;
     p[`${campo}.lte`] = `${decada + 9}-12-31`;
   }
-  if (Number(c.genero) > 0) p.with_genres = String(Number(c.genero));
+  const gs = Number(c.genero) > 0 ? String(Number(c.genero)) : alguno(c.generos, /^\d{1,6}$/);
+  if (gs) p.with_genres = gs;
+  const idiomas = alguno(c.idiomas, /^[a-z]{2}$/);
+  if (idiomas) p.with_original_language = idiomas;
+  const paises = alguno(c.paises, /^[A-Z]{2}$/);
+  if (paises) p.with_origin_country = paises;
   // Series: sin los programas de entrevistas, noticias ni realities.
   if (!peli) p.without_genres = "10763,10767,10764";
   const r = await tmdb(peli ? "/discover/movie" : "/discover/tv", p);
@@ -396,6 +450,8 @@ Deno.serve(async (req) => {
         return json(await estrenos());
       case "descubrir":
         return json(await descubrir(cuerpo));
+      case "recomendar":
+        return json(await recomendar(cuerpo));
       case "generos":
         return json(await listaGeneros());
       case "emparejar":

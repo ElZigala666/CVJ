@@ -1,0 +1,33 @@
+{
+  "id": "./",
+  "name": "CVJ · Críticas de VideoJuegos",
+  "short_name": "CVJ",
+  "description": "Las críticas de videojuegos del grupo: qué juega cada uno y qué opina.",
+  "lang": "es",
+  "start_url": "../../",
+  "scope": "../../",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#140F1F",
+  "background_color": "#140F1F",
+  "icons": [
+    {
+      "src": "g-aurora-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "g-aurora-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "g-aurora-mask.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

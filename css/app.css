@@ -4316,3 +4316,15 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .rec-persona:disabled .rec-check { visibility: hidden; }
 .rec-campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--texto-2); }
 .rec-campo textarea { padding: 12px; border: 1px solid var(--borde); border-radius: 12px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 16px; resize: none; }
+
+/* Icono de la app (js/ajustes-icono.js) */
+.icono-app-mini { width: 32px; height: 32px; border-radius: 8px; flex: 0 0 auto; }
+.icono-app { display: flex; flex-direction: column; gap: var(--esp-4); }
+.icono-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--esp-2); }
+.icono-opcion { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 2px solid transparent; border-radius: 16px; background: none; color: var(--texto); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.icono-opcion img { width: 64px; height: 64px; border-radius: 22%; box-shadow: 0 0 0 1px var(--borde); }
+.icono-opcion[aria-pressed="true"] { border-color: var(--acento); background: var(--acento-suave); }
+.icono-pasos { border-radius: 14px; background: var(--superficie); padding: 0 14px; }
+.icono-pasos summary { display: flex; align-items: center; justify-content: space-between; min-height: 48px; font-weight: 700; cursor: pointer; list-style: none; }
+.icono-pasos summary::-webkit-details-marker { display: none; }
+.icono-pasos ol { margin: 0; padding: 0 0 14px 20px; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.4; }

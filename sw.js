@@ -28,13 +28,14 @@ const ESPERA_HTML_MS = 2000;
 // archivos publicados; en local se usa esta.
 const ARCHIVOS = ['./', 'index.html', 'manifest.webmanifest', 'css/tokens.css', 'css/app.css', 'js/app.js', 'js/version.js', 'js/icons.js', 'js/sesion.js', 'js/datos.js', 'js/ui.js', 'js/instalar.js', 'js/acento.js', 'js/navegacion.js', 'js/portadas.js', 'js/notas.js', 'js/config.js', 'js/supabase.js', 'js/codigo.js', 'js/igdb.js', 'js/metricas.js', 'js/hoja.js', 'js/hoja-valorar.js', 'js/ajustes.js', 'js/refrescar.js', 'js/psn.js', 'js/ajustes-psn.js', 'js/pantallas/entrada.js', 'js/pantallas/inicio.js', 'js/pantallas/buscar.js', 'js/pantallas/juego.js', 'js/pantallas/perfil.js', 'js/pantallas/estadisticas.js', 'js/pantallas/rankings.js', 'img/icon-192.png', 'img/icon-512.png', 'img/icon-maskable-512.png', 'img/apple-touch-icon.png']; // @archivos
 
+// Los iconos de instalación (img/iconos/, varios MB) no se guardan por adelantado: solo al usarlos.
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_APP);
     // cache: 'no-cache' pregunta siempre al servidor (se guardan los archivos de ESTA
     // versión), pero lo que el navegador acaba de bajar vuelve como "no ha cambiado" (304)
     // en vez de descargarse entero otra vez.
-    await Promise.all(ARCHIVOS.map(async (url) => {
+    await Promise.all(ARCHIVOS.filter((a) => !a.startsWith('img/iconos/')).map(async (url) => {
       try {
         const r = await fetch(new Request(url, { cache: 'no-cache' }));
         if (r.ok) await cache.put(url, r);

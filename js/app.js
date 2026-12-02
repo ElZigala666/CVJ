@@ -10,6 +10,7 @@ import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
 import * as telon from './cp/telon.js';
 import * as prefsCp from './cp/preferencias.js';
+import { aplicarIcono } from './icono-app.js';
 
 const vista = document.getElementById('vista');
 const barra = document.getElementById('barra');
@@ -352,6 +353,7 @@ function marcarCp(dentro) {
   raiz.toggleAttribute('data-cp', dentro);
   if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); prefsCp.aplicar(); }
   else { prefsCp.quitar(); if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp); }
+  aplicarIcono(); // el de la pestaña: el de CP dentro, el de CVJ fuera
 }
 async function montar(cargar, contexto, conBarra, scroll = 0, retraso = 0) {
   // La pantalla anterior se queda hasta que llega el código de la nueva (la primera vez).
@@ -512,6 +514,7 @@ function iniciarDatos() {
   if (datosIniciados) return;
   datosIniciados = true;
   if (!suscrito) suscrito = !!datos.suscribir(() => {
+    aplicarIcono();
     // Si cambian mis datos (nombre, color, acento) en el servidor, actualizarlos aquí.
     const yo = usuarioActual();
     const fresco = yo && datos.usuario(yo.id);

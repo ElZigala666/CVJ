@@ -6,6 +6,7 @@ import { aviso, esc, pintarHtml } from './ui.js';
 import { modoInstalacion, instalar } from './instalar.js';
 import { usuarioActual } from './sesion.js';
 import * as datos from './datos.js';
+import { elegido as iconoElegido, imagen as imagenIcono, nombre as nombreIcono } from './icono-app.js';
 import { modoTiers, guardarPreferencia } from './preferencias.js';
 import * as metricas from './metricas.js';
 import { VERSION_CORTA } from './version.js';
@@ -72,6 +73,14 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
       <div class="ajustes">
         <div data-ref="foto"></div>
         <div data-ref="apariencia"></div>
+        <section class="ajustes-bloque">
+          <span class="campo-titulo">Icono de la app</span>
+          <button type="button" class="enlace-fila" data-accion="icono-app">
+            <img class="icono-app-mini" src="${imagenIcono(iconoElegido())}" alt="" width="32" height="32">
+            <span class="enlace-fila-texto">${esc(nombreIcono(iconoElegido()))}<small>El de la pestaña y el de instalar</small></span>
+            ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
+          </button>
+        </section>
         <div data-ref="vista-tiers"></div>
         <section class="ajustes-bloque">
           <span class="campo-titulo">Barra de navegación</span>
@@ -232,6 +241,9 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         if (b.dataset.accion === 'apariencia') {
           cerrar(true);
           import('./ajustes-apariencia.js').then((m) => m.abrirApariencia());
+        } else if (b.dataset.accion === 'icono-app') {
+          cerrar(true);
+          setTimeout(() => import('./ajustes-icono.js').then((m) => m.abrirIconoApp()), 220);
         } else if (b.dataset.accion === 'barra-nav') {
           cerrar(true);
           setTimeout(() => import('./ajustes-barra.js').then((m) => m.abrirBarra()), 220);

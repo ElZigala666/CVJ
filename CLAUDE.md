@@ -102,6 +102,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   menú con Mi perfil y Ajustes (que nadie se quede sin acceso).
 - `js/psn.js`, `js/xbox.js`, `js/steam.js`, `js/igdb.js` + `js/ajustes-*.js`,
   `js/cuentas-ui.js`, `js/plataformas-ui.js`: plataformas y Ajustes.
+- `js/icono-app.js`: icono de la app (pestaña, manifest y apple-touch-icon; `usuarios.preferencias.icono`,
+  copia en "cvj.icono" que aplica index.html; dentro de CP la pestaña lleva `cp-64.png`). Variantes en
+  `img/iconos/` (las genera `herramientas/generar-iconos-app.py`; fuera de la caché previa del service
+  worker). `js/ajustes-icono.js`: elegirlo y pasos para cambiarlo si ya está instalada.
 - `js/apariencia.js`: fondos (cada uno ya es claro u oscuro; no hay ajuste de tema),
   modo automático día/noche, imagen propia medida (velo y sombra si hace falta) y acento:
   todo se resuelve en variables CSS inline en `<html>`.

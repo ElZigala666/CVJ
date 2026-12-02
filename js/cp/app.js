@@ -5,6 +5,8 @@
 //   #cp                    Cartelera
 //   #cp/buscar             Buscar (el "+" de la barra); #cp/valorar: buscar para valorar
 //   #cp/pelicula/{tmdb}    Ficha de película;  #cp/serie/{tmdb}  ficha de serie
+//   #cp/descubrir          Descubrir;  #cp/fila/{clave}  una de sus filas, entera;  #cp/aldia  Ponerse al día
+//   #cp/biblioteca[/{estado}]  #cp/tiers  #cp/afinidad  #cp/recomendaciones  #cp/actividad  #cp/deseado
 //   #cp/sagas              Sagas que sigo
 //   #cp/soyese             Soy ese (personajes y pactos)
 //   #cp/avisos             Avisos de CP
@@ -27,22 +29,29 @@ import * as perfil from './pantallas/perfil.js';
 import * as aldia from './pantallas/aldia.js';
 import * as soyese from './pantallas/soyese.js';
 import * as sagas from './pantallas/sagas.js';
+import * as descubrir from './pantallas/descubrir.js';
+import * as secciones from './pantallas/secciones.js';
+import { pendientes } from '../recomendar.js';
+import { volver } from '../navegacion.js';
 
-const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil, aldia, soyese, sagas };
-const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día', soyese: 'Soy ese', sagas: 'Sagas que sigo' };
+const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil, aldia, soyese, sagas, descubrir, biblioteca: secciones, tiers: secciones, afinidad: secciones, recomendaciones: secciones, actividad: secciones, deseado: secciones, fila: secciones };
+const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día', soyese: 'Soy ese', sagas: 'Sagas que sigo', descubrir: 'Descubrir', biblioteca: 'Biblioteca', tiers: 'Tier list', afinidad: 'Afinidad', recomendaciones: 'Recomendaciones', actividad: 'Actividad', deseado: 'Lo más deseado', fila: 'Descubrir' };
+// Las que cuelgan de una pestaña: se marca esa si no están en la barra.
+const RAIZ = { aldia: 'descubrir', fila: 'descubrir', actividad: 'cartelera', deseado: 'cartelera', tiers: 'perfil', sagas: 'perfil', soyese: 'perfil', afinidad: 'perfil', recomendaciones: 'perfil' };
+// De antes, cuando iban dentro de Mi sala.
+const VIEJAS = { biblioteca: 'biblioteca', tiers: 'tiers', quiero: 'biblioteca/quiero', viendo: 'biblioteca/viendo', favoritas: 'biblioteca/favoritas', afinidad: 'afinidad' };
 
 let ultimoRefresco = 0;
 
 /** La pestaña activa (de la barra de CP) según la ruta. */
 function activaDe(sub, params, todas = false) {
   const yo = usuarioActual()?.id;
+  const esta = (id) => (todas ? !!cfgBarra.opcion(id) : cfgBarra.config().pestanas.includes(id));
   if (sub === '' || sub === 'cartelera') return 'cartelera';
-  if (sub === 'perfil') {
-    if (params[1] && params[1] !== yo) return '';
-    // #cp/perfil/{yo}/tiers|quiero|viendo: su pestaña si está en la barra; si no, Mi sala.
-    return params[2] && (todas ? cfgBarra.opcion(params[2]) : cfgBarra.config().pestanas.includes(params[2])) ? params[2] : 'perfil';
-  }
-  return sub;
+  if (sub === 'perfil') return params[1] && params[1] !== yo ? '' : 'perfil';
+  if (sub === 'biblioteca') return params[1] && !todas && esta(params[1]) ? params[1] : 'biblioteca';
+  if (todas && RAIZ[sub] && RAIZ[sub] !== 'perfil') return RAIZ[sub];
+  return esta(sub) ? sub : RAIZ[sub] ?? sub;
 }
 
 const contador = (n) => (n ? `<b class="cp-contador">${n > 99 ? '99+' : n}</b>` : '');
@@ -62,22 +71,24 @@ function barra(activa) {
     + `<span class="cp-barra-lado${densa}">${celdas.slice(centro).join('')}</span>`;
 }
 
-/** En escritorio, la barra lateral de CP: las mismas pestañas, en el mismo orden. */
+/** En escritorio, la barra lateral de CP (cp-diseno-v2, 16). */
 function lateral(activa) {
   const n = datos.avisosSinLeer();
-  // Primero las de la barra del móvil, en su orden; después, todas las demás secciones.
-  const suyas = cfgBarra.config().pestanas;
-  const ids = [...suyas, ...cfgBarra.OPCIONES.map((o) => o.id).filter((x) => !suyas.includes(x))];
+  const recs = pendientes('cp', usuarioActual()?.id).length;
+  const fila = (id, t, clase = '', cuenta = 0) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${clase}${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${clase ? '' : icono(o.icono, { tam: 20, color: 'currentColor' })}<span>${t}</span>${contador(cuenta)}</a>`; };
   return `
-    <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('atras', { tam: 16, color: 'currentColor' })}${icono('logo', { tam: 16, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
-    <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('md')}</a>
-    <a class="cp-lateral-valorar" href="#cp/buscar">${icono('buscar', { tam: 18, color: 'currentColor' })}<span>Buscar</span></a>
+    <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('logo', { tam: 18, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
+    <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('sm')}</a>
     <nav class="cp-lateral-nav" aria-label="CP">
-      ${ids.map((id) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}">${icono(o.icono, { tam: 22, color: 'currentColor' })}<span>${o.texto}</span></a>`; }).join('')}
-      <a class="cp-lateral-tab${activa === 'soyese' ? ' activa' : ''}" href="#cp/soyese">${icono('pacto', { tam: 22, color: 'currentColor' })}<span>Soy ese</span></a>
-      <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos">${icono('campana', { tam: 22, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
-      <button type="button" class="cp-lateral-tab" data-abrir-ajustes="ajustes-cp">${icono('ajustes', { tam: 22, color: 'currentColor' })}<span>Ajustes de CP</span></button>
+      ${fila('cartelera', 'Cartelera')}${fila('descubrir', 'Descubrir')}${fila('biblioteca', 'Biblioteca')}${fila('perfil', 'Mi sala')}
+      ${fila('tiers', 'Tier list', ' sub')}${fila('sagas', 'Sagas', ' sub')}${fila('soyese', 'Soy ese', ' sub')}${fila('afinidad', 'Afinidad', ' sub')}${fila('recomendaciones', 'Recomendaciones', ' sub', recs)}
     </nav>
+    <nav class="cp-lateral-nav pie" aria-label="Más">
+      <a class="cp-lateral-tab${activa === 'buscar' ? ' activa' : ''}" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
+      <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos">${icono('campana', { tam: 20, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
+      <button type="button" class="cp-lateral-tab" data-abrir-ajustes="ajustes-cp">${icono('ajustes', { tam: 20, color: 'currentColor' })}<span>Ajustes de CP</span></button>
+    </nav>
+    <a class="cp-lateral-valorar" href="#cp/valorar">Valorar</a>
     <p class="cp-lateral-tmdb"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">Datos de TMDB</a></p>`;
 }
 
@@ -91,12 +102,18 @@ export function render(el, { params = [] } = {}) {
     history.replaceState(history.state, '', cfgBarra.ruta(ini));
     params = cfgBarra.ruta(ini).replace(/^#cp\/?/, '').split('/');
   }
+  // Enlaces de antes (#cp/perfil/{yo}/tiers…): a su pantalla.
+  const mia = params[0] === 'perfil' && (VIEJAS[params[1]] ?? (params[1] === yo?.id ? VIEJAS[params[2]] : null));
+  if (mia) {
+    history.replaceState(history.state, '', `#cp/${mia}`);
+    params = mia.split('/');
+  }
   const sub = PANTALLAS[params[0] ?? ''] ? (params[0] ?? '') : '';
   const pantalla = PANTALLAS[sub];
   const activa = activaDe(sub, params);
   el.classList.add('cp-pantalla');
   el.innerHTML = `
-    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia${cfgBarra.config().pestanas.includes('aldia') ? '' : ' sin-barra-cp'}` : sub === 'perfil' && params[1] && params[1] !== yo?.id && params[1] !== 'tiers' ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
+    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia sin-barra-cp` : sub === 'perfil' && params[1] && params[1] !== yo?.id ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
       <aside class="cp-lateral" data-ref="lateral">${lateral(activaDe(sub, params, true))}</aside>
       <div class="cp-contenido" data-ref="contenido"></div>
       <nav class="cp-barra" data-ref="barra" aria-label="CP">${barra(activa)}</nav>
@@ -130,6 +147,7 @@ export function render(el, { params = [] } = {}) {
   tutorialPrimeraVez('cp'); // la bienvenida, una vez por usuario
   prepararSeleccion();
   const contenido = el.querySelector('[data-ref="contenido"]');
+  contenido.addEventListener('click', (e) => { if (e.target.closest('[data-cp-volver]')) volver(RAIZ[sub] ? cfgBarra.ruta(RAIZ[sub]) : '#cp'); });
   const limpiarPantalla = pantalla.render(contenido, { sub, params, yo });
   // Contador de avisos de la barra (también tras pintar: la pantalla puede marcarlos al entrar).
   const pintarBarras = () => {

@@ -7,7 +7,7 @@ import { pintarHtml } from '../../ui.js';
 import { formatearNota, notaALetra } from '../../notas.js';
 import { reaccion } from '../../social.js';
 import * as datos from '../datos.js';
-import { cabecera } from '../piezas.js';
+import { cabeceraDentro } from '../piezas.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
 import { resultado } from '../../avisos.js';
@@ -102,10 +102,9 @@ export function render(el) {
     }
     const sinLeer = todos.some((a) => !a.leida);
     pintarHtml(el, `
-      ${cabecera()}
+      ${cabeceraDentro('Avisos')}
       <div class="cp-avisos">
         <div class="cp-avisos-cab">
-          <h1>Avisos</h1>
           ${sinLeer ? '<button type="button" class="cp-boton-dorado" data-cp-marcar>Marcar todo como leído</button>' : ''}
         </div>
         <div class="cp-filtros" role="tablist" aria-label="Avisos">

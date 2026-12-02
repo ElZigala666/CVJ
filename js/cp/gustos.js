@@ -70,8 +70,9 @@ export function delGrupo(uid, tipo) {
   for (const v of deOtros(uid)) {
     const m = datos.medio(v.medio_id);
     if (m?.tipo !== tipo) continue;
-    const x = por.get(m.id) ?? { m, v, n: 0 };
+    const x = por.get(m.id) ?? { m, v, n: 0, notas: [] };
     x.n += 1;
+    if (v.nota != null) x.notas.push(Number(v.nota));
     if (Number(v.nota ?? -1) > Number(x.v.nota ?? -1)) x.v = v;
     por.set(m.id, x);
   }

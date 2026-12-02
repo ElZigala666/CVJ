@@ -8,7 +8,7 @@ import * as cvj from '../../datos.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
 import * as prefs from '../preferencias.js';
-import { cabecera } from '../piezas.js';
+import { cabeceraDentro, pestanasSala } from '../piezas.js';
 import { tutorialPrimeraVez, enlaceTutorial } from '../../tutorial.js';
 import { marcas } from '../marcar.js';
 import { esc, poster, rutaMedio, tituloSeccion, visto } from '../ui.js';
@@ -31,9 +31,25 @@ export function seguir(id, quiero) {
   prefs.guardar({ sagas: quiero ? { si: [...sin(si), id], no: sin(no) } : { si: sin(si), no: [...sin(no), id] } }, aviso);
 }
 
-export function render(el) {
-  const yo = usuarioActual();
+/** Una saga con lo que llevo: { id, g, partes, ultima, siguiente, vistas, proxima } o null. */
+function datosDe(id, uid = usuarioActual()?.id) {
   const hoy = new Date().toISOString().slice(0, 10);
+  const g = datos.saga(id);
+  if (!g || g.partes.length < 2) return null;
+  const partes = g.partes.map((p) => {
+    // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
+    if (!datos.medio(p.id)) datos.recordarMedio({ ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true });
+    const v = datos.miValoracion(uid, p.id);
+    return { p, m: datos.medio(p.id), v, vista: !!visto(v), fuera: !p.fecha || p.fecha > hoy };
+  });
+  const ultima = partes.reduce((x, { v, vista }) => (vista && String(v.estado_en) > x ? String(v.estado_en) : x), '');
+  const siguiente = partes.find((x) => !x.vista && !x.fuera) ?? null;
+  return { id, g, partes, ultima, siguiente, vistas: partes.filter((x) => x.vista).length, proxima: partes.find((x) => x.fuera) ?? null };
+}
+/** Las sagas que sigo con algo por ver, la última tocada primero (Cartelera y Mi sala). */
+export const tocan = () => seguidas().map((id) => datosDe(id)).filter((s) => s?.siguiente && s.vistas).sort((a, b) => b.ultima.localeCompare(a.ultima));
+
+export function render(el) {
   const pedidas = new Set();
   let fallos = 0;
   let vivo = true;
@@ -50,20 +66,6 @@ export function render(el) {
       const m = datos.medio(v.medio_id);
       if (m?.tipo === 'pelicula' && !m.saga) pedir(m.id, () => tmdb.ficha(m.id));
     }
-  };
-
-  const datosDe = (id) => {
-    const g = datos.saga(id);
-    if (!g || g.partes.length < 2) return null;
-    const partes = g.partes.map((p) => {
-      // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
-      if (!datos.medio(p.id)) datos.recordarMedio({ ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true });
-      const v = datos.miValoracion(yo.id, p.id);
-      return { p, m: datos.medio(p.id), v, vista: !!visto(v), fuera: !p.fecha || p.fecha > hoy };
-    });
-    const ultima = partes.reduce((x, { v, vista }) => (vista && String(v.estado_en) > x ? String(v.estado_en) : x), '');
-    const siguiente = partes.find((x) => !x.vista && !x.fuera) ?? null;
-    return { id, g, partes, ultima, siguiente, vistas: partes.filter((x) => x.vista).length, proxima: partes.find((x) => x.fuera) ?? null };
   };
 
   const tarjeta = (s) => `
@@ -84,7 +86,7 @@ export function render(el) {
 
   function pintar() {
     const ids = seguidas();
-    const lista = ids.map(datosDe).filter(Boolean).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.g.nombre.localeCompare(b.g.nombre, 'es'));
+    const lista = ids.map((id) => datosDe(id)).filter(Boolean).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.g.nombre.localeCompare(b.g.nombre, 'es'));
     const esperando = ids.some((id) => !datos.saga(id)) && !fallos;
     const grupos = [
       ['Por terminar', lista.filter((s) => s.siguiente)],
@@ -95,9 +97,9 @@ export function render(el) {
       : esperando ? 'Buscando tus sagas…'
       : 'Aquí salen las sagas de las películas que has visto. También puedes seguir una desde la ficha de cualquiera de sus películas.';
     conservarScroll(el, () => pintarHtml(el, `
-      ${cabecera()}
+      ${cabeceraDentro('Sagas que sigo', 'Mi sala')}
+      ${pestanasSala('sagas')}
       <div class="cp-sagas">
-        <h1>Sagas que sigo</h1>
         ${enlaceTutorial('sagas')}
         ${fallos ? '<p class="cp-error">No se han podido cargar todas. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
         ${grupos.map(([t, l]) => `<section class="cp-seccion" data-k="${esc(t)}">${tituloSeccion(t, { extra: String(l.length) })}${l.map(tarjeta).join('')}</section>`).join('') || `<p class="cp-pista">${nada}</p>`}

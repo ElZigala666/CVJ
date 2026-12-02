@@ -9,7 +9,7 @@ import { activarDeslizar } from '../../galeria.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
-import { botonCvj, entrada } from '../piezas.js';
+import { botonHex, entrada } from '../piezas.js';
 import { esc, poster, chipTipo, metaMedio, tituloSeccion, ESTADOS, estadosDe, visto, idDeRuta, nombres } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
 import '../recomendaciones.js';
@@ -48,7 +48,7 @@ export function render(el, { sub, params, yo }) {
     const m = datos.medio(id);
     if (!m) {
       el.innerHTML = `
-        <div class="cp-ficha-barra">${botonAtras()}${botonCvj('flotante')}</div>
+        <div class="cp-ficha-barra">${botonAtras()}${botonHex()}</div>
         <div class="cp-vacio">${error ? `<p>${esc(error)}</p>${error === 'No existe' ? '' : '<button type="button" class="cp-boton-acento" data-cp-reintentar>Reintentar</button>'}` : '<p class="cp-cargando">Cargando…</p>'}</div>`;
       if (!pidiendo && !error) pedir();
       return;
@@ -66,7 +66,7 @@ export function render(el, { sub, params, yo }) {
     pintarHtml(el, `
       <div class="cp-ficha${serie ? ' es-serie' : ''}">
         <div class="cp-ficha-fondo" aria-hidden="true">${fondo ? `<img src="${esc(fondo)}" alt="" decoding="async" onload="this.classList.add('ok')">` : ''}</div>
-        <div class="cp-ficha-barra">${botonAtras()}<a class="cp-ficha-logo" href="#cp" aria-label="CP, cartelera">${'<span class="cp-marquesina cp-marquesina-sm" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span>'}</a>${botonCvj('flotante')}</div>
+        <div class="cp-ficha-barra">${botonAtras()}<a class="cp-ficha-logo" href="#cp" aria-label="CP, cartelera">${'<span class="cp-marquesina cp-marquesina-sm" aria-hidden="true"><i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i><b>CP</b></span>'}</a>${botonHex()}</div>
         <div class="cp-ficha-cuerpo">
           <div class="cp-ficha-principal">
             <section class="cp-ficha-cab">

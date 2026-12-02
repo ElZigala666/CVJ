@@ -119,11 +119,10 @@ function copiaDe(p) {
 const enCp = () => montada?.ruta === 'cp';
 function pestanaCp(params) {
   const p = (params ?? []).filter(Boolean);
-  const yo = usuarioActual()?.id;
   if (!p.length) return 'cartelera';
-  if (p[0] !== 'perfil') return p.length === 1 ? p[0] : '';
-  if (p.length > 1 && p[1] !== yo) return '';
-  return p[2] ?? 'perfil';
+  if (p[0] === 'biblioteca' && p[1]) return p[1];
+  if (p[0] === 'perfil' && p[1]) return p.length === 2 && p[1] === usuarioActual()?.id ? 'perfil' : '';
+  return p.length === 1 ? p[0] : '';
 }
 const fotosCp = new Map();
 function fotoCp() {

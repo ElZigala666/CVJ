@@ -22,7 +22,7 @@ function html() {
   const accCvj = cvj.usuario(yo.id)?.acento || '#7C3AED';
   const m = p.cabecera.medio ? datos.medio(p.cabecera.medio) : null;
   const b = cfgBarra.config();
-  const visibles = p.cartelera;
+  const visibles = p.secciones;
   const ocultas = prefs.SECCIONES.filter((x) => !visibles.includes(x.id));
   return `
     <section class="ajustes-bloque">
@@ -61,20 +61,21 @@ function html() {
         ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
       </button>
     </section>
+    ${[['Cartelera', p.cartelera, false], ['Descubrir', p.descubrir, true]].map(([t, lista, d]) => `
     <section class="ajustes-bloque">
-      <span class="campo-titulo">Cartelera</span>
-      <p class="ajustes-nota">Qué secciones salen y en qué orden, también las de «Descubrir».</p>
+      <span class="campo-titulo">${t}</span>
+      <p class="ajustes-nota">Qué secciones salen y en qué orden.</p>
       <ol class="ajb-lista">
-        ${visibles.map((id, i) => `
+        ${lista.map((id, i) => `
           <li class="ajb-fila" data-id="${id}">
             <span>${esc(prefs.SECCIONES.find((x) => x.id === id).nombre)}</span>
-            <button type="button" class="ajb-mini" data-cpa-subir="${i}" aria-label="Subir"${i === 0 ? ' disabled' : ''}>↑</button>
-            <button type="button" class="ajb-mini" data-cpa-bajar="${i}" aria-label="Bajar"${i === visibles.length - 1 ? ' disabled' : ''}>↓</button>
-            <button type="button" class="ajb-quitar" data-cpa-quitar="${id}" aria-label="Quitar"${visibles.length <= 1 ? ' disabled' : ''}>${icono('cerrar', { tam: 16, color: 'currentColor' })}</button>
+            <button type="button" class="ajb-mini" data-cpa-subir="${id}" aria-label="Subir"${i === 0 ? ' disabled' : ''}>↑</button>
+            <button type="button" class="ajb-mini" data-cpa-bajar="${id}" aria-label="Bajar"${i === lista.length - 1 ? ' disabled' : ''}>↓</button>
+            <button type="button" class="ajb-quitar" data-cpa-quitar="${id}" aria-label="Quitar"${lista.length <= 1 ? ' disabled' : ''}>${icono('cerrar', { tam: 16, color: 'currentColor' })}</button>
           </li>`).join('')}
       </ol>
-      ${ocultas.length ? `<div class="ajb-anadir">${ocultas.map((x) => `<button type="button" class="ajb-chip" data-cpa-poner="${x.id}">${icono('mas', { tam: 14, color: 'currentColor' })}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''}
-    </section>
+      ${(() => { const o = ocultas.filter((x) => prefs.esDescubrir(x.id) === d); return o.length ? `<div class="ajb-anadir">${o.map((x) => `<button type="button" class="ajb-chip" data-cpa-poner="${x.id}">${icono('mas', { tam: 14, color: 'currentColor' })}<span>${esc(x.nombre)}</span></button>`).join('')}</div>` : ''; })()}
+    </section>`).join('')}
     <section class="ajustes-bloque">
       <span class="campo-titulo">Ponerse al día</span>
       <button type="button" class="enlace-fila" data-cpa-descartadas${datos.descartadas().length ? '' : ' disabled'}>
@@ -155,11 +156,14 @@ export function abrirAjustesCp() {
         const imp = t.closest('[data-cpa-importar]');
         if (imp) { cerrar(true); import('./importar.js').then((m) => m.abrirImportar(imp.dataset.cpaImportar)); return; }
         if (t.closest('[data-cpa-barra]')) { cerrar(true); setTimeout(() => import('../ajustes-barra.js').then((m) => m.abrirBarra(cfgBarra)), 220); return; }
-        const sec = [...p.cartelera];
+        const sec = [...p.secciones];
         const sub = t.closest('[data-cpa-subir], [data-cpa-bajar]');
         if (sub && !sub.disabled) {
-          const i = Number(sub.dataset.cpaSubir ?? sub.dataset.cpaBajar);
-          const j = sub.dataset.cpaSubir != null ? i - 1 : i + 1;
+          const id = sub.dataset.cpaSubir ?? sub.dataset.cpaBajar;
+          const suyas = sec.filter((x) => prefs.esDescubrir(x) === prefs.esDescubrir(id));
+          const otra = suyas[suyas.indexOf(id) + (sub.dataset.cpaSubir != null ? -1 : 1)];
+          const i = sec.indexOf(id);
+          const j = sec.indexOf(otra);
           [sec[i], sec[j]] = [sec[j], sec[i]];
           prefs.guardar({ cartelera: sec }, aviso);
           return;

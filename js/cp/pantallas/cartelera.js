@@ -1,218 +1,162 @@
-// Cartelera (Inicio de CP, cp-diseno 03 y 10). Secciones (orden y cuáles, en Ajustes de CP):
-//   ahora   "Ahora en el grupo": lo último visto, siempre al día (entradas troqueladas, "Ver más")
-//   mejores "Mejor valoradas" por el grupo (con 2 notas o más; si casi no hay, con 1)
-//   vistas  "Más vistas" en el grupo
-//   quiero  "Las que más queremos ver" (avatares y cuántos quieren)
-//   d_…     "Descubrir": filas de TMDB (js/cp/descubrir.js), con más al bajar
-//   juntos  "Quieren ver lo mismo que tú": quién tiene en Quiero ver lo mismo que yo
-// En escritorio: la marquesina de la sala arriba y las secciones a lo ancho.
+// Cartelera (raíz de CP, cp-diseno-v2 01 y 16): lo del grupo. Secciones (orden y cuáles, en Ajustes de CP):
+//   ahora  "Lo último del grupo": una grande y las filas siguientes (js/cp/actividad.js)
+//   parati "Para ti": Ponerse al día y lo que toca en mis sagas (en escritorio, también recomendaciones)
+//   quiero "Lo más deseado" · mejores "Top del grupo" (mejor valoradas o más vistas)
+//   juntos quién quiere ver lo mismo que yo (solo si hay) · fuera "Fuera del grupo" (tendencias de TMDB)
+// En escritorio, "Para ti", "juntos" y "Top del grupo" van en la columna de la derecha.
 import { icono } from '../../icons.js';
-import { pintarHtml, avatar, chipLetra, conservarScroll } from '../../ui.js';
-import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
+import { pintarHtml, avatar, conservarScroll } from '../../ui.js';
+import { formatearNota, notaALetra } from '../../notas.js';
 import * as datos from '../datos.js';
 import * as cvj from '../../datos.js';
 import * as prefs from '../preferencias.js';
-import { cabecera, entrada, tarjetaQuiero } from '../piezas.js';
-import { rutaPerfil, tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
-import { marcas } from '../marcar.js';
+import { cabecera, tarjetaQuiero, lineaTmdb } from '../piezas.js';
+import { rutaPerfil, tituloSeccion, marquesina, esc, poster, rutaMedio } from '../ui.js';
+import { activas, queremosVer, mejores, masVistas, juntos, porRevisar } from '../grupo.js';
+import { filas, htmlFilaActividad, destacada, htmlDestacada } from '../actividad.js';
 import '../recomendaciones.js';
-import * as soyese from '../../soyese.js';
+import { pendientes } from '../../recomendar.js';
 import * as desc from '../descubrir.js';
-import { htmlMejorRecomendador } from '../../recomendar.js';
+import { tocan } from './sagas.js';
+import { urlFondo } from '../tmdb.js';
 
-const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
-let cuantas = 0; // "Ver más" de Ahora en el grupo (las de más), mientras la app está abierta
+let top = 'mejores';
+const ancha = () => !!window.matchMedia?.('(min-width: 1024px)').matches;
+const DE_LADO = ['parati', 'juntos', 'mejores'];
+const mas = (ruta, t) => `<a class="cp-mas" href="${ruta}">${t} ›</a>`;
 
-const activas = () => datos.todas().filter((v) => datos.medio(v.medio_id) && datos.cpActivo(v.usuario_id));
-
-/** Lo último visto (o dejado) por el grupo, lo más reciente primero. */
-export function ultimas() {
-  return activas().filter(visto).sort((a, b) => String(b.estado_en).localeCompare(String(a.estado_en)));
-}
-
-function porMedio(filtro) {
-  const por = new Map();
-  for (const v of activas()) {
-    if (!filtro(v)) continue;
-    if (!por.has(v.medio_id)) por.set(v.medio_id, []);
-    por.get(v.medio_id).push(v);
-  }
-  return por;
-}
-const ultimaDe = (vs) => vs.reduce((m, v) => (String(v.estado_en) > m ? String(v.estado_en) : m), '');
-
-/** Lo que más queremos ver: [{ medio, quienes }], de más a menos. */
-export function queremosVer(n = 12) {
-  return [...porMedio((v) => v.estado === 'quiero').entries()].map(([id, vs]) => ({
-    medio: datos.medio(id),
-    quienes: vs.sort((a, b) => String(a.estado_en).localeCompare(String(b.estado_en))).map((v) => datos.usuario(v.usuario_id)).filter(Boolean),
-    ultima: ultimaDe(vs),
-  })).sort((a, b) => b.quienes.length - a.quienes.length || b.ultima.localeCompare(a.ultima)).slice(0, n);
-}
-
-/** Mejor valoradas: media del grupo (2 notas o más; si hay muy pocas así, desde 1). */
-function mejores(n = 15) {
-  const lista = [...porMedio((v) => visto(v) && v.nota != null).entries()].map(([id, vs]) => ({ medio: datos.medio(id), g: mediaGrupo(vs), ultima: ultimaDe(vs) }));
-  const dos = lista.filter((x) => x.g.votos >= 2);
-  return (dos.length >= 4 ? dos : lista).sort((a, b) => b.g.media - a.g.media || b.g.votos - a.g.votos || b.ultima.localeCompare(a.ultima)).slice(0, n);
-}
-
-/** Más vistas: cuántos del grupo la han visto (o la están viendo). */
-function masVistas(n = 15) {
-  return [...porMedio(visto).entries()].map(([id, vs]) => ({ medio: datos.medio(id), quienes: vs.map((v) => datos.usuario(v.usuario_id)).filter(Boolean), g: mediaGrupo(vs), ultima: ultimaDe(vs) }))
-    .sort((a, b) => b.quienes.length - a.quienes.length || (b.g.media ?? 0) - (a.g.media ?? 0) || b.ultima.localeCompare(a.ultima)).slice(0, n);
-}
-
-/** Quién quiere ver lo mismo que yo: [{ usuario, medios }], de más a menos en común. */
-function juntos(yoId) {
-  const mias = new Set(datos.valoracionesDeUsuario(yoId).filter((v) => v.estado === 'quiero').map((v) => v.medio_id));
-  if (!mias.size) return { mias: 0, lista: [] };
-  const lista = datos.activos().filter((u) => u.id !== yoId).map((u) => ({
-    usuario: u,
-    medios: datos.valoracionesDeUsuario(u.id).filter((v) => v.estado === 'quiero' && mias.has(v.medio_id)).map((v) => datos.medio(v.medio_id)).filter(Boolean),
-  })).filter((x) => x.medios.length).sort((a, b) => b.medios.length - a.medios.length || a.usuario.nombre.localeCompare(b.usuario.nombre, 'es'));
-  return { mias: mias.size, lista };
-}
-
-// ---------------------------------------------------------------------------
-// Piezas de cada sección
-// ---------------------------------------------------------------------------
-const cartel = (m, pie, { clave, extra = '' } = {}) => `
-  <a class="cp-quiero cp-cartel" href="${rutaMedio(m)}" data-k="${esc(clave)}-${esc(m.id)}" data-sel="${esc(m.id)}">
-    ${poster(m, { ancho: 128, clase: 'cp-poster-quiero', franja: true })}
-    ${marcas(m, { clase: 'en-poster' })}
-    ${extra}
-    <span class="cp-quiero-pie">${pie}</span>
-  </a>`;
-
-function seccion(id, yoId) {
-  if (id === 'ahora') {
-    const lista = ultimas();
-    if (!lista.length) return '';
-    const ver = lista.slice(0, paso() + cuantas);
-    // Con los pactos de "Soy ese" de esos días (o los dos últimos), por fecha.
-    const hasta = ver.length ? String(ver[ver.length - 1].estado_en) : '';
-    const mezcla = [...ver.map((v) => ({ f: String(v.estado_en), h: entrada(v, { yoId }) })),
-      ...soyese.eventosActividad('cp').filter((x) => x.fecha >= hasta).map((x) => ({ f: x.fecha, h: soyese.filaActividad(x) }))]
-      .sort((a, b) => b.f.localeCompare(a.f));
-    return `
-      <section class="cp-seccion cp-ahora" data-k="s-ahora">
-        ${tituloSeccion('Ahora en el grupo')}
-        <div class="cp-entradas" data-lista>${mezcla.map((x) => x.h).join('')}</div>
-        ${lista.length > ver.length ? `<button type="button" class="cp-ver-mas" data-cp-mas>Ver más<small>${lista.length - ver.length} más</small></button>` : ''}
-      </section>`;
-  }
-  if (id === 'mejores') {
-    const lista = mejores();
-    if (!lista.length) return '';
-    return `
-      <section class="cp-seccion cp-fila-carteles" data-k="s-mejores">
-        ${tituloSeccion('Mejor valoradas', { icono: 'favorita' })}
-        <div class="cp-carrusel" data-scroll="cp-mejores" data-lista>${lista.map((x, i) => cartel(x.medio,
-          `<b class="cp-cartel-nota">${formatearNota(x.g.media)}</b>${chipLetra(notaALetra(x.g.media), 'md2')}<small>${x.g.votos} ${x.g.votos === 1 ? 'nota' : 'notas'}</small>`,
-          { clave: 'mv', extra: `<span class="cp-puesto">${i + 1}</span>` })).join('')}</div>
-      </section>`;
-  }
-  if (id === 'vistas') {
-    const lista = masVistas();
-    if (!lista.length) return '';
-    return `
-      <section class="cp-seccion cp-fila-carteles" data-k="s-vistas">
-        ${tituloSeccion('Más vistas', { icono: 'vista' })}
-        <div class="cp-carrusel" data-scroll="cp-vistas" data-lista>${lista.map((x) => cartel(x.medio,
-          `${icono('vista', { tam: 16, color: 'var(--cp-texto-2)' })}<small>${x.quienes.length} ${x.quienes.length === 1 ? 'la ha visto' : 'la han visto'}</small>`, { clave: 'mt' })).join('')}</div>
-      </section>`;
-  }
-  if (id === 'quiero') {
-    const lista = queremosVer();
-    if (!lista.length) return '';
-    return `
-      <section class="cp-seccion cp-fila-carteles cp-queremos" data-k="s-quiero">
-        ${tituloSeccion('Las que más queremos ver', { icono: 'quiero' })}
-        <div class="cp-carrusel" data-scroll="cp-quiero" data-lista>${lista.map((x) => tarjetaQuiero(x)).join('')}</div>
-      </section>`;
-  }
-  if (id === 'juntos') {
-    const j = juntos(yoId);
-    return `
-      <section class="cp-seccion cp-juntos" data-k="s-juntos">
-        ${tituloSeccion('Quieren ver lo mismo que tú', { icono: 'perfil' })}
-        ${!j.mias ? '<p class="cp-pista">Guarda algo con «Quiero verla» y aquí saldrá quién quiere verlo también, para verlo juntos.</p>'
-          : !j.lista.length ? '<p class="cp-pista">Nadie más tiene en Quiero ver lo mismo que tú. Todavía.</p>'
-          : `<div class="cp-juntos-lista" data-scroll="cp-juntos">${j.lista.map((x) => `
-            <a class="cp-juntos-tarjeta" href="#cp/perfil/${esc(x.usuario.id)}" data-k="j-${esc(x.usuario.id)}">
-              <span class="cp-juntos-quien">${avatar(x.usuario, 40)}<span><strong>${esc(x.usuario.nombre)}</strong><small>${x.medios.length} en común</small></span></span>
-              <span class="cp-juntos-posters">${x.medios.slice(0, 4).map((m) => poster(m, { ancho: 48, clase: 'cp-poster-juntos' })).join('')}${x.medios.length > 4 ? `<b>+${x.medios.length - 4}</b>` : ''}</span>
-            </a>`).join('')}</div>`}
-      </section>`;
-  }
-  return '';
-}
-
-/** Quien tiene CP activado (yo el primero): tocar uno abre su sala. */
+/** Quien tiene CP activado (yo el primero), con un aro si ha hecho algo hoy. Tocar = su sala. */
 function gente(yoId) {
+  const hoy = new Set(activas().filter((v) => Date.now() - new Date(v.estado_en).getTime() < 86400000).map((v) => v.usuario_id));
   const lista = [...datos.activos()].sort((a, b) => (a.id === yoId ? -1 : b.id === yoId ? 1 : a.nombre.localeCompare(b.nombre, 'es')));
   if (lista.length < 2) return '';
   return `
-    <section class="el-grupo cp-gente" aria-label="Quién está en CP" data-k="gente">
-      <div class="el-grupo-fila" data-scroll="cp-gente">
-        ${lista.map((u) => `<a class="el-grupo-persona" href="${rutaPerfil(u.id, yoId)}" data-k="g-${esc(u.id)}">${avatar(u, 52)}<span>${u.id === yoId ? 'Tú' : esc(u.nombre)}</span></a>`).join('')}
-        ${soyese.acceso('cp')}
+    <nav class="cp-gente-v2" aria-label="Quién está en CP" data-k="gente" data-scroll="cp-gente">
+      ${lista.map((u) => `<a class="${hoy.has(u.id) && u.id !== yoId ? 'nuevo' : ''}" href="${rutaPerfil(u.id, yoId)}" data-k="g-${esc(u.id)}">${avatar(u, 52)}<span>${u.id === yoId ? 'Tú' : esc(u.nombre)}</span></a>`).join('')}
+    </nav>`;
+}
+
+function paraTi(yoId) {
+  const pend = porRevisar(yoId);
+  const sagas = tocan();
+  const recs = pendientes('cp', yoId);
+  return `
+    <section class="cp-seccion cp-parati" data-k="s-parati">
+      ${tituloSeccion('Para ti')}
+      <div class="cp-parati-fila">
+        <a class="cp-tarjeta cp-pt-aldia" href="#cp/aldia">
+          ${pend.slice(0, 2).map((m, i) => `<i class="p${i}" aria-hidden="true">${poster(m, { ancho: 44 })}</i>`).join('')}
+          <strong>Ponerse al día</strong><small>${pend.length ? `${pend.length} por revisar` : 'Marca lo que ya has visto'}</small>
+        </a>
+        ${sagas.length ? `
+          <a class="cp-tarjeta cp-pt-saga" href="${sagas.length > 1 ? '#cp/sagas' : rutaMedio(sagas[0].siguiente.m)}">
+            <em>Te toca en tus sagas</em>
+            <span>${poster(sagas[0].siguiente.m, { ancho: 40 })}<strong>${esc(sagas[0].siguiente.p.titulo)}</strong></span>
+            <small>${sagas.length > 1 ? `y ${sagas.length - 1} ${sagas.length === 2 ? 'saga' : 'sagas'} más` : esc(sagas[0].g.nombre)}</small>
+          </a>` : ''}
+        ${recs.length ? `
+          <a class="cp-tarjeta cp-pt-rec" href="#cp/recomendaciones">
+            ${poster(datos.medio(recs[0].medio_id), { ancho: 40 })}
+            <span><em>${recs.length} ${recs.length === 1 ? 'recomendación' : 'recomendaciones'}</em><strong>${esc(datos.usuario(recs[0].de)?.nombre ?? '')}: ${esc(datos.medio(recs[0].medio_id)?.titulo ?? '')}</strong></span>
+          </a>` : ''}
       </div>
     </section>`;
 }
 
+function seccion(id, yoId) {
+  if (id === 'ahora') {
+    const todas = filas();
+    const grande = destacada(todas);
+    const resto = todas.filter((f) => f !== grande).slice(0, ancha() ? 4 : 3);
+    if (!grande && !resto.length) return '';
+    return `
+      <section class="cp-seccion cp-ultimo" data-k="s-ahora">
+        ${tituloSeccion('Lo último del grupo', { extra: mas('#cp/actividad', 'Toda la actividad') })}
+        <div class="cp-ultimo-fila">
+          ${grande ? htmlDestacada(grande, yoId, urlFondo) : ''}
+          ${resto.length ? `<div class="cp-tarjeta cp-act-lista">${resto.map((f) => htmlFilaActividad(f, yoId)).join('')}</div>` : ''}
+        </div>
+      </section>`;
+  }
+  if (id === 'parati') return paraTi(yoId);
+  if (id === 'quiero') {
+    const l = queremosVer();
+    return l.length ? `
+      <section class="cp-seccion cp-deseado" data-k="s-quiero">
+        ${tituloSeccion('Lo más deseado', { extra: mas('#cp/deseado', 'Ver todo') })}
+        <div class="cp-carrusel" data-scroll="cp-quiero" data-lista>${l.map(tarjetaQuiero).join('')}</div>
+      </section>` : '';
+  }
+  if (id === 'mejores') {
+    const l = top === 'mejores' ? mejores() : masVistas();
+    if (!l.length) return '';
+    return `
+      <section class="cp-seccion cp-top" data-k="s-mejores">
+        ${tituloSeccion('Top del grupo')}
+        <div class="cp-chips" role="tablist" aria-label="Top del grupo">${[['mejores', 'Mejor valoradas'], ['vistas', 'Más vistas']].map(([v, t]) => `<button type="button" role="tab" class="cp-chip${top === v ? ' activo' : ''}" aria-selected="${top === v}" data-cp-top="${v}">${t}</button>`).join('')}</div>
+        <div class="cp-tarjeta cp-act-lista" data-lista>${l.map((x, i) => `
+          <a class="cp-top-fila" href="${rutaMedio(x.medio)}" data-k="t-${esc(x.medio.id)}" data-sel="${esc(x.medio.id)}">
+            <b>${i + 1}</b>${poster(x.medio, { ancho: 34 })}<strong>${esc(x.medio.titulo)}</strong>
+            <span>${top === 'mejores' ? `<b>${formatearNota(x.g.media)} ${notaALetra(x.g.media)}</b><small>${x.g.votos} ${x.g.votos === 1 ? 'nota' : 'notas'}</small>` : `<b>${x.n}</b><small>${x.n === 1 ? 'persona' : 'personas'}</small>`}</span>
+          </a>`).join('')}</div>
+      </section>`;
+  }
+  if (id === 'juntos') {
+    const j = juntos(yoId)[0];
+    if (!j) return '';
+    const ms = j.medios.map((m) => m.titulo);
+    const lista = ms.length <= 2 ? ms.join(' y ') : `${ms.slice(0, 2).join(', ')} y ${ms.length - 2} más`;
+    return `
+      <section class="cp-seccion cp-juntos-v2" data-k="s-juntos">
+        <a class="cp-tarjeta" href="#cp/perfil/${esc(j.usuario.id)}/comparar">
+          <span class="cp-juntos-caras">${avatar(cvj.usuario(yoId), 36)}${avatar(j.usuario, 36)}</span>
+          <span><strong>${esc(j.usuario.nombre)} y tú queréis ver ${ms.length === 1 ? '1 título' : `${ms.length} títulos`}</strong><small>${esc(lista)}. ¿${ms.length > 1 ? 'Sesión doble' : 'Quedáis'}?</small></span>
+          ${icono('adelante', { tam: 16, color: 'currentColor' })}
+        </a>
+      </section>`;
+  }
+  if (id === 'fuera') return desc.htmlFuera(mas('#cp/descubrir', 'Descubrir'));
+  return '';
+}
+
 export function render(el, { yo }) {
+  let vigia = null;
   const pintar = () => {
     const orden = prefs.de().cartelera;
-    const vistos = activas().filter(visto);
-    const personas = new Set(activas().map((v) => v.usuario_id)).size;
     const vacio = !activas().length;
-    // Mejor recomendador va tras lo del grupo; "Descubrir" empieza en su primera fila.
-    const primera = orden.findIndex(desc.ES_DESCUBRIR);
-    const mejor = vacio ? '' : htmlMejorRecomendador('cp', (t) => tituloSeccion(t, { icono: 'compartir' }));
-    const cabDesc = '<h2 class="cp-desc-cab" data-k="desc-t">Descubrir</h2>';
-    const trozos = orden.map((id, i) => `${i === primera ? `${mejor}${cabDesc}` : ''}${desc.ES_DESCUBRIR(id) ? desc.htmlSeccion(id) : vacio ? '' : seccion(id, yo?.id)}`);
-    const cuerpo = `${trozos.join('')}${primera < 0 ? mejor : ''}${orden.includes('d_mas') ? desc.htmlMas(!orden.includes('d_porque')) : ''}`;
+    const trozo = (id) => (vacio && id !== 'fuera' && id !== 'parati' ? '' : seccion(id, yo?.id));
+    const lado = ancha() ? DE_LADO.filter((id) => orden.includes(id)) : [];
     conservarScroll(el, () => pintarHtml(el, `
       ${cabecera()}
       <div class="cp-cartelera">
-        ${gente(yo?.id)}
-        <div class="cp-semana"${vacio ? ' hidden' : ''}>
-          <i class="cp-bombillas arriba"></i><i class="cp-bombillas abajo"></i>
-          <div><small>Sala del grupo</small><h1>Cartelera</h1></div>
-          <dl><div><dt>${vistos.length}</dt><dd>${vistos.length === 1 ? 'entrada' : 'entradas'}</dd></div><div><dt>${personas}</dt><dd>${personas === 1 ? 'persona' : 'personas'} en la sala</dd></div></dl>
+        <div class="cp-cartelera-centro">
+          ${gente(yo?.id)}
+          ${vacio ? `
+            <div class="cp-vacio">
+              ${marquesina('xl')}
+              <h1>La sala está vacía</h1>
+              <p>Aquí saldrá lo que vea el grupo. Empieza buscando una película o una serie que hayas visto, o una que quieras ver.</p>
+              <a class="cp-boton-acento" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
+            </div>` : ''}
+          ${orden.filter((id) => !lado.includes(id)).map(trozo).join('')}
+          ${datos.estadoCarga() === 'fallo' && vacio ? '<p class="cp-error">No se ha podido cargar la sala. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
+          ${lineaTmdb}
         </div>
-        <a class="cp-aldia-entrada" href="#cp/aldia">
-          ${icono('vista', { tam: 22, color: 'currentColor' })}
-          <span><strong>Ponerse al día</strong><small>Marca de un vistazo lo que ya has visto</small></span>
-          ${icono('adelante', { tam: 18, color: 'currentColor' })}
-        </a>
-        ${vacio ? `
-          <div class="cp-vacio">
-            ${marquesina('xl')}
-            <h1>La sala está vacía</h1>
-            <p>Aquí saldrá lo que vea el grupo. Empieza buscando una película o una serie que hayas visto, o una que quieras ver.</p>
-            <a class="cp-boton-acento" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
-          </div>` : ''}
-        ${cuerpo}
-        ${datos.estadoCarga() === 'fallo' && vacio ? '<p class="cp-error">No se ha podido cargar la sala. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
-        <p class="cp-tmdb-linea">Datos e imágenes de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+        ${lado.length ? `<aside class="cp-cartelera-lado">${lado.map(trozo).join('')}</aside>` : ''}
       </div>`));
     vigia?.mirar();
   };
-  let vigia = null;
   pintar();
   vigia = desc.observar(el, pintar);
   vigia.mirar();
-  const quitarDatos = datos.suscribir(pintar);
-  const quitarSe = soyese.suscribir(pintar);
-  const quitar = () => { quitarDatos(); quitarSe(); };
-  const quitarCvj = cvj.suscribir(pintar); // el orden de las secciones va en la cuenta
+  const quitar = [datos.suscribir(pintar), cvj.suscribir(pintar)];
   const clic = (e) => {
     if (e.target.closest('[data-cp-reintentar]')) datos.refrescar();
-    if (e.target.closest('[data-cp-mas]')) { cuantas += paso(); pintar(); }
+    const b = e.target.closest('[data-cp-top]');
+    if (b) { top = b.dataset.cpTop; pintar(); }
   };
+  const mq = window.matchMedia('(min-width: 1024px)');
+  mq.addEventListener('change', pintar);
   el.addEventListener('click', clic);
-  return () => { vigia.quitar(); quitar(); quitarCvj(); el.removeEventListener('click', clic); };
+  return () => { vigia.quitar(); for (const q of quitar) q(); mq.removeEventListener('change', pintar); el.removeEventListener('click', clic); };
 }

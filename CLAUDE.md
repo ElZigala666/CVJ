@@ -352,6 +352,15 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   explicar el nombre; "¿Qué es esto?" plegado) y Créditos (logo OFICIAL `img/tmdb-logo.svg`, sin
   tocar, y la frase de TMDB, obligatorio;
   también una línea en la Cartelera y en la barra lateral de CP).
+- **CP, estructura v2** (`cp-diseno-v2/`; manda sobre lo anterior): pestañas Cartelera · Descubrir · + · Biblioteca ·
+  Mi sala (`js/cp/barra.js`, `v: 3`, personalizable). Cada sección, su pantalla: `#cp/descubrir`, `#cp/fila/{clave}`,
+  `#cp/biblioteca[/{estado}]`, `#cp/tiers`, `#cp/afinidad`, `#cp/recomendaciones`, `#cp/actividad`, `#cp/deseado`
+  (`js/cp/pantallas/secciones.js` y `descubrir.js`); los enlaces viejos `#cp/perfil/{yo}/…` llevan a ellas (`VIEJAS`
+  en `js/cp/app.js`; `RAIZ` = de qué pestaña cuelga cada una). Mi sala solo resume. Cabeceras de `piezas.js`: raíz
+  (`cabeceraRaiz`, "‹ CVJ") y dedicadas (`cabeceraDentro`, atrás y hexágono). Cartelera: lo del grupo
+  (`js/cp/grupo.js`; `js/cp/actividad.js` junta lo seguido de una persona; la grande, `destacada()`); en ≥ 1024 px,
+  columna derecha (`DE_LADO`). Secciones en `cp_preferencias.cartelera` (`cartelera_v: 3`): `prefs.de().cartelera` (grupo)
+  y `.descubrir` (las `d_…`). "N por revisar" = `porRevisar()`: lo visto por el grupo sin marcar ni descartar.
 - `prueba-local.html` (solo en este equipo: excluido en `.git/info/exclude`): la app con
   un Supabase simulado en memoria, para probar en local
   (`.claude/launch.json` → `cvj-local`: `herramientas/servidor-local.py`, sin caché,
@@ -378,7 +387,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   simulado no tiene `estado_servicios` ni `celebraciones_vistas` (sus 404 no son fallos).
 - `herramientas/`: restaurar copia (`RESTAURAR.md`, `restaurar-copia.sh`), `probar-emparejar.sh`, pruebas de
   PSN/Xbox/buscador, generar iconos y hash de código.
-- `cvj-diseno/`, `cvj-diseno-v2/`, `cp-diseno/`: diseños de referencia (no se publican).
+- `cvj-diseno/`, `cvj-diseno-v2/`, `cp-diseno/`, `cp-diseno-v2/`: diseños de referencia (no se publican).
 - `supabase/migrations/`: esquema numerado `2026110700NNNN_nombre.sql`; la siguiente
   usa el número siguiente. Escribirlas idempotentes (`if not exists`, `create or replace`).
 

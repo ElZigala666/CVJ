@@ -15,37 +15,54 @@ export const SALAS = {
   deco: { nombre: 'Art déco', sala: '#0B1411', butaca: '#18291F', luz: '#1E4535' },
 };
 export const SECCIONES = [
-  { id: 'ahora', nombre: 'Ahora en el grupo' },
-  { id: 'mejores', nombre: 'Mejor valoradas' },
-  { id: 'vistas', nombre: 'Más vistas' },
-  { id: 'quiero', nombre: 'Las que más queremos ver' },
-  { id: 'juntos', nombre: 'Quieren ver lo mismo que tú' },
+  { id: 'ahora', nombre: 'Lo último del grupo' },
+  { id: 'parati', nombre: 'Para ti' },
+  { id: 'quiero', nombre: 'Lo más deseado' },
+  { id: 'mejores', nombre: 'Top del grupo' },
+  { id: 'juntos', nombre: 'Queréis ver lo mismo' },
+  { id: 'fuera', nombre: 'Fuera del grupo' },
   // "Descubrir" (js/cp/descubrir.js)
-  { id: 'd_tendencias', nombre: 'Tendencias esta semana' },
-  { id: 'd_cines', nombre: 'En cines' },
   { id: 'd_porque', nombre: 'Porque viste…' },
+  { id: 'd_cines', nombre: 'En cines' },
+  { id: 'd_tendencias', nombre: 'Tendencias esta semana' },
   { id: 'd_series', nombre: 'Series del momento' },
   { id: 'd_estrenos', nombre: 'Próximos estrenos' },
   { id: 'd_mejores', nombre: 'Mejor valoradas de siempre' },
   { id: 'd_mas', nombre: 'Más por descubrir (al final)' },
 ];
 const IDS_SECCION = SECCIONES.map((x) => x.id);
+export const esDescubrir = (id) => id.startsWith('d_');
+// Los órdenes de fábrica de antes: quien los tenía pasa al nuevo.
+const ANTES = 'ahora,mejores,vistas,quiero,juntos';
+const ANTES_D = 'd_tendencias,d_cines,d_porque,d_series,d_estrenos,d_mejores,d_mas';
 const esHex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
 /** Las preferencias de CP de alguien, completas y válidas. */
 export function de(uid = usuarioActual()?.id) {
   const p = cvj.usuario(uid)?.cp_preferencias ?? {};
   const cab = p.cabecera ?? {};
-  let cartelera = Array.isArray(p.cartelera) ? p.cartelera.filter((x) => IDS_SECCION.includes(x)) : IDS_SECCION;
+  let cartelera = Array.isArray(p.cartelera) ? [...p.cartelera] : IDS_SECCION;
   // Guardada antes de que hubiera "Descubrir": sus filas, al final.
-  if (Array.isArray(p.cartelera) && p.cartelera_v !== 2) cartelera = [...cartelera, ...IDS_SECCION.filter((x) => x.startsWith('d_'))];
+  if (Array.isArray(p.cartelera) && !(p.cartelera_v >= 2)) cartelera = [...cartelera, ...IDS_SECCION.filter((x) => x.startsWith('d_'))];
+  // Estructura v2: la Cartelera (lo del grupo) y Descubrir, cada una con su lista.
+  if (Array.isArray(p.cartelera) && p.cartelera_v !== 3) {
+    let g = cartelera.filter((x) => !esDescubrir(x));
+    let d = cartelera.filter(esDescubrir);
+    if (g.join() === ANTES) g = IDS_SECCION.filter((x) => !esDescubrir(x));
+    else { if (g.includes('vistas') && !g.includes('mejores')) g.push('mejores'); g.splice(g.indexOf('ahora') + 1, 0, 'parati'); g.push('fuera'); }
+    if (!d.length || d.join() === ANTES_D) d = IDS_SECCION.filter(esDescubrir); // su pestaña nunca vacía
+    cartelera = [...g, ...d];
+  }
+  cartelera = [...new Set(cartelera.filter((x) => IDS_SECCION.includes(x)))];
   return {
     acento: esHex(p.acento) ? p.acento.toUpperCase() : null,
     sala: SALAS[p.sala] ? p.sala : 'clasica',
     cabecera: { tipo: ['telon', 'arte', 'liso'].includes(cab.tipo) ? cab.tipo : 'telon', medio: typeof cab.medio === 'string' ? cab.medio : null },
     barra: p.barra ?? null,
     sagas: { si: Array.isArray(p.sagas?.si) ? p.sagas.si : [], no: Array.isArray(p.sagas?.no) ? p.sagas.no : [] },
-    cartelera: [...new Set(cartelera)],
+    secciones: cartelera,
+    cartelera: cartelera.filter((x) => !esDescubrir(x)),
+    descubrir: cartelera.filter(esDescubrir),
   };
 }
 
@@ -54,7 +71,7 @@ export function guardar(cambios, onError) {
   const yo = usuarioActual();
   if (!yo) return Promise.resolve(false);
   const antes = cvj.usuario(yo.id)?.cp_preferencias ?? {};
-  return cvj.actualizarUsuario(yo.id, { cp_preferencias: { ...antes, ...cambios, ...(cambios.cartelera ? { cartelera_v: 2 } : {}) } }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
+  return cvj.actualizarUsuario(yo.id, { cp_preferencias: { ...antes, ...cambios, ...(cambios.cartelera ? { cartelera_v: 3 } : {}) } }, onError, 'No se ha podido guardar. Se ha deshecho el cambio.');
 }
 
 const sobre = (hex) => (contraste(luz(hex), luz('#FFFFFF')) >= 2.6 ? '#FFFFFF' : '#141218');

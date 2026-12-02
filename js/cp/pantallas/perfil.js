@@ -10,12 +10,14 @@ import { volver, rutaInterna } from '../../navegacion.js';
 import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
 import * as datos from '../datos.js';
-import { botonCvj, botonAvisos, botonLupa, botonLogo } from '../piezas.js';
-import { htmlTiersCp, bandeja } from '../tiers.js';
+import { botonCvj, botonHex, botonAvisos, botonLupa, botonLogo } from '../piezas.js';
+import { htmlTiersCp } from '../tiers.js';
+import { tocan } from './sagas.js';
+import { porRevisar } from '../grupo.js';
 import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
-import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../../recomendar.js';
-import { htmlComparar, htmlAfinidad } from '../afinidad.js';
+import { htmlMisRecomendaciones, pendientes } from '../../recomendar.js';
+import { htmlComparar } from '../afinidad.js';
 import { montarBiblioteca } from '../biblioteca.js';
 import * as prefs from '../preferencias.js';
 import { urlFondo } from '../tmdb.js';
@@ -35,11 +37,10 @@ function carrusel(ms, { clave, pie = null, franja = true, conMarcas = false } = 
 
 export function render(el, { params }) {
   const yo = usuarioActual();
-  const id = params[1] && !['tiers', 'quiero', 'viendo', 'biblioteca', 'favoritas'].includes(params[1]) ? params[1] : yo.id;
+  const id = params[1] || yo.id;
   const esMio = id === yo.id;
-  let primera = true;
-  const pestanas = [['sala', esMio ? 'Mi sala' : 'Su sala'], ['biblioteca', 'Biblioteca'], esMio ? ['afinidad', 'Afinidad'] : ['comparar', 'Comparar']];
-  let pestana = params[2] === 'favoritas' ? 'biblioteca' : pestanas.some((x) => x[0] === params[2]) ? params[2] : 'sala';
+  const pestanas = [['sala', 'Su sala'], ['biblioteca', 'Biblioteca'], ['comparar', 'Comparar']];
+  let pestana = esMio ? 'sala' : params[2] === 'favoritas' ? 'biblioteca' : pestanas.some((x) => x[0] === params[2]) ? params[2] : 'sala';
   const bib = { caja: null, quitar: null };
 
   const pintar = () => {
@@ -49,7 +50,7 @@ export function render(el, { params }) {
       return;
     }
     if (!esMio && !u.cp_activo) {
-      el.innerHTML = `<div class="cp-ficha-barra"><button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>${botonCvj('flotante')}</div><div class="cp-vacio"><p>${esc(u.nombre)} no tiene CP activado.</p></div>`;
+      el.innerHTML = `<div class="cp-ficha-barra"><button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>${botonHex()}</div><div class="cp-vacio"><p>${esc(u.nombre)} no tiene CP activado.</p></div>`;
       return;
     }
     if (!el.hidden) document.title = esMio ? 'CP · Mi sala' : `CP · ${u.nombre}`;
@@ -64,6 +65,7 @@ export function render(el, { params }) {
     const favSeries = mias.filter((v) => v.favorita && datos.medio(v.medio_id).tipo === 'serie').map(conMedio).sort(porFecha);
     const quiere = mias.filter((v) => v.estado === 'quiero').map(conMedio).sort(porFecha);
     const viendo = mias.filter((v) => v.estado === 'viendo').map(conMedio).sort(porFecha);
+    const verTodo = (ruta, n) => (esMio && n ? `<a class="cp-mas" href="#cp/biblioteca/${ruta}">${n} ›</a>` : String(n));
     const sus = esMio ? 'Mis' : 'Sus';
 
     conservarScroll(el, () => pintarHtml(el, `
@@ -71,7 +73,7 @@ export function render(el, { params }) {
         ${cabeceraSala(u)}
         <div class="cp-ficha-barra">
           ${esMio ? '' : `<button type="button" class="cp-ficha-atras" data-cp-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>`}
-          ${botonCvj(esMio ? '' : 'flotante')}
+          ${esMio ? botonCvj() : botonHex()}
           ${esMio ? `${botonLogo()}${botonLupa('en-sala')}${botonAvisos('en-sala')}<button type="button" class="cp-ficha-atras" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button>` : ''}
         </div>
         <section class="cp-perfil-cab">
@@ -86,43 +88,41 @@ export function render(el, { params }) {
             <div>${g.media != null ? `<b>${formatearNota(g.media)}${chipLetra(notaALetra(g.media), 'md2')}</b>` : '<b>—</b>'}<small>Nota media</small></div>
           </div>
         </section>
-        <div class="cp-perfil-pestanas${esMio ? ' con-atajo' : ''}">
+        ${esMio ? `<a class="cp-boton-acento cp-sala-aldia" href="#cp/aldia">Ponerse al día${porRevisar(id).length ? ` · ${porRevisar(id).length} por revisar` : ''}</a>${enlacesSala(mias)}` : `
+        <div class="cp-perfil-pestanas">
           <div class="cp-segmentado" role="tablist" aria-label="Sala">
             ${pestanas.map(([v, t]) => `<button type="button" role="tab" class="${pestana === v ? 'activo' : ''}" aria-selected="${pestana === v}" data-cp-ppestana="${v}">${t}</button>`).join('')}
           </div>
-          ${esMio ? `<a class="cp-aldia-atajo" href="#cp/aldia">${icono('vista', { tam: 18, color: 'currentColor' })}<span>Ponerse al día</span></a>` : ''}
-        </div>
+        </div>`}
         ${pestana === 'biblioteca' ? '<div class="cp-biblioteca" data-propio data-k="bib"></div>'
           : pestana === 'comparar' ? htmlComparar(cvj.usuario(yo.id) ?? yo, u)
-          : pestana === 'afinidad' ? htmlAfinidad(yo) : `<div class="cp-perfil-cuerpo">
+          : `<div class="cp-perfil-cuerpo">
           <div class="cp-perfil-col">
-            ${esMio ? htmlTeRecomiendan('cp', (t) => tituloSeccion(t, { icono: 'quiero' })) : ''}
-            ${soyese.htmlVitrina(id, 'cp', (t) => tituloSeccion(t)).replace('class="se-vitrina"', 'class="se-vitrina cp-seccion"')}
-            <section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
-              ${tituloSeccion(esMio ? 'Mi tier list' : 'Su tier list')}
-              ${esMio ? bandeja(id) : ''}
+            ${esMio ? '' : soyese.htmlVitrina(id, 'cp', (t) => tituloSeccion(t)).replace('class="se-vitrina"', 'class="se-vitrina cp-seccion"')}
+            ${esMio ? '' : `<section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
+              ${tituloSeccion('Su tier list')}
               <div class="cp-segmentado" role="tablist" aria-label="Qué enseñar">
                 ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="${filtro === v ? 'activo' : ''}" aria-selected="${filtro === v}" data-cp-tfiltro="${v}">${t}</button>`).join('')}
               </div>
               <div class="cp-tiers">${htmlTiersCp(id, filtro)}</div>
               <p class="cp-leyenda"><i class="cp-leyenda-franja"></i>La franja dorada marca las series</p>
-            </section>
+            </section>`}
           </div>
           <div class="cp-perfil-col">
-            ${viendo.length ? `<section class="cp-seccion" id="cp-viendo">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: String(viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', conMarcas: !esMio, pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
+            ${viendo.length ? `<section class="cp-seccion" id="cp-viendo">${tituloSeccion(esMio ? 'Viendo ahora' : 'Está viendo', { icono: 'viendo', extra: verTodo('viendo', viendo.length) })}${carrusel(viendo, { clave: 'cp-viendo', conMarcas: !esMio, pie: (x) => (x.v.temporada ? `T${x.v.temporada}` : '') })}</section>` : ''}
             <section class="cp-seccion">
-              ${tituloSeccion(`${sus} películas favoritas`, { icono: 'favorita', extra: String(favPelis.length) })}
+              ${tituloSeccion(`${sus} películas favoritas`, { icono: 'favorita', extra: verTodo('favoritas', favPelis.length) })}
               ${favPelis.length ? carrusel(favPelis, { clave: 'cp-fp', conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una película para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
             </section>
             <section class="cp-seccion">
-              ${tituloSeccion(`${sus} series favoritas`, { icono: 'favorita', extra: String(favSeries.length) })}
+              ${tituloSeccion(`${sus} series favoritas`, { icono: 'favorita', extra: verTodo('favoritas', favSeries.length) })}
               ${favSeries.length ? carrusel(favSeries, { clave: 'cp-fs', franja: false, conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Marca la estrella en una serie para tenerla aquí.' : 'Ninguna todavía.'}</p>`}
             </section>
             <section class="cp-seccion" id="cp-quiere">
-              ${tituloSeccion(esMio ? 'Quiero ver' : 'Quiere ver', { icono: 'quiero', extra: String(quiere.length) })}
+              ${tituloSeccion(esMio ? 'Quiero ver' : 'Quiere ver', { icono: 'quiero', extra: verTodo('quiero', quiere.length) })}
               ${quiere.length ? carrusel(quiere, { clave: 'cp-quiere', conMarcas: !esMio }) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
             </section>
-            ${htmlMisRecomendaciones('cp', id, (t) => tituloSeccion(t, { icono: 'compartir' }))}
+            ${esMio ? '' : htmlMisRecomendaciones('cp', id, (t) => tituloSeccion(t, { icono: 'compartir' }))}
           </div>
         </div>`}
       </div>`));
@@ -130,10 +130,6 @@ export function render(el, { params }) {
     const caja = el.querySelector('.cp-biblioteca');
     if (caja && caja !== bib.caja) { bib.quitar?.(); bib.caja = caja; bib.quitar = montarBiblioteca(caja, id, params[2] === 'favoritas' ? 'favoritas' : null); }
     if (!caja && bib.caja) { bib.quitar?.(); bib.caja = null; bib.quitar = null; }
-    // #cp/perfil/{id}/tiers: directamente en su tier list.
-    const ancla = { tiers: '#cp-tiers', quiero: '#cp-quiere', viendo: '#cp-viendo' }[params[2]];
-    if (primera && ancla) requestAnimationFrame(() => el.querySelector(ancla)?.scrollIntoView({ block: 'start' }));
-    primera = false;
   };
 
   const clic = (e) => {
@@ -154,6 +150,25 @@ export function render(el, { params }) {
   const quitar = () => { quitarCp(); quitarSe(); };
   const quitarCvj = cvj.suscribir(pintar);
   return () => { quitar(); quitarCvj(); bib.quitar?.(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); };
+}
+
+/** Mi sala resume: cada sección lleva a su pantalla. */
+function enlacesSala(mias) {
+  const yo = usuarioActual().id;
+  const n = (f) => mias.filter(f).length;
+  const sagas = tocan();
+  const recs = pendientes('cp', yo).length;
+  const sinColocar = n((v) => v.estado === 'vista' && v.nota == null);
+  const suyos = soyese.asignaciones('cp').filter((a) => a.usuario_id === yo).length;
+  const t = (ruta, titulo, sub, cuenta = 0) => `<a class="cp-tarjeta cp-sala-enlace" href="#cp/${ruta}" data-k="se-${ruta}"><strong>${titulo}${cuenta ? `<b class="cp-contador">${cuenta}</b>` : icono('adelante', { tam: 16, color: 'currentColor' })}</strong><small>${esc(sub)}</small></a>`;
+  return `<nav class="cp-sala-enlaces" aria-label="Secciones de Mi sala">
+    ${t('biblioteca', 'Biblioteca', `${n((v) => v.estado === 'vista')} vistas · ${n((v) => v.estado === 'quiero')} por ver`)}
+    ${t('tiers', 'Tier list', sinColocar ? `${sinColocar} sin colocar` : 'Todo colocado')}
+    ${t('sagas', 'Sagas', sagas.length ? `Te toca ${sagas[0].siguiente.p.titulo}` : 'Las que sigo')}
+    ${t('soyese', 'Soy ese', suyos ? `${suyos} ${suyos === 1 ? 'personaje' : 'personajes'}` : 'Elige quién eres', soyese.pendientesPara(yo, 'cp').length)}
+    ${t('afinidad', 'Afinidad', 'Con quién coincides')}
+    ${t('recomendaciones', 'Recomendaciones', recs ? `${recs} sin responder` : 'Las tuyas y las suyas', recs)}
+  </nav>`;
 }
 
 /** La cabecera de la sala: el telón (por defecto), el fondo de una película o serie, o lisa. */

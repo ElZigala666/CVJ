@@ -91,49 +91,95 @@ function porque(n) {
 // ---------------------------------------------------------------------------
 // Piezas
 // ---------------------------------------------------------------------------
+const LARGO = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 const DIA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short' });
 
-function cartel(m, k, conFecha) {
+function textoFecha(m, fila) {
+  if (!m.fecha) return m.anio ?? '';
+  const d = new Date(`${m.fecha}T12:00:00`);
+  const dias = (d - Date.now()) / 86400000;
+  if (fila === 'estrenos') return dias > 45 ? LARGO.format(d).replace(' de ', ' ').replace(/^./, (c) => c.toUpperCase()) : DIA.format(d);
+  return dias > 0 ? DIA.format(d) : `Desde el ${DIA.format(d)}`;
+}
+
+function cartel(m, k, op, ancho = 100) {
   if (!datos.medio(m.id)) datos.recordarMedio(m);
   const yo = usuarioActual()?.id;
   const x = datos.medio(m.id) ?? m;
   const mia = datos.miValoracion(yo, m.id);
   const otros = datos.valoracionesDe(m.id).filter((v) => v.usuario_id !== yo && visto(v) && datos.cpActivo(v.usuario_id));
   const tengo = mia?.estado ? `<span class="cp-desc-tengo">${icono(ESTADOS[mia.estado].icono, { tam: 13, color: 'currentColor' })}${mia.nota != null ? `${formatearNota(mia.nota)} ${chipLetra(notaALetra(mia.nota), 'mini')}` : ESTADOS[mia.estado].texto}</span>` : '';
-  const grupo = otros.length ? `<span class="cp-desc-grupo" aria-label="${otros.length === 1 ? 'La ha visto 1 del grupo' : `La han visto ${otros.length} del grupo`}">${otros.slice(0, 3).map((v) => avatar(datos.usuario(v.usuario_id), 20)).join('')}${otros.length > 3 ? `<b>+${otros.length - 3}</b>` : ''}</span>` : '';
-  const pie = conFecha && m.fecha ? DIA.format(new Date(`${m.fecha}T12:00:00`)) : m.anio ?? '';
+  const u = otros.length ? datos.usuario(otros[0].usuario_id) : null;
+  const grupo = u ? `<span class="cp-desc-grupo" aria-label="${otros.length === 1 ? `La ha visto ${esc(u.nombre)}` : `La han visto ${otros.length} del grupo`}">${avatar(u, 16)}<b>${otros.length > 1 ? `+${otros.length - 1}` : esc(u.nombre)}</b></span>` : '';
+  const pie = ['cines', 'estrenos'].includes(op.fila) ? textoFecha(m, op.fila) : '';
   return `
-    <a class="cp-quiero cp-cartel cp-desc" href="${rutaMedio(x)}" data-k="${esc(k)}-${esc(m.id)}" data-sel="${esc(m.id)}">
-      ${poster(x, { ancho: 128, clase: 'cp-poster-quiero', franja: true })}
+    <a class="cp-quiero cp-cartel cp-desc" href="${rutaMedio(x)}" data-k="${esc(k)}-${esc(m.id)}" data-sel="${esc(m.id)}" style="--w:${ancho}px" aria-label="${esc(x.titulo)}">
+      ${poster(x, { ancho, clase: 'cp-poster-quiero', franja: true })}
       ${marcas(x, { clase: 'en-poster' })}
       ${grupo}
-      <strong class="cp-desc-titulo">${esc(x.titulo)}</strong>
-      <span class="cp-quiero-pie">${tengo || `<small>${pie}</small>`}</span>
+      ${tengo || pie ? `<span class="cp-quiero-pie">${tengo || `<small>${pie}</small>`}</span>` : ''}
     </a>`;
 }
 
 const HUECOS = `<span class="cp-quiero cp-desc-hueco" aria-hidden="true"></span>`.repeat(5);
 
-function htmlFila(titulo, op) {
+const DE_TIPO = { cines: 'pelicula', series: 'serie' };
+function htmlFila(titulo, op, tipo = 'todo', { ancho = op.fila === 'porque' ? 128 : 100, extra = null, sub = '' } = {}) {
+  const suyo = op.tipo ?? DE_TIPO[op.fila];
+  if (tipo !== 'todo' && suyo && suyo !== tipo) return '';
   const k = claveDe(op);
   const f = filas.get(k);
-  const lista = (f?.lista ?? []).filter((m) => op.fila !== 'porque' || (m.id !== op.id && !vistasAntes?.has(m.id)));
+  const lista = (f?.lista ?? []).filter((m) => op.fila !== 'porque' || (m.id !== op.id && !vistasAntes?.has(m.id))).filter((m) => tipo === 'todo' || m.tipo === tipo);
   if (f?.en && !f.cargando && !lista.length) return ''; // no hay nada que enseñar
   return `
     <section class="cp-seccion cp-fila-carteles cp-desc-fila" data-k="desc-${esc(k)}" data-desc="${esc(JSON.stringify(op))}">
-      ${tituloSeccion(titulo)}
+      ${tituloSeccion(titulo, { extra: extra ?? `<a class="cp-mas" href="#cp/fila/${encodeURIComponent(k)}">Más ›</a>` })}
+      ${sub ? `<p class="cp-desc-sub">${sub}</p>` : ''}
       ${f?.error ? `<p class="cp-pista">No se ha podido cargar. <button type="button" class="enlace-discreto" data-desc-otra="${esc(k)}">Reintentar</button></p>`
-        : `<div class="cp-carrusel" data-scroll="desc-${esc(k)}" data-lista>${lista.length ? lista.map((m) => cartel(m, k, op.fila === 'estrenos')).join('') + (f.cargando ? HUECOS : '') : HUECOS}</div>`}
+        : `<div class="cp-carrusel" data-scroll="desc-${esc(k)}" data-lista>${lista.length ? lista.map((m) => cartel(m, k, op, ancho)).join('') + (f.cargando ? HUECOS : '') : HUECOS}</div>`}
     </section>`;
 }
 
 /** Una de las filas que se ordenan en Ajustes de CP. */
-export function htmlSeccion(id) {
+export function htmlSeccion(id, tipo = 'todo') {
   if (id === 'd_porque') {
     const p = porque(0);
-    return p ? htmlFila(`Porque viste ${p.titulo}`, { fila: 'porque', id: p.id }) : '';
+    return p ? htmlFila(`Porque viste ${p.titulo}`, { fila: 'porque', id: p.id }, tipo, { sub: 'A partir de lo que tú has puntuado alto' }) : '';
   }
-  return FIJAS[id] ? htmlFila(...FIJAS[id]) : '';
+  return FIJAS[id] ? htmlFila(...FIJAS[id], tipo) : '';
+}
+
+/** "Fuera del grupo" (Cartelera): las tendencias, con el paso a Descubrir. */
+export const htmlFuera = (extra) => htmlFila('Fuera del grupo', { fila: 'tendencias' }, 'todo', { ancho: 96, extra, sub: '' });
+
+// "Más": una fila entera (#cp/fila/{clave}), con más páginas al bajar.
+function opDe(k) {
+  const [fila, a, b] = String(k).split(':');
+  if (fila === 'porque' && /^[ps]\d+$/.test(a ?? '')) return { fila, id: a };
+  if (fila === 'genero' && ['pelicula', 'serie'].includes(a) && /^\d+$/.test(b ?? '')) return { fila, tipo: a, genero: Number(b) };
+  return Object.values(FIJAS).find(([, op]) => op.fila === fila)?.[1] ?? null;
+}
+export function tituloDe(k) {
+  const op = opDe(k);
+  if (!op) return 'Descubrir';
+  if (op.fila === 'porque') return `Porque viste ${datos.medio(op.id)?.titulo ?? '…'}`;
+  if (op.fila === 'genero') return `${op.tipo === 'serie' ? 'Series' : 'Cine'}${generos ? `: ${generos[op.tipo].find((g) => g.id === op.genero)?.nombre ?? ''}` : ''}`;
+  return Object.values(FIJAS).find(([, x]) => x.fila === op.fila)[0];
+}
+export function htmlRejilla(clave) {
+  const op = opDe(clave);
+  if (!op) return '<p class="cp-pista cp-hueco-texto">Esta fila no existe.</p>';
+  const k = claveDe(op);
+  const f = filas.get(k);
+  const lista = f?.lista ?? [];
+  const fin = f?.en && f.pagina >= Math.min(f.paginas, MAX_PAGINAS);
+  return `
+    <section class="cp-desc-rejilla" data-desc="${esc(JSON.stringify(op))}" data-k="rej-${esc(k)}">
+      <div class="cp-rejilla-v2" data-lista>${lista.length ? lista.map((m) => cartel(m, k, op, 110)).join('') : f?.error || f?.en ? '' : HUECOS}</div>
+    </section>
+    ${f?.error ? `<p class="cp-pista cp-desc-fin">No se ha podido cargar. <button type="button" class="enlace-discreto" data-rej-otra="${esc(k)}">Reintentar</button></p>`
+      : f?.en && !lista.length ? '<p class="cp-pista cp-desc-fin">Nada por aquí.</p>'
+      : !fin && lista.length ? `<p class="cp-pista cp-desc-fin" data-rej-mas="${esc(k)}" data-k="rej-mas">Cargando más…</p>` : ''}`;
 }
 
 // Más por descubrir: las filas de género, de las que más veo a las que menos, y otros "Porque viste".
@@ -153,13 +199,13 @@ function filasDeMas(sinPorque) {
   return l;
 }
 let ordenMas = null; // fijo mientras la app está abierta
-export function htmlMas(sinPorque) {
+export function htmlMas(sinPorque, tipo = 'todo') {
   if (generos && !ordenMas) ordenMas = filasDeMas(sinPorque);
   const l = ordenMas ?? [];
   const quedan = !generos || cuantas < l.length;
   return `
     ${cuantas ? `<h2 class="cp-desc-cab" data-k="desc-mas-t">Más por descubrir</h2>` : ''}
-    ${l.slice(0, cuantas).map((x) => htmlFila(...x)).join('')}
+    ${l.slice(0, cuantas).map((x) => htmlFila(...x, tipo)).join('')}
     ${fallo ? '<p class="cp-pista cp-desc-fin">No se ha podido cargar más. <button type="button" class="enlace-discreto" data-desc-mas>Reintentar</button></p>'
       : quedan ? '<p class="cp-pista cp-desc-fin" data-desc-fin data-k="desc-fin">Cargando más…</p>' : '<p class="cp-pista cp-desc-fin" data-k="desc-fin">Eso es todo. Vete a ver algo.</p>'}`;
 }
@@ -183,6 +229,7 @@ export function observar(el, repintar) {
       if (!e.isIntersecting || !e.target.isConnected) continue;
       io.unobserve(e.target);
       if (e.target.matches('[data-desc-fin]')) masFilas();
+      else if (e.target.dataset.rejMas) cargar(opDe(e.target.dataset.rejMas), true);
       else if (e.target.dataset.desc) cargar(JSON.parse(e.target.dataset.desc));
     }
   }, { rootMargin: '500px 0px' });
@@ -193,6 +240,8 @@ export function observar(el, repintar) {
   };
   const clic = (e) => {
     if (e.target.closest('[data-desc-mas]')) { fallo = false; masFilas(); repintar(); return; }
+    const r = e.target.closest('[data-rej-otra]');
+    if (r) { cargar(opDe(r.dataset.rejOtra)); return; }
     const b = e.target.closest('[data-desc-otra]');
     if (b) cargar(JSON.parse(b.closest('[data-desc]').dataset.desc));
   };
@@ -201,6 +250,7 @@ export function observar(el, repintar) {
   return {
     mirar() {
       io.disconnect();
+      for (const x of el.querySelectorAll('[data-rej-mas]')) if (!filas.get(x.dataset.rejMas)?.cargando) io.observe(x);
       for (const x of el.querySelectorAll('[data-desc], [data-desc-fin]')) {
         const f = x.dataset.desc ? filas.get(claveDe(JSON.parse(x.dataset.desc))) : null;
         if (!x.dataset.desc || !f || (!f.cargando && !f.error && Date.now() - f.en >= HORAS)) io.observe(x);

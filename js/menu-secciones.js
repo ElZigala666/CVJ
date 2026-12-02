@@ -3,7 +3,6 @@
 import { icono } from './icons.js';
 import { esc } from './ui.js';
 import { abrirHoja } from './hoja.js';
-import { usuarioActual } from './sesion.js';
 import { preferencia, guardarPreferencia } from './preferencias.js';
 import * as cfg from './barra.js';
 
@@ -15,11 +14,10 @@ const SECCIONES = {
     ...(cfg.conCp() ? [['#cp', 'CP', 'cp']] : []), ['ajustes', 'Ajustes', 'ajustes'],
   ],
   cp: () => {
-    const yo = usuarioActual()?.id ?? '';
     return [
-      ['#cp', 'Cartelera', 'cartelera'], ['#cp/buscar', 'Buscar', 'buscar'], ['#cp/perfil', 'Mi sala', 'perfil'], [`#cp/perfil/${yo}/biblioteca`, 'Biblioteca', 'probados'],
-      [`#cp/perfil/${yo}/tiers`, 'Tier list', 'trofeo'], [`#cp/perfil/${yo}/quiero`, 'Quiero ver', 'quiero'], [`#cp/perfil/${yo}/favoritas`, 'Favoritas', 'favorita'], ['#cp/sagas', 'Sagas', 'saga'],
-      ['#cp/aldia', 'Ponerse al día', 'vista'], [`#cp/perfil/${yo}/afinidad`, 'Afinidad', 'rankings'], ['#cp/soyese', 'Soy ese', 'pacto'], ['#cp/avisos', 'Avisos', 'campana'], ['ajustes-cp', 'Ajustes de CP', 'ajustes'],
+      ['#cp', 'Cartelera', 'cartelera'], ['#cp/descubrir', 'Descubrir', 'descubrir'], ['#cp/buscar', 'Buscar', 'buscar'], ['#cp/biblioteca', 'Biblioteca', 'saga'], ['#cp/perfil', 'Mi sala', 'perfil'],
+      ['#cp/tiers', 'Tier list', 'trofeo'], ['#cp/biblioteca/quiero', 'Quiero ver', 'quiero'], ['#cp/biblioteca/favoritas', 'Favoritas', 'favorita'], ['#cp/sagas', 'Sagas', 'fusionar'],
+      ['#cp/aldia', 'Ponerse al día', 'vista'], ['#cp/afinidad', 'Afinidad', 'rankings'], ['#cp/recomendaciones', 'Te recomiendan', 'compartir'], ['#cp/soyese', 'Soy ese', 'pacto'], ['#cp/avisos', 'Avisos', 'campana'], ['ajustes-cp', 'Ajustes de CP', 'ajustes'],
     ];
   },
 };

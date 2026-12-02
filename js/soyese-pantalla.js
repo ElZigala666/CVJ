@@ -42,6 +42,7 @@ export function montar(el, { ambito: portal, params = [] }) {
     <header class="se-cab">
       <button type="button" class="se-atras" data-se-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
       <div><small>${antes}</small><h1>${esc(t)}</h1>${sub ? '' : enlaceTutorial('soyese')}</div>
+      ${portal === 'cp' ? `<button type="button" class="se-atras se-cvj" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>` : ''}
     </header>`;
   const sinDatos = (nada) => (se.estadoCarga() === 'cargando' ? 'Cargando…' : se.estadoCarga() === 'fallo' ? 'No se ha podido cargar. <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>' : nada);
 
@@ -262,7 +263,7 @@ export function montar(el, { ambito: portal, params = [] }) {
 
   const clic = (e) => {
     const t = e.target;
-    if (t.closest('[data-se-atras]')) { volver(sub ? se.base(portal) : portal === 'cp' ? '#cp' : '#inicio'); return; }
+    if (t.closest('[data-se-atras]')) { volver(sub ? se.base(portal) : portal === 'cp' ? '#cp/perfil' : '#inicio'); return; }
     const fl = t.closest('[data-se-filtro]');
     if (fl) { filtro = fl.dataset.seFiltro; pintar(); return; }
     if (t.closest('[data-se-activar]')) { window.dispatchEvent(new Event('cvj:ajustes-cp')); return; }

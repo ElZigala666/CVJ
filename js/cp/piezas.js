@@ -29,16 +29,32 @@ export const botonLupa = (clase = '') => `<a class="cp-campana ${clase}" href="#
 /** El logo: abre el menú con todas las secciones de CP. */
 export const botonLogo = () => `<button type="button" class="cp-cabecera-logo${sinTocar() ? ' cp-agita' : ''}" data-menu-secciones="cp" aria-label="Todas las secciones de CP" aria-haspopup="menu">${marquesina('sm')}</button>`;
 
-/** Cabecera de Cartelera, Buscar y Avisos: ‹ CVJ · la marquesina · avisos y mi avatar. */
+/** Cabecera de la Cartelera: ‹ CVJ · la marquesina · lupa y avisos. */
 export function cabecera() {
-  const yo = usuarioActual();
   return `
     <header class="cp-cabecera">
       ${botonCvj()}
       ${botonLogo()}
-      <span class="cp-cabecera-der">${botonLupa()}${botonAvisos()}<a class="cp-cabecera-yo" href="#cp/perfil" aria-label="Mi sala">${avatar(cvj.usuario(yo?.id) ?? yo, 40)}</a></span>
+      <span class="cp-cabecera-der">${botonLupa('cuadrada')}${botonAvisos('cuadrada punto')}</span>
     </header>`;
 }
+
+/** Pantallas raíz (Descubrir, Biblioteca): ‹ CVJ · título · lupa. */
+export const cabeceraRaiz = (titulo) => `
+  <header class="cp-cab-v2 raiz">${botonCvj()}<h1>${esc(titulo)}</h1>${botonLupa('cuadrada')}</header>`;
+/** El hexágono de CVJ (pantallas dedicadas, a la derecha). */
+export const botonHex = () => `<button type="button" class="cp-cuadrado" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>`;
+/** Pantallas dedicadas: ‹ Atrás · dónde estoy · hexágono de CVJ. */
+export const cabeceraDentro = (titulo, antes = '') => `
+  <header class="cp-cab-v2">
+    <button type="button" class="cp-cuadrado" data-cp-volver aria-label="Atrás">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
+    <span>${antes ? `<small>${esc(antes)}</small>` : ''}<h1>${esc(titulo)}</h1></span>
+    ${botonHex()}
+  </header>`;
+/** Las secciones de Mi sala, para pasar de una a otra. */
+export const pestanasSala = (activa) => `<nav class="cp-sw" aria-label="Mi sala" data-scroll="cp-sw">${[['biblioteca', 'Biblioteca'], ['tiers', 'Tier list'], ['sagas', 'Sagas'], ['soyese', 'Soy ese'], ['afinidad', 'Afinidad'], ['recomendaciones', 'Recomendaciones']].map(([id, t]) => `<a href="#cp/${id}"${id === activa ? ' class="activa" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;
+/** Atribución obligatoria de TMDB. */
+export const lineaTmdb = '<p class="cp-tmdb-linea">Datos e imágenes de <a href="https://www.themoviedb.org/" target="_blank" rel="noopener">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>';
 
 /** Nombre o avatar que lleva a la sala de esa persona (dentro de un enlace a otra cosa). */
 const aPerfil = (uid, html, clase = '') => `<span class="cp-a-perfil ${clase}" data-cp-perfil="${esc(uid)}" role="link" tabindex="0">${html}</span>`;
@@ -100,9 +116,8 @@ function subSerie(v, m) {
 export function tarjetaQuiero({ medio: m, quienes }) {
   return `
     <a class="cp-quiero" href="${rutaMedio(m)}" data-k="q-${esc(m.id)}" data-sel="${esc(m.id)}">
-      ${poster(m, { ancho: 128, clase: 'cp-poster-quiero' })}
+      ${poster(m, { ancho: 112, clase: 'cp-poster-quiero', franja: true })}
       ${marcas(m, { clase: 'en-poster' })}
-      ${m.tipo === 'serie' ? '<span class="cp-sello-serie">Serie</span>' : ''}
       <span class="cp-quiero-pie">${avatares(quienes, 20, 3)}<small>${quienes.length} ${quienes.length === 1 ? 'quiere' : 'quieren'}</small></span>
     </a>`;
 }

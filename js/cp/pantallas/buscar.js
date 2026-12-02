@@ -8,7 +8,7 @@ import { formatearNota, notaALetra, mediaGrupo } from '../../notas.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
 import * as parecidos from '../parecidos.js';
-import { cabecera } from '../piezas.js';
+import { cabeceraDentro } from '../piezas.js';
 import { esc, poster, metaMedio, chipTipo, rutaMedio, visto, tituloSeccion } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
 import { marcas } from '../marcar.js';
@@ -63,7 +63,7 @@ export function render(el, { sub }) {
   let temporizador = null;
 
   el.innerHTML = `
-    ${cabecera()}
+    ${cabeceraDentro(valorar ? 'Valorar' : 'Buscar')}
     <div class="cp-buscar">
       ${valorar ? '<p class="cp-buscar-pista">¿Qué has visto? Búscalo y ponle nota.</p>' : ''}
       <label class="cp-buscador">

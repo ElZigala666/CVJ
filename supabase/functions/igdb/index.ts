@@ -1692,7 +1692,7 @@ async function fotosDeGrupo(grupo: string, c: Awaited<ReturnType<typeof conWikis
 async function seFotos(grupo?: unknown) {
   if (grupo) return { fotos: await fotosDeGrupo(String(grupo), await conWikis(String(grupo))) };
   const t0 = Date.now();
-  const queda = () => Date.now() - t0 < 80000;
+  const queda = () => Date.now() - t0 < 22000;
   const hecho: Obj[] = [];
   const intentar = async (id: string, f: () => Promise<Obj>) => { try { hecho.push({ id, ...await f() }); } catch (e) { hecho.push({ id, error: (e as Error).message }); } };
   const [{ data: sagas }, { data: grupos }, { data: sueltos }] = await Promise.all([

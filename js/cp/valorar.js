@@ -8,7 +8,7 @@ import { abrirHoja } from '../hoja.js';
 import { notaALetra, letraANota, redondear, formatearNota, LETRAS } from '../notas.js';
 import * as datos from './datos.js';
 import * as tmdb from './tmdb.js';
-import { htmlMatiz, cambiosMatiz } from './matiz.js';
+import { htmlMatiz, cambiosMatiz, cuentaPorDefecto } from './matiz.js';
 import { esc, poster, ESTADOS, estadosDe, tipoTexto, metaMedio } from './ui.js';
 
 const CLAVE_MODO = 'cvj.cp.modo-nota';
@@ -39,7 +39,6 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
     temporada: antes?.temporada ?? null,
     cuenta: antes?.cuenta_ranking !== false,
     matiz: antes?.matiz ?? null, // cómo la viste (solo con "Vista")
-    conNota: false, // "a ratos" o "hace mucho": la nota no se pide, pero se puede abrir
     modo: leerModo(),
     guardando: false,
     confirmandoQuitar: false,
@@ -58,7 +57,6 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         <div class="cp-val-estados" role="radiogroup" aria-label="Estado" data-ref="estados"></div>
         <div class="cp-val-temporadas" data-ref="temporadas"></div>
         <div data-ref="matiz"></div>
-        <button type="button" class="enlace-discreto" data-accion="poner-nota" hidden>Ponerle nota</button>
         <div class="cp-val-nota" data-ref="bloque-nota">
           <div class="cp-val-fila">
             <span class="cp-val-titulo" data-ref="titulo-nota">Tu nota</span>
@@ -116,11 +114,8 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         const quiero = s.estado === 'quiero';
         const vista = s.estado === 'vista';
         $('[data-ref="matiz"]').hidden = !vista;
-        $('[data-ref="matiz"]').innerHTML = vista ? htmlMatiz(s.matiz) : '';
-        const sinPedirla = vista && !!s.matiz && s.nota === null && !s.conNota;
-        $('[data-ref="bloque-nota"]').hidden = quiero || sinPedirla;
-        $('[data-accion="poner-nota"]').hidden = !sinPedirla;
-        $('[data-cuenta]').checked = s.cuenta;
+        $('[data-ref="matiz"]').innerHTML = vista ? htmlMatiz(s.matiz, { serie: m.tipo === 'serie' }) : '';
+        $('[data-ref="bloque-nota"]').hidden = quiero;
         $('[data-ref="bloque-resena"]').hidden = quiero;
         $('[data-accion="favorita"]').hidden = quiero;
         $('[data-ref="bloque-cuenta"]').hidden = quiero;
@@ -143,7 +138,16 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
             : '<button type="button" class="enlace-discreto" data-accion="pedir-quitar">Quitar de mis listas</button>';
         }
       };
+      // "Contar en mi tier list" sigue a su valor por defecto mientras no se toque a mano.
+      let defecto = cuentaPorDefecto(s);
+      const ajustarCuenta = () => {
+        const nuevo = cuentaPorDefecto(s);
+        if (!s.cuentaTocada && s.cuenta === defecto) s.cuenta = nuevo;
+        defecto = nuevo;
+        $('[data-cuenta]').checked = s.cuenta;
+      };
       const pintarNota = () => {
+        ajustarCuenta();
         const hay = s.nota !== null;
         const l = hay ? notaALetra(s.nota) : null;
         $('[data-ref="num"]').textContent = hay ? formatearNota(s.nota) : '–';
@@ -154,7 +158,7 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         slider.style.setProperty('--pct', `${(hay ? s.nota : 0) * 10}%`);
         for (const b of cuerpo.querySelectorAll('[data-letra]')) b.classList.toggle('activo', b.dataset.letra === l);
         $('[data-accion="quitar-nota"]').hidden = !hay;
-        $('[data-ref="pista"]').textContent = !hay ? (s.estado === 'viendo' ? 'La nota es opcional mientras la ves.' : 'Ponle nota para que cuente en la del grupo.') : '';
+        $('[data-ref="pista"]').textContent = !hay && s.matiz ? '' : !hay ? (s.estado === 'viendo' ? 'La nota es opcional mientras la ves.' : 'Ponle nota para que cuente en la del grupo.') : '';
       };
       const pintarContador = () => {
         const n = resena.value.length;
@@ -196,13 +200,10 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         if (!b) return;
         const d = b.dataset;
         if (d.matiz !== undefined) {
-          const c = cambiosMatiz(d.matiz);
-          s.matiz = c.matiz;
-          s.cuenta = c.cuenta_ranking;
-        } else if (d.accion === 'poner-nota') s.conNota = true;
-        else if (d.estado) {
+          s.matiz = cambiosMatiz(d.matiz).matiz;
+        } else if (d.estado) {
           s.estado = d.estado;
-          if (s.estado !== 'vista' && s.matiz) { s.matiz = null; s.cuenta = true; }
+          if (s.estado !== 'vista') s.matiz = null;
           if (s.estado === 'vista') s.temporada = null;
         } else if (d.temporada) s.temporada = s.temporada === Number(d.temporada) ? null : Number(d.temporada);
         else if (d.modo) { s.modo = d.modo; try { localStorage.setItem(CLAVE_MODO, d.modo); } catch { /* nada */ } }
@@ -222,7 +223,7 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
       });
       slider.addEventListener('input', () => { s.nota = redondear(slider.value); pintarNota(); });
       resena.addEventListener('input', pintarContador);
-      $('[data-cuenta]').addEventListener('change', (e) => { s.cuenta = e.target.checked; });
+      $('[data-cuenta]').addEventListener('change', (e) => { s.cuenta = e.target.checked; s.cuentaTocada = true; });
       pintar();
       pintarContador();
     },

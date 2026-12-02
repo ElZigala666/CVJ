@@ -1,22 +1,30 @@
-// El matiz de "Vista": ¿cómo la viste? Entera (null, por defecto), a ratos o hace mucho. Las dos
-// últimas cuentan como vistas, pero por defecto no entran en la tier list ni piden nota.
+// "¿Cómo la viste?" de lo visto: entera (null, por defecto), a ratos (solo series) o hace mucho.
+// Se valoran igual; solo cambia el valor por defecto de la tier list (cuentaPorDefecto).
 export const MATICES = [
   { id: null, texto: 'Entera', nota: '' },
-  { id: 'ratos', texto: 'A ratos', nota: 'Capítulos sueltos o alguna temporada' },
-  { id: 'hace', texto: 'Hace mucho', nota: 'No la recuerdo bien' },
+  { id: 'ratos', texto: 'A ratos', nota: 'Capítulos sueltos o alguna temporada. La nota es opcional.', soloSeries: true },
+  { id: 'hace', texto: 'Hace mucho', nota: 'No la recuerdas bien. La nota es opcional.' },
 ];
 export const textoMatiz = (id) => MATICES.find((x) => x.id === (id || null))?.texto ?? '';
 
-/** Lo que cambia en la valoración al elegirlo. */
-export const cambiosMatiz = (id) => ({ matiz: id || null, cuenta_ranking: !id });
+/** Sin decir nada, ¿cuenta en la tier list? Con nota, siempre; sin ella, solo lo visto entero. */
+export const cuentaPorDefecto = (v) => !v?.matiz || v.nota != null;
 
-/** El selector (botones con data-matiz; '' = entera). */
-export const htmlMatiz = (actual, clase = '') => `
+/** Lo que cambia en la valoración al elegirlo (si cuenta o no, lo ajusta js/cp/datos.js). */
+export const cambiosMatiz = (id) => ({ matiz: id || null });
+
+/** El selector (botones con data-matiz; '' = entera). serie: con "A ratos". */
+export function htmlMatiz(actual, { clase = '', serie = false } = {}) {
+  // Una película marcada "A ratos" de antes la conserva hasta que se cambie.
+  const lista = MATICES.filter((x) => !x.soloSeries || serie || x.id === actual);
+  const nota = MATICES.find((x) => x.id === (actual ?? null))?.nota;
+  return `
   <div class="cp-matiz ${clase}">
     <span>¿Cómo la viste?</span>
-    <div role="radiogroup" aria-label="¿Cómo la viste?">${MATICES.map((x) => {
+    <div role="radiogroup" aria-label="¿Cómo la viste?">${lista.map((x) => {
       const on = (actual ?? null) === x.id;
-      return `<button type="button" role="radio" class="${on ? 'activo' : ''}" aria-checked="${on}" data-matiz="${x.id ?? ''}"${x.nota ? ` title="${x.nota}"` : ''}>${x.texto}</button>`;
+      return `<button type="button" role="radio" class="${on ? 'activo' : ''}" aria-checked="${on}" data-matiz="${x.id ?? ''}">${x.texto}</button>`;
     }).join('')}</div>
-    ${actual ? `<small>${MATICES.find((x) => x.id === actual)?.nota ?? ''}</small>` : ''}
+    ${nota ? `<small>${nota}</small>` : ''}
   </div>`;
+}

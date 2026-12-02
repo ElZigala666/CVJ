@@ -102,7 +102,7 @@ export function render(el, { sub, params, yo }) {
               <button type="button" class="cp-ficha-fav-btn${mia?.favorita ? ' activo' : ''}" data-cp-favorita aria-pressed="${!!mia?.favorita}" aria-label="${mia?.favorita ? 'Quitar de favoritas' : 'Favorita'}">${icono('favorita', { tam: 22, color: 'var(--cp-bombilla)' })}</button>
               <button type="button" class="cp-ficha-valorar" data-cp-valorar>${icono('mas', { tam: 20, color: 'currentColor' })}<span>${mia?.nota != null || mia?.resena ? 'Editar mi entrada' : 'Valorar'}</span></button>
             </section>
-            ${mia?.estado === 'vista' ? htmlMatiz(mia.matiz, 'en-ficha') : ''}
+            ${mia?.estado === 'vista' ? htmlMatiz(mia.matiz, { clase: 'en-ficha', serie }) : ''}
             <div class="cp-ficha-rec" data-k="rec">${htmlEnFicha('cp', id, 'cp-rec-boton')}</div>
             ${m.sinopsis ? `<p class="cp-ficha-sinopsis">${esc(m.sinopsis)}</p>` : ''}
             ${m.generos?.length ? `<p class="cp-ficha-generos">${m.generos.map((x) => `<span>${esc(x)}</span>`).join('')}</p>` : ''}

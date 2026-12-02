@@ -77,7 +77,7 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
   fila.className = 'cp-letras-rapidas';
   fila.setAttribute('role', 'group');
   fila.setAttribute('aria-label', 'Ponle nota (opcional)');
-  fila.innerHTML = `<div class="cp-letras-fila"><span class="cp-letras-texto">Nota</span>${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-cp-letra="${l}">${l}</button>`).join('')}</div>${htmlMatiz(datos.miValoracion(usuarioActual()?.id, medioId)?.matiz)}<i class="cp-letras-tiempo" style="animation-duration:${segundos}ms"></i>`;
+  fila.innerHTML = `<div class="cp-letras-fila"><span class="cp-letras-texto">Nota</span>${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-cp-letra="${l}">${l}</button>`).join('')}</div>${htmlMatiz(datos.miValoracion(usuarioActual()?.id, medioId)?.matiz, { serie: medioId[0] === 's' })}<i class="cp-letras-tiempo" style="animation-duration:${segundos}ms"></i>`;
   document.body.appendChild(fila);
   // Encima del botón (o debajo si no cabe), dentro de la pantalla.
   const ancho = fila.offsetWidth;
@@ -90,11 +90,13 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
   esta.addEventListener('click', (e) => {
     const mz = e.target.closest('[data-matiz]');
     if (mz) {
-      // "A ratos" o "Hace mucho": sin nota ni tier list, y listo.
+      // La nota sigue siendo opcional: la fila se queda un poco más por si se quiere poner.
       e.stopPropagation();
       const uid = usuarioActual()?.id;
       if (uid) datos.guardarValoracion(uid, medioId, cambiosMatiz(mz.dataset.matiz), aviso);
-      cerrarLetras();
+      esta.querySelector('.cp-matiz').outerHTML = htmlMatiz(mz.dataset.matiz || null, { serie: medioId[0] === 's' });
+      clearTimeout(reloj);
+      reloj = setTimeout(cerrarLetras, segundos);
       aviso(`Vista: ${textoMatiz(mz.dataset.matiz).toLowerCase()}`, 1400);
       return;
     }

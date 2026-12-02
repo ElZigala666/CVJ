@@ -300,9 +300,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (migración 055; las escribe la función, acción `saga`; se piden otra vez pasada una semana).
   Sagas que sigo (`#cp/sagas`, `js/cp/pantallas/sagas.js`): las sagas con algo visto por mí, más o menos
   las que sigo o dejo de seguir a mano (`cp_preferencias.sagas` = {si, no}).
-  Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos',
-  'hace'; estas dos, vistas pero por defecto sin tier list ni pedir nota (Valorar, ficha y letras
-  rápidas). "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
+  Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos'
+  (solo series), 'hace'; se valoran igual: solo cambia si cuentan por defecto (`cuentaPorDefecto`: con
+  nota sí; sin nota, solo lo visto entero; lo elegido a mano se respeta: `filaCon` de datos.js). Filtro en
+  la Biblioteca y atajo "Para volver a verlas". "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
   la tarjeta = Valorar, y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
   idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.
   Buscar: arriba "Quizá buscas" (≤ 3, `js/cp/parecidos.js`: parecido del título + popularidad + grupo;

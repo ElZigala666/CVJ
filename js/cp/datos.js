@@ -8,6 +8,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { cliente } from '../supabase.js';
 import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';
+import { cuentaPorDefecto } from './matiz.js';
 
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
@@ -251,11 +252,13 @@ function filaCon(uid, medioId, cambios) {
     ...(antes ?? {}), ...cambios, actualizado_en: ahora,
   };
   if (!antes || antes.estado !== fila.estado) fila.estado_en = ahora;
-  // El matiz ("a ratos", "hace mucho") es solo de lo visto; al dejar de serlo, vuelve a contar.
-  if (fila.estado !== 'vista' && fila.matiz) {
-    fila.matiz = null;
-    if (cambios.cuenta_ranking === undefined) fila.cuenta_ranking = true;
-  }
+  // El matiz ("a ratos", "hace mucho") es solo de lo visto.
+  if (fila.estado !== 'vista') fila.matiz = null;
+  // Contar en la tier list: si estaba en su valor por defecto, sigue al nuevo (da igual si antes se
+  // pone la nota o el matiz); si se eligió otra cosa a mano, se respeta.
+  // Quitar solo la nota no la saca.
+  const soloQuitaNota = antes?.nota != null && fila.nota == null && fila.estado === antes.estado && fila.matiz === (antes.matiz ?? null);
+  if (cambios.cuenta_ranking === undefined && !soloQuitaNota && (!antes || (antes.cuenta_ranking !== false) === cuentaPorDefecto(antes))) fila.cuenta_ranking = cuentaPorDefecto(fila);
   if (fila.resena != null) fila.resena = String(fila.resena).trim().slice(0, 280) || null;
   return fila;
 }

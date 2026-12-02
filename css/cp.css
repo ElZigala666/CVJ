@@ -355,14 +355,18 @@ html[data-cp] #aviso { bottom: calc(100px + env(safe-area-inset-bottom)); }
 }
 .cp-letras-fila { display: flex; align-items: center; gap: 5px; }
 /* ¿Cómo la viste? (en Valorar, la ficha y las letras rápidas) */
-.cp-matiz { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; }
-.cp-matiz > span { font-weight: 600; opacity: .75; }
-.cp-matiz > div { display: flex; gap: 4px; }
-.cp-matiz button { min-height: 36px; padding: 0 11px; border: 1px solid color-mix(in srgb, currentColor 28%, transparent); border-radius: 18px; background: transparent; color: inherit; font-size: 13px; font-weight: 600; }
-.cp-matiz button.activo { background: color-mix(in srgb, currentColor 20%, transparent); border-color: transparent; }
-.cp-matiz > small { flex: 1 0 100%; font-size: 12px; opacity: .7; }
+.cp-matiz { --mz-on: var(--cp-papel); --mz-tinta: var(--cp-tinta); display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.cp-matiz > span { font-weight: 700; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; opacity: .75; }
+.cp-matiz > div { display: flex; padding: 3px; border-radius: 12px; background: color-mix(in srgb, currentColor 9%, transparent); }
+.cp-matiz button { flex: 1; min-height: 40px; padding: 0 10px; border: 0; border-radius: 9px; background: transparent; color: inherit; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.cp-matiz button.activo { background: var(--mz-on); color: var(--mz-tinta); }
+.cp-matiz > small { font-size: 12px; opacity: .7; }
+[data-ref="matiz"] .cp-matiz { --mz-on: var(--cp-tinta); --mz-tinta: var(--cp-papel); margin: 6px 0; }
+.cp-matiz.en-ficha { margin: 24px 16px 0; max-width: 420px; }
+.cp-bib-como button { font-size: 12.5px; white-space: nowrap; padding: 0 4px; }
 .cp-letras-rapidas .cp-matiz { color: var(--cp-crema, #F6EBDD); flex-wrap: nowrap; justify-content: center; }
-.cp-letras-rapidas .cp-matiz > span { display: none; }
+.cp-letras-rapidas .cp-matiz > span, .cp-letras-rapidas .cp-matiz > small { display: none; }
+.cp-letras-rapidas .cp-matiz button { min-height: 36px; }
 .cp-letras-rapidas.visible { opacity: 1; transform: none; }
 .cp-letras-texto { font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--cp-texto-2, #BFA994); margin-right: 2px; }
 .cp-letras-rapidas .letra { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 10px; font-family: var(--fuente-titulos); font-size: 16px; font-weight: 700; cursor: pointer; }
@@ -1056,3 +1060,4 @@ html[data-cp] .galeria-indicador { z-index: 30; }
 .cp-sagas .cp-mini.sin-ver .cp-poster { opacity: .4; }
 .cp-sagas .cp-mini-pie { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (min-width: 768px) { .cp-sagas { padding: 28px 0 40px; max-width: 900px; } }
+@media (min-width: 768px) { .cp-matiz.en-ficha { grid-column: 2; margin: 24px 0 0; width: 100%; } }

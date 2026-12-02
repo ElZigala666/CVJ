@@ -9,7 +9,7 @@ import { icono } from '../icons.js';
 import * as datos from './datos.js';
 import { esc, poster, rutaMedio } from './ui.js';
 import { marcas } from './marcar.js';
-import { textoMatiz } from './matiz.js';
+import { MATICES, textoMatiz } from './matiz.js';
 
 const ESTADOS = [
   ['vista', 'Vistas', (v) => v.estado === 'vista'],
@@ -18,6 +18,8 @@ const ESTADOS = [
   ['dejada', 'La dejé', (v) => v.estado === 'dejada'],
   ['favoritas', 'Favoritas', (v) => v.favorita],
 ];
+// Cómo las vi (solo en Vistas): todas o uno de los matices.
+const COMO = [['todas', 'Todas'], ...MATICES.map((x) => [x.id ?? 'entera', x.id ? x.texto : 'Enteras'])];
 const ORDENES = [['fecha', 'Fecha'], ['nota', 'Nota'], ['titulo', 'Título'], ['anio', 'Año']];
 const PASO = 60;
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -38,7 +40,9 @@ export function montarBiblioteca(cont, uid, inicial = null) {
     const cuenta = Object.fromEntries(ESTADOS.map(([id, , f]) => [id, todas.filter((x) => f(x.v)).length]));
     const filtro = ESTADOS.find((e) => e[0] === s.estado)?.[2] ?? ESTADOS[0][2];
     const q = normal(s.texto).trim();
-    let lista = todas.filter((x) => filtro(x.v) && (s.tipo === 'todo' || x.m.tipo === s.tipo)
+    const nComo = Object.fromEntries(COMO.map(([id]) => [id, todas.filter((x) => x.v.estado === 'vista' && (id === 'todas' || (x.v.matiz ?? 'entera') === id)).length]));
+    const como = s.estado === 'vista' ? s.como ?? 'todas' : 'todas';
+    let lista = todas.filter((x) => filtro(x.v) && (como === 'todas' || (x.v.matiz ?? 'entera') === como) && (s.tipo === 'todo' || x.m.tipo === s.tipo)
       && (!q || normal(x.m.titulo).includes(q) || normal(x.m.titulo_original).includes(q)));
     const porTitulo = (a, b) => a.m.titulo.localeCompare(b.m.titulo, 'es');
     lista.sort({
@@ -53,7 +57,9 @@ export function montarBiblioteca(cont, uid, inicial = null) {
       <div class="cp-bib-filtros">
         <div class="cp-filtros" role="tablist" aria-label="Qué enseñar">
           ${ESTADOS.map(([id, t]) => `<button type="button" role="tab" class="cp-filtro${s.estado === id ? ' activo' : ''}" aria-selected="${s.estado === id}" data-bib-estado="${id}">${t} <small>${cuenta[id]}</small></button>`).join('')}
+          ${esMia && nComo.hace ? `<button type="button" class="cp-filtro${como === 'hace' ? ' activo' : ''}" aria-pressed="${como === 'hace'}" data-bib-volver>Para volver a verlas <small>${nComo.hace}</small></button>` : ''}
         </div>
+        ${s.estado === 'vista' && (nComo.ratos || nComo.hace) ? `<div class="cp-segmentado cp-bib-como" role="tablist" aria-label="Cómo las ${esMia ? 'vi' : 'vio'}">${COMO.map(([id, t]) => `<button type="button" role="tab" class="${como === id ? 'activo' : ''}" aria-selected="${como === id}" data-bib-como="${id}">${t}</button>`).join('')}</div>` : ''}
         <div class="cp-bib-fila">
           <div class="cp-segmentado" role="tablist" aria-label="Tipo">
             ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="${s.tipo === v ? 'activo' : ''}" aria-selected="${s.tipo === v}" data-bib-tipo="${v}">${t}</button>`).join('')}
@@ -81,7 +87,10 @@ export function montarBiblioteca(cont, uid, inicial = null) {
   const clic = (e) => {
     const t = e.target;
     const est = t.closest('[data-bib-estado]');
-    if (est) { s.estado = est.dataset.bibEstado; s.cuantas = PASO; pintar(); return; }
+    if (est) { s.estado = est.dataset.bibEstado; s.como = 'todas'; s.cuantas = PASO; pintar(); return; }
+    const como = t.closest('[data-bib-como]');
+    if (como) { s.como = como.dataset.bibComo; s.cuantas = PASO; pintar(); return; }
+    if (t.closest('[data-bib-volver]')) { s.estado = 'vista'; s.como = s.como === 'hace' ? 'todas' : 'hace'; s.cuantas = PASO; pintar(); return; }
     const tipo = t.closest('[data-bib-tipo]');
     if (tipo) { s.tipo = tipo.dataset.bibTipo; s.cuantas = PASO; pintar(); return; }
     if (t.closest('[data-bib-mas]')) { s.cuantas += PASO; pintar(); }

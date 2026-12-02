@@ -269,6 +269,9 @@ const miniSuyo = (a, portal) => `
     ${foto(a.personaje, 72)}${marcaCp(a.ambito, portal)}<span><strong>${esc(a.personaje.nombre)}</strong></span><small>${enDisputa(a.personaje_id) ? 'En disputa' : esc(nombreGrupo(a.grupo))}</small>
   </a>`;
 
+/** Todos los de alguien, en rejilla. */
+export const htmlPersonajesDe = (uid, portal) => { const l = suyos(uid, portal); return l.length ? `<div class="se-rejilla se-hoja-todos">${l.map((a) => miniSuyo(a, portal)).join('')}</div>` : ''; };
+
 /** Vitrina del perfil: sus personajes (y las propuestas sin responder, si es el mío). */
 export function htmlVitrina(uid, portal, titulo) {
   const yo = usuarioActual()?.id;

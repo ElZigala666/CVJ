@@ -4,6 +4,7 @@ import { registrarFuente } from '../recomendar.js';
 import * as cvj from '../datos.js';
 import * as datos from './datos.js';
 import { poster, rutaMedio, visto } from './ui.js';
+import { marcar, mostrarLetras } from './marcar.js';
 import './tmdb.js'; // registra cómo asegurar el medio antes de guardar
 
 registrarFuente('cp', {
@@ -22,6 +23,14 @@ registrarFuente('cp', {
     // "La veré": a Quiero ver (si no está ya en alguna lista).
     if (ok && respuesta === 'si' && !datos.miValoracion(r.para, r.medio_id)?.estado) return datos.guardarValoracion(r.para, r.medio_id, { estado: 'quiero' }, aviso);
     return ok;
+  },
+  yaVi: 'Ya la vi',
+  // Vista (con su Deshacer) y, si se quiere, la letra.
+  marcarYa(r, boton) {
+    const sitio = boton.getBoundingClientRect();
+    if (visto(datos.miValoracion(r.para, r.medio_id))) return;
+    marcar(r.medio_id, 'vista');
+    mostrarLetras(sitio, r.medio_id);
   },
   aceptar: 'La veré',
   alAceptar: 'En tu lista Quiero ver',

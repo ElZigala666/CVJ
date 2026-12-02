@@ -123,19 +123,64 @@ export const unidadDe = (filtro) => UNIDAD[filtro] ?? UNIDAD.todo;
 // ---------------------------------------------------------------------------
 // La bandeja "Vistas sin nota" (mi tier list)
 // ---------------------------------------------------------------------------
-let bandejaAbierta = true;
+let bandejaAbierta = false;
 
 /** Lo visto (o dejado o viendo) sin nota que cuenta en la tier list. */
 export const sinNota = (uid) => datos.valoracionesDeUsuario(uid)
   .filter((v) => v.nota == null && ['vista', 'dejada', 'viendo'].includes(v.estado) && v.cuenta_ranking !== false && datos.medio(v.medio_id))
   .sort((a, b) => String(b.estado_en).localeCompare(String(a.estado_en)));
 
+/** Lo de cada rango: { S: [{ medio, … }], … }. */
+export const rangosDe = (uid) => datosCp(`cp:${uid}:todo`).filas;
+
+/** "Colocar": una a una, la letra de cada vista sin nota (o saltarla). */
+export function abrirColocar(tipo = 'todo') {
+  const yo = usuarioActual()?.id;
+  const cola = sinNota(yo).filter((v) => tipo === 'todo' || datos.medio(v.medio_id).tipo === tipo).map((v) => v.medio_id);
+  const hechas = [];
+  let i = 0;
+  abrirHoja({
+    titulo: 'Colocar',
+    html: '<div class="cp-colocar-hoja" data-ref="c"></div>',
+    alMontar(cuerpo, cerrar) {
+      const cont = cuerpo.querySelector('[data-ref="c"]');
+      const pintar = () => {
+        const m = datos.medio(cola[i]);
+        if (!m) {
+          cont.innerHTML = `<p class="ajustes-nota">${hechas.length ? `${hechas.length} ${hechas.length === 1 ? 'colocada' : 'colocadas'}. No queda ninguna.` : 'No queda ninguna.'}</p><button type="button" class="boton-principal" data-c="fin">Listo</button>`;
+          return;
+        }
+        const url = urlPoster(m.poster, 180);
+        cont.innerHTML = `
+          <small class="ajustes-nota">${i + 1} de ${cola.length}</small>
+          <div class="cp-colocar-poster" style="--bloque:${colorBloque(m.id)}">${url ? `<img src="${esc(url)}" alt="">` : ''}</div>
+          <strong>${esc(m.titulo)}</strong><small class="ajustes-nota">${m.anio ?? ''}</small>
+          <div class="cp-colocar-letras">${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-c-letra="${l}">${l}</button>`).join('')}</div>
+          <div class="fila-botones"><button type="button" class="boton-secundario neutro" data-c="atras"${i ? '' : ' disabled'}>Anterior</button><button type="button" class="boton-secundario neutro" data-c="saltar">Saltar</button></div>`;
+      };
+      cont.addEventListener('click', (e) => {
+        const l = e.target.closest('[data-c-letra]');
+        if (l) {
+          datos.guardarValoracion(yo, cola[i], { nota: letraANota(l.dataset.cLetra), cuenta_ranking: true }, aviso);
+          if (!hechas.includes(cola[i])) hechas.push(cola[i]);
+          i++;
+          pintar();
+          return;
+        }
+        const b = e.target.closest('[data-c]')?.dataset.c;
+        if (b === 'saltar') { i++; pintar(); } else if (b === 'atras' && i) { i--; pintar(); } else if (b === 'fin') cerrar();
+      });
+      pintar();
+    },
+  });
+}
+
 export function bandeja(uid) {
   const lista = sinNota(uid);
   if (!lista.length) return '';
   return `
     <details class="cp-bandeja" data-cp-bandeja${bandejaAbierta ? ' open' : ''}>
-      <summary><span>Vistas sin nota <b>${lista.length}</b></span><small>Arrastra cada una a su rango</small></summary>
+      <summary><span>Arrastrar a mano <b>${lista.length}</b></span><small>Arrastra cada una a su rango</small></summary>
       <div class="cp-bandeja-lista">${lista.map((v) => {
         const m = datos.medio(v.medio_id);
         const url = urlPoster(m.poster, 72);

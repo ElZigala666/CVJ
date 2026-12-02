@@ -355,7 +355,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - **CP, estructura v2** (`cp-diseno-v2/`; manda sobre lo anterior): pestañas Cartelera · Descubrir · + · Biblioteca ·
   Mi sala (`js/cp/barra.js`, `v: 3`, personalizable). Cada sección, su pantalla: `#cp/descubrir`, `#cp/fila/{clave}`,
   `#cp/biblioteca[/{estado}]`, `#cp/tiers`, `#cp/afinidad`, `#cp/recomendaciones`, `#cp/actividad`, `#cp/deseado`
-  (`js/cp/pantallas/secciones.js` y `descubrir.js`); los enlaces viejos `#cp/perfil/{yo}/…` llevan a ellas (`VIEJAS`
+  (`js/cp/pantallas/secciones.js` y `descubrir.js`); las de otro, `#cp/perfil/{id}/{sección}` (`DE_OTRO` de app.js);
+  las salas, resumen en bloques (`tile()` de `perfil.js`: `.solo-movil` / `.solo-esc` a 1024 px). "Colocar" (`abrirColocar`
+  de `tiers.js`), "Recomendarle" (`js/cp/recomendar-a.js`), "Ya la vi" en las recomendaciones (`yaVi` de la fuente); los enlaces viejos `#cp/perfil/{yo}/…` llevan a ellas (`VIEJAS`
   en `js/cp/app.js`; `RAIZ` = de qué pestaña cuelga cada una). Mi sala solo resume. Cabeceras de `piezas.js`: raíz
   (`cabeceraRaiz`, "‹ CVJ") y dedicadas (`cabeceraDentro`, atrás y hexágono). Cartelera: lo del grupo
   (`js/cp/grupo.js`; `js/cp/actividad.js` junta lo seguido de una persona; la grande, `destacada()`); en ≥ 1024 px,

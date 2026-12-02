@@ -1,55 +1,84 @@
-// Las pantallas propias de CP (cp-diseno-v2, 00): cada sección, la suya. Con "‹ Atrás" y el hexágono de CVJ:
+// Las pantallas propias de CP (cp-diseno-v2): cada sección, la suya. Con "‹ Atrás" y el hexágono de CVJ:
 //   #cp/tiers  #cp/afinidad  #cp/recomendaciones (cuelgan de Mi sala, con sus pestañas arriba)
 //   #cp/actividad  #cp/deseado (de la Cartelera) · #cp/fila/{clave} (una fila de Descubrir, entera)
-// y Biblioteca (#cp/biblioteca[/quiero|favoritas]), que es pantalla raíz: "‹ CVJ".
+// Biblioteca (#cp/biblioteca[/{estado}]) es pantalla raíz: "‹ CVJ".
+// Y las de otro (#cp/perfil/{id}/biblioteca|quiero|favoritas|viendo|tiers|soyese|comparar): uid = esa persona.
+import { icono } from '../../icons.js';
 import { pintarHtml, conservarScroll } from '../../ui.js';
-import { clicTiers, cambioTiers } from '../../vistas-perfil.js';
-import { htmlTeRecomiendan, htmlMisRecomendaciones, htmlMejorRecomendador } from '../../recomendar.js';
+import { clicTiers, cambioTiers, ordenandoTiers } from '../../vistas-perfil.js';
+import { htmlResponder, htmlRecibidas, htmlEnviadas, htmlMejorRecomendador, pendientes } from '../../recomendar.js';
 import * as cvj from '../../datos.js';
 import * as datos from '../datos.js';
 import * as soyese from '../../soyese.js';
 import '../recomendaciones.js';
+import { elegirParaRecomendar } from '../recomendar-a.js';
 import { cabeceraDentro, cabeceraRaiz, pestanasSala, tarjetaQuiero } from '../piezas.js';
-import { htmlTiersCp, bandeja } from '../tiers.js';
-import { htmlAfinidad } from '../afinidad.js';
+import { htmlTiersCp, bandeja, sinNota, abrirColocar } from '../tiers.js';
+import { htmlAfinidad, htmlComparar, clicAfinidad } from '../afinidad.js';
 import { montarBiblioteca } from '../biblioteca.js';
 import { filas, htmlFilaActividad } from '../actividad.js';
 import { queremosVer } from '../grupo.js';
 import * as desc from '../descubrir.js';
-import { esc, tituloSeccion } from '../ui.js';
+import { esc, poster, tituloSeccion } from '../ui.js';
 
 let filtroTiers = 'todo';
+let recs = null; // responder | recibidas | enviadas (la primera vez, según haya)
 const PASO = 30;
+const BIB = { biblioteca: null, quiero: 'quiero', favoritas: 'favoritas', viendo: 'viendo' };
+const lupa = `<button type="button" class="cp-cuadrado" data-bib-lupa aria-label="Buscar en la biblioteca">${icono('buscar', { tam: 20, color: 'currentColor' })}</button>`;
 
-export function render(el, { sub, params, yo }) {
+export function render(el, { sub, params, yo, uid = null }) {
+  const de = uid ?? yo.id;
+  const esMio = de === yo.id;
   let cuantas = PASO;
-  let quitarBib = null;
   let vigia = null;
-  const titulo = { tiers: 'Tier list', afinidad: 'Afinidad', recomendaciones: 'Recomendaciones', actividad: 'Toda la actividad', deseado: 'Lo más deseado', fila: 'Descubrir' }[sub];
+  let opciones = false; // las de la tier list (≡)
+  const titulo = { tiers: 'Tier list', afinidad: 'Afinidad', recomendaciones: 'Recomendaciones', actividad: 'Toda la actividad', deseado: 'Lo más deseado', fila: 'Descubrir', soyese: 'Soy ese', comparar: 'Comparar' }[sub];
+  const salaDe = () => `Sala de ${datos.usuario(de)?.nombre ?? ''}`;
 
-  if (sub === 'biblioteca') {
-    el.innerHTML = `${cabeceraRaiz('Biblioteca')}<div class="cp-biblioteca" data-propio></div>`;
-    const estado = ['vista', 'viendo', 'quiero', 'dejada', 'favoritas'].includes(params[1]) ? params[1] : null;
-    quitarBib = montarBiblioteca(el.querySelector('.cp-biblioteca'), yo.id, estado);
-    return () => quitarBib();
+  if (sub in BIB) {
+    const pedido = esMio ? (['vista', 'viendo', 'quiero', 'dejada', 'favoritas'].includes(params[1]) ? params[1] : null) : BIB[sub];
+    const cab = () => (esMio ? cabeceraRaiz('Biblioteca').replace(/<a class="cp-campana[\s\S]*?<\/a>/, lupa) : cabeceraDentro('Biblioteca', salaDe(), lupa));
+    el.innerHTML = `${cab()}<div class="cp-biblioteca" data-propio></div>`;
+    const bib = montarBiblioteca(el.querySelector('.cp-biblioteca'), de, pedido);
+    const clic = (e) => { if (e.target.closest('[data-bib-lupa]')) bib.buscar(); };
+    el.addEventListener('click', clic);
+    return () => { bib.quitar(); el.removeEventListener('click', clic); };
   }
 
   const cuerpo = () => {
     if (sub === 'tiers') {
+      const sin = esMio ? sinNota(de).filter((v) => filtroTiers === 'todo' || datos.medio(v.medio_id).tipo === filtroTiers) : [];
+      const orden = ordenandoTiers() === `cp:${de}:${filtroTiers}`;
       return `
-        <section class="cp-seccion cp-perfil-tiers">
-          ${bandeja(yo.id)}
-          <div class="cp-segmentado" role="tablist" aria-label="Qué enseñar">
-            ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="${filtroTiers === v ? 'activo' : ''}" aria-selected="${filtroTiers === v}" data-cp-tfiltro="${v}">${t}</button>`).join('')}
+        <section class="cp-tiers-v2${opciones || orden ? ' abierta' : ''}">
+          ${sin.length && !orden ? `
+            <button type="button" class="cp-colocar" data-colocar>
+              <span class="cp-colocar-pila" aria-hidden="true">${sin.slice(0, 3).reverse().map((v, i) => `<i class="p${i}">${poster(datos.medio(v.medio_id), { ancho: 36 })}</i>`).join('')}</span>
+              <span><strong>${sin.length === 1 ? '1 vista sin colocar' : `${sin.length} vistas sin colocar`}</strong><small>Una a una, en ${sin.length < 30 ? 'un minuto' : `unos ${Math.ceil(sin.length / 30)} minutos`}</small></span>
+              <b>Colocar</b>
+            </button>` : ''}
+          <div class="cp-chips cp-tiers-chips" role="tablist" aria-label="Qué enseñar">
+            ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="cp-chip${filtroTiers === v ? ' activo' : ''}" aria-selected="${filtroTiers === v}" data-cp-tfiltro="${v}">${t}</button>`).join('')}
+            <button type="button" class="cp-cuadrado pequeno" data-tiers-opciones aria-expanded="${opciones}" aria-label="Vista y orden">${icono('arrastrar', { tam: 18, color: 'currentColor' })}</button>
           </div>
-          <div class="cp-tiers">${htmlTiersCp(yo.id, filtroTiers)}</div>
+          <div class="cp-tiers">${htmlTiersCp(de, filtroTiers)}</div>
+          ${esMio ? bandeja(de) : ''}
           <p class="cp-leyenda"><i class="cp-leyenda-franja"></i>La franja dorada marca las series</p>
         </section>`;
     }
     if (sub === 'afinidad') return htmlAfinidad(yo);
+    if (sub === 'comparar') { const u = datos.usuario(de); return u ? htmlComparar(cvj.usuario(yo.id) ?? yo, u) : '<p class="cp-pista cp-hueco-texto">Cargando…</p>'; }
+    if (sub === 'soyese') return soyese.htmlPersonajesDe(de, 'cp') || '<p class="cp-pista cp-hueco-texto">Sin personajes todavía.</p>';
     if (sub === 'recomendaciones') {
-      const h = htmlTeRecomiendan('cp', (t) => tituloSeccion(t, { icono: 'quiero' })) + htmlMisRecomendaciones('cp', yo.id, (t) => tituloSeccion(t, { icono: 'compartir' }));
-      return `${h || '<p class="cp-pista cp-hueco-texto">Nada todavía. En la ficha de cualquier película o serie, «Recomendar a…».</p>'}${htmlMejorRecomendador('cp', (t) => tituloSeccion(t, { icono: 'compartir' }))}`;
+      const n = pendientes('cp', yo.id).length;
+      recs ??= n ? 'responder' : 'recibidas';
+      const h = { responder: htmlResponder, recibidas: htmlRecibidas, enviadas: htmlEnviadas }[recs]('cp');
+      const vacio = { responder: 'Nada por responder.', recibidas: 'Nadie te ha recomendado nada todavía.', enviadas: 'Aún no has recomendado nada. Prueba con el botón «+».' }[recs];
+      return `
+        <div class="cp-segmentado cp-seg-v2" role="tablist" aria-label="Recomendaciones">${[['responder', `Responder${n ? ` ${n}` : ''}`], ['recibidas', 'Recibidas'], ['enviadas', 'Enviadas']].map(([v, t]) => `<button type="button" role="tab" class="${recs === v ? 'activo' : ''}" aria-selected="${recs === v}" data-recs="${v}">${t}</button>`).join('')}</div>
+        <div class="cp-recs">${h || `<p class="cp-pista">${vacio}</p>`}</div>
+        ${htmlMejorRecomendador('cp', (t) => tituloSeccion(t))}`;
     }
     if (sub === 'actividad') {
       const l = filas({ pactos: true });
@@ -63,18 +92,27 @@ export function render(el, { sub, params, yo }) {
     return desc.htmlRejilla(params[1] ?? '');
   };
 
-  const pintar = () => {
+  const cabecera = () => {
+    if (!esMio) return cabeceraDentro(titulo, salaDe());
+    if (sub === 'fila') return cabeceraDentro(desc.tituloDe(params[1] ?? ''), 'Descubrir');
     const deSala = ['tiers', 'afinidad', 'recomendaciones'].includes(sub);
-    conservarScroll(el, () => pintarHtml(el, `
-      ${cabeceraDentro(sub === 'fila' ? desc.tituloDe(params[1] ?? '') : titulo, deSala ? 'Mi sala' : sub === 'fila' ? 'Descubrir' : 'Cartelera')}
-      ${deSala ? pestanasSala(sub) : ''}
-      <div class="cp-dentro" data-sub="${esc(sub)}">${cuerpo()}</div>`));
+    const c = cabeceraDentro(titulo, deSala ? 'Mi sala' : 'Cartelera', sub === 'recomendaciones' ? `<button type="button" class="cp-cuadrado acento" data-recomendar aria-label="Recomendar algo">${icono('mas', { tam: 20, color: 'currentColor' })}</button>` : '');
+    return deSala ? c + pestanasSala(sub) : c;
+  };
+  const pintar = () => {
+    conservarScroll(el, () => pintarHtml(el, `${cabecera()}<div class="cp-dentro" data-sub="${esc(sub)}">${cuerpo()}</div>`));
     vigia?.mirar();
   };
   const clic = (e) => {
     const f = e.target.closest('[data-cp-tfiltro]');
     if (f) { filtroTiers = f.dataset.cpTfiltro; pintar(); return; }
+    if (e.target.closest('[data-tiers-opciones]')) { opciones = !opciones; pintar(); return; }
+    if (e.target.closest('[data-colocar]')) { abrirColocar(filtroTiers); return; }
+    if (e.target.closest('[data-recomendar]')) { elegirParaRecomendar(); return; }
+    const r = e.target.closest('[data-recs]');
+    if (r) { recs = r.dataset.recs; pintar(); return; }
     if (e.target.closest('[data-mas]')) { cuantas += PASO; pintar(); return; }
+    if (sub === 'afinidad' && clicAfinidad(e)) { pintar(); return; }
     if (sub === 'tiers') clicTiers(e);
   };
   const cambio = (e) => { if (sub === 'tiers') cambioTiers(e); };
@@ -82,6 +120,6 @@ export function render(el, { sub, params, yo }) {
   el.addEventListener('change', cambio);
   pintar();
   if (sub === 'fila') { vigia = desc.observar(el, pintar); vigia.mirar(); }
-  const quitar = [datos.suscribir(pintar), cvj.suscribir(pintar), ...(sub === 'actividad' ? [soyese.suscribir(pintar)] : [])];
+  const quitar = [datos.suscribir(pintar), cvj.suscribir(pintar), ...(['actividad', 'soyese'].includes(sub) ? [soyese.suscribir(pintar)] : [])];
   return () => { for (const q of quitar) q(); vigia?.quitar(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); };
 }

@@ -184,19 +184,19 @@ export function htmlTiersFuente(lista) {
     ${f.sub ? `<p class="tiers-sub">${f.sub(t)}</p>` : ''}
     ${barraTiers(lista, t)}
     <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : galeriaDe(t)}>
-      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 72 : 51 })), f.vacioRango)).join('')}
+      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 72 : 51 })), f.vacioRango, true)).join('')}
     </div>
     ${orden ? '' : botonImagen(lista)}`;
 }
 
-function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier') {
+function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier', conCuenta = false) {
   const llenos = items.filter(Boolean);
   const abierto = modo === 'completa' || desplegados.has(`${lista}:${l}`);
   const visibles = abierto ? llenos : llenos.slice(0, EN_FILA);
   const resto = llenos.length - visibles.length;
   const letra = `
     <span class="tier-letra-l">${l}</span>
-    <span class="tier-rango">${rangoCorto(l)}</span>`;
+    <span class="tier-rango">${conCuenta ? llenos.length : rangoCorto(l)}</span>`;
   return `
   <div class="tier-fila${modo === 'compacta' ? ` compacta${abierto ? ' abierta' : ''}` : ''}">
     ${modo === 'compacta' && llenos.length
@@ -210,6 +210,7 @@ function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier') {
 }
 
 /** Clics de la tier list (vista, ordenar, imagen, desplegar un rango). true si era suyo. */
+export const ordenandoTiers = () => ordenando;
 export function clicTiers(e) {
   // En el modo Ordenar las portadas no abren la ficha (se arrastran).
   if (ordenando && e.target.closest('.tiers.ordenando .tier-item')) { e.preventDefault(); return true; }

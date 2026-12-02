@@ -49,7 +49,7 @@ function numeros(f, uid) {
 /** Las respuestas. Van dentro de enlaces (avisos): son <span role="button"> con su delegado. */
 function botones(f, r) {
   const b = (resp, texto, clase) => `<span role="button" tabindex="0" class="rec-boton ${clase}" data-rec-resp="${resp}" data-rec="${esc(r.id)}" data-rec-fuente="${f.id}">${texto}</span>`;
-  return `<span class="rec-botones">${b('si', f.aceptar, 'si')}${b('no', 'Ni de coña', 'no')}</span>`;
+  return `<span class="rec-botones">${b('si', f.aceptar, 'si')}${f.yaVi ? b('ya', f.yaVi, 'no') : ''}${b('no', 'Ni de coña', 'no')}</span>`;
 }
 
 /** En un aviso: las respuestas si sigue pendiente, o qué respondí. */
@@ -104,6 +104,33 @@ export function htmlTeRecomiendan(id, titulo) {
       ${pend.length ? `<span class="rec-sub">Pendientes de responder <b class="rec-contador">${pend.length}</b></span>${pend.slice(0, A_LA_VISTA).map((r) => filaRecibida(f, r)).join('')}${verTodas(f, 'pendientes', pend.length)}` : ''}
       ${si.length ? `<span class="rec-sub">${f.aceptada} (${si.length})</span>${si.slice(0, A_LA_VISTA).map((r) => filaRecibida(f, r)).join('')}${verTodas(f, 'aceptadas', si.length)}` : ''}
     </section>`;
+}
+// La pantalla de Recomendaciones de CP (cp-diseno-v2 12): por responder, recibidas y enviadas.
+export function htmlResponder(id) {
+  const f = fuente(id);
+  return pendientes(id, usuarioActual()?.id).map((r) => {
+    const c = f.cosa(r);
+    const u = f.usuario(r.de);
+    return `
+      <article class="rec-carta" data-k="rc-${esc(r.id)}">
+        <a href="${f.ruta(c)}">${f.imagen(c, 64)}<span><small>${avatar(u, 22)}<span>${esc(u.nombre)} te ${f.verbo} · ${esc(tiempoRelativo(r.creado_en).toLowerCase())}</span></small><strong>${esc(f.titulo(c))}</strong>${r.mensaje ? `<span class="rec-carta-texto">«${esc(r.mensaje)}»</span>` : ''}</span></a>
+        ${botones(f, r)}
+      </article>`;
+  }).join('');
+}
+const MIO = (f, r) => ({ hecha: f.yaHecha.replace(/^Ya l[ao] ha /, (t) => t.replace('ha', 'has')), si: `Dijiste «${f.aceptar}»`, no: 'Dijiste «Ni de coña»', pendiente: 'Sin responder' }[estadoDe(f, r)]);
+export function htmlRecibidas(id) {
+  const f = fuente(id);
+  return validas(f).filter((r) => r.para === usuarioActual()?.id).sort(recientes).map((r) => {
+    const c = f.cosa(r);
+    return `<a class="rec-enlace rec-enviada" href="${f.ruta(c)}" data-k="rr-${esc(r.id)}">${f.imagen(c, 44)}<span class="rec-texto"><strong>${esc(f.titulo(c))}</strong><small>${avatar(f.usuario(r.de), 18)}<span>${esc(f.usuario(r.de).nombre)} · ${esc(MIO(f, r))}</span></small></span></a>`;
+  }).join('');
+}
+export function htmlEnviadas(id) {
+  const f = fuente(id);
+  const n = numeros(f, usuarioActual()?.id);
+  if (!n.total) return '';
+  return `<div class="rec-cifras"><div><b>${n.total}</b><small>Hechas</small></div><div><b>${n.aceptadas}</b><small>Aceptadas</small></div><div><b>${n.media != null ? formatearNota(n.media) : '—'}</b><small>Nota media</small></div></div>${[...n.suyas].sort(recientes).map((r) => filaEnviada(f, r)).join('')}`;
 }
 const aceptadas = (f, uid) => validas(f).filter((r) => r.para === uid && estadoDe(f, r) === 'si').sort(recientes);
 
@@ -161,7 +188,10 @@ export function htmlEnFicha(id, cosa, claseBoton) {
 // ---------------------------------------------------------------------------
 // Hojas
 // ---------------------------------------------------------------------------
-function abrirRecomendar(f, cosa) {
+/** "Recomendar a…" desde fuera de la ficha (para = ya elegida esa persona). */
+export const recomendarCosa = (id, cosa, para = null) => abrirRecomendar(fuente(id), cosa, para);
+
+function abrirRecomendar(f, cosa, para = null) {
   const yo = usuarioActual();
   if (!yo) return;
   const ya = new Set(f.lista().filter((r) => r.de === yo.id && String(f.cosa(r)) === String(cosa)).map((r) => r.para));
@@ -184,6 +214,7 @@ function abrirRecomendar(f, cosa) {
     alMontar(cuerpo, cerrar) {
       setTimeout(() => { if (cuerpo.isConnected) tutorialYa('recs'); }, 350);
       const enviar = cuerpo.querySelector('[data-ref="enviar"]');
+      if (para) setTimeout(() => cuerpo.querySelector(`[data-uid="${para}"]:not(:disabled)`)?.click());
       cuerpo.addEventListener('click', async (e) => {
         const p = e.target.closest('[data-uid]');
         if (p) {
@@ -226,6 +257,7 @@ function alPulsar(e) {
   const r = f.lista().find((x) => x.id === b.dataset.rec);
   if (!r || r.respuesta) return;
   b.closest('.hoja [data-rec-fila]')?.remove();
+  if (b.dataset.recResp === 'ya') { f.marcarYa(r, b); return; }
   const si = b.dataset.recResp === 'si';
   Promise.resolve(f.responder(r, si ? 'si' : 'no')).then((ok) => {
     if (ok) { datosCvj.refrescar(); window.dispatchEvent(new Event('cvj:soyese')); } // sus avisos, al día

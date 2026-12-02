@@ -45,11 +45,11 @@ export const cabeceraRaiz = (titulo) => `
 /** El hexágono de CVJ (pantallas dedicadas, a la derecha). */
 export const botonHex = () => `<button type="button" class="cp-cuadrado" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>`;
 /** Pantallas dedicadas: ‹ Atrás · dónde estoy · hexágono de CVJ. */
-export const cabeceraDentro = (titulo, antes = '') => `
+export const cabeceraDentro = (titulo, antes = '', extra = '') => `
   <header class="cp-cab-v2">
     <button type="button" class="cp-cuadrado" data-cp-volver aria-label="Atrás">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
     <span>${antes ? `<small>${esc(antes)}</small>` : ''}<h1>${esc(titulo)}</h1></span>
-    ${botonHex()}
+    ${extra}${botonHex()}
   </header>`;
 /** Las secciones de Mi sala, para pasar de una a otra. */
 export const pestanasSala = (activa) => `<nav class="cp-sw" aria-label="Mi sala" data-scroll="cp-sw">${[['biblioteca', 'Biblioteca'], ['tiers', 'Tier list'], ['sagas', 'Sagas'], ['soyese', 'Soy ese'], ['afinidad', 'Afinidad'], ['recomendaciones', 'Recomendaciones']].map(([id, t]) => `<a href="#cp/${id}"${id === activa ? ' class="activa" aria-current="page"' : ''}>${t}</a>`).join('')}</nav>`;

@@ -13,6 +13,10 @@ const pct = (n) => `${Math.min(100, Math.max(0, Number(n) * 10))}%`;
 const porcentaje = (l) => (l.length < MIN_COMUNES ? null
   : Math.max(0, Math.round(100 - (l.reduce((s, x) => s + x.dif, 0) / l.length) * 20)));
 
+/** Los de CP, de más a menos afín conmigo: [{ u, c }]. */
+export const afines = (uid) => datos.activos().filter((u) => u.id !== uid).map((u) => ({ u, c: comparar(uid, u.id) }))
+  .sort((a, b) => (b.c.afinidad ?? -1) - (a.c.afinidad ?? -1) || b.c.comunes - a.c.comunes || a.u.nombre.localeCompare(b.u.nombre, 'es'));
+
 /** Todo lo que se compara entre dos personas (a = yo). */
 export function comparar(a, b) {
   const mio = new Map(datos.valoracionesDeUsuario(a).map((v) => [v.medio_id, v]));
@@ -107,21 +111,38 @@ export function htmlComparar(yo, u) {
     </div>`;
 }
 
-/** La pestaña "Afinidad" de Mi sala: todos los de CP, de más a menos afín. */
+let elegido = null; // con quién, en la pantalla Afinidad
+
+/** Afinidad (#cp/afinidad, cp-diseno-v2 11): con todos y, debajo, el detalle con uno. */
 export function htmlAfinidad(yo) {
-  const lista = datos.activos().filter((u) => u.id !== yo.id).map((u) => ({ u, c: comparar(yo.id, u.id) }))
-    .sort((a, b) => (b.c.afinidad ?? -1) - (a.c.afinidad ?? -1) || b.c.comunes - a.c.comunes || a.u.nombre.localeCompare(b.u.nombre, 'es'));
-  if (!lista.length) return '<p class="cp-pista cp-afin-vacia">Nadie más tiene CP activado todavía.</p>';
+  const todos = afines(yo.id);
+  if (!todos.length) return '<p class="cp-pista cp-hueco-texto">Nadie más tiene CP activado todavía.</p>';
+  const con = todos.filter((x) => x.c.afinidad != null);
+  const sin = todos.filter((x) => x.c.afinidad == null).map((x) => x.u.nombre);
+  const x = con.find((y) => y.u.id === elegido) ?? con[0];
+  const nombres = sin.length > 1 ? `${sin.slice(0, -1).join(', ')} y ${sin[sin.length - 1]}` : sin[0];
+  const linea = (y) => `<a class="cp-afin-linea" href="${rutaMedio(y.medio)}" data-k="${esc(y.medio.id)}">${poster(y.medio, { ancho: 28 })}<span>${esc(y.medio.titulo)}</span><small>Tú <b>${formatearNota(y.a.nota)}</b> · ${esc(x.u.nombre)} <b>${formatearNota(y.b.nota)}</b></small></a>`;
+  const bloque = (t, l) => (l.length ? `<h3>${t}</h3><div data-lista>${l.slice(0, 3).map(linea).join('')}</div>` : '');
   return `
-    <ol class="cp-afin">${lista.map(({ u, c }, i) => `
-      <li data-k="af-${esc(u.id)}"><a class="cp-afin-fila" href="#cp/perfil/${esc(u.id)}/comparar">
-        <b class="cp-afin-n">${c.afinidad == null ? '' : i + 1}</b>
-        ${avatar(u, 44)}
-        <span class="cp-afin-texto">
-          <strong>${esc(u.nombre)}</strong>
-          <small>${c.afinidad == null ? `${plural(c.comunes, 'título puntuado', 'títulos puntuados')} por los dos (hacen falta ${MIN_COMUNES})` : `${c.comunes} en común · Cine ${por(c.cine)} · Series ${por(c.series)}`}</small>
-          ${c.afinidad == null ? '' : `<i class="cp-afin-barra"><i style="width:${c.afinidad}%"></i></i>`}
-        </span>
-        <b class="cp-afin-pct">${por(c.afinidad)}</b>
-      </a></li>`).join('')}</ol>`;
+    <section class="cp-seccion cp-afin-todos">
+      ${tituloSeccion('Con todos')}
+      ${con.map(({ u, c }) => `
+        <button type="button" class="cp-afin-boton${u.id === x.u.id ? ' activo' : ''}" data-afin="${esc(u.id)}" aria-pressed="${u.id === x.u.id}" data-k="af-${esc(u.id)}">
+          ${avatar(u, 40)}<span><strong>${esc(u.nombre)}</strong><i class="cp-afin-barra"><i style="width:${c.afinidad}%"></i></i></span><b>${c.afinidad}%</b>
+        </button>`).join('')}
+      ${sin.length ? `<p class="cp-pista">${esc(nombres)} ${sin.length === 1 ? `aún no tiene ${MIN_COMUNES} títulos puntuados en común contigo. Aparecerá aquí cuando los tenga.` : `aún no tienen ${MIN_COMUNES} títulos puntuados en común contigo. Aparecerán aquí cuando los tengan.`}</p>` : ''}
+    </section>
+    ${x ? `
+      <section class="cp-afin-detalle" data-k="detalle">
+        <div class="cp-afin-cab"><span class="cp-juntos-caras">${avatar(yo, 44)}${avatar(x.u, 44)}</span><span><small>Tú y ${esc(x.u.nombre)}</small><b>${x.c.afinidad}%</b></span><small>${x.c.comunes}<br>en común</small></div>
+        <div class="cp-afin-dos"><span><small>Películas</small><b>${por(x.c.cine)}</b></span><span><small>Series</small><b>${por(x.c.series)}</b></span></div>
+        ${bloque('Donde más coincidís', x.c.coinciden)}
+        ${bloque('Donde más discrepáis', x.c.discrepan)}
+        <a class="cp-boton-linea" href="#cp/perfil/${esc(x.u.id)}/comparar">Comparar todo con ${esc(x.u.nombre)}</a>
+      </section>` : ''}`;
+}
+export function clicAfinidad(e) {
+  const b = e.target.closest('[data-afin]');
+  if (b) elegido = b.dataset.afin;
+  return !!b;
 }

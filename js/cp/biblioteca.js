@@ -20,7 +20,7 @@ const ESTADOS = [
 ];
 // Cómo las vi (solo en Vistas): todas o uno de los matices.
 const COMO = [['todas', 'Todas'], ...MATICES.map((x) => [x.id ?? 'entera', x.id ? x.texto : 'Enteras'])];
-const ORDENES = [['fecha', 'Fecha'], ['nota', 'Nota'], ['titulo', 'Título'], ['anio', 'Año']];
+const ORDENES = [['fecha', 'Recientes'], ['nota', 'Nota'], ['titulo', 'Título'], ['anio', 'Año']];
 const PASO = 60;
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -35,6 +35,7 @@ export function montarBiblioteca(cont, uid, inicial = null) {
   const s = recordado.get(clave) ?? { estado: inicial ?? 'vista', tipo: 'todo', texto: '', orden: 'fecha', cuantas: PASO };
   recordado.set(clave, s);
 
+  let buscando = !!s.texto;
   const pintar = () => {
     const todas = datos.valoracionesDeUsuario(uid).map((v) => ({ v, m: datos.medio(v.medio_id) })).filter((x) => x.m);
     const cuenta = Object.fromEntries(ESTADOS.map(([id, , f]) => [id, todas.filter((x) => f(x.v)).length]));
@@ -54,30 +55,25 @@ export function montarBiblioteca(cont, uid, inicial = null) {
     const total = lista.length;
     lista = lista.slice(0, s.cuantas);
     pintarHtml(cont, `
-      <div class="cp-bib-filtros">
-        <div class="cp-filtros" role="tablist" aria-label="Qué enseñar">
-          ${ESTADOS.map(([id, t]) => `<button type="button" role="tab" class="cp-filtro${s.estado === id ? ' activo' : ''}" aria-selected="${s.estado === id}" data-bib-estado="${id}">${t} <small>${cuenta[id]}</small></button>`).join('')}
-          ${esMia && nComo.hace ? `<button type="button" class="cp-filtro${como === 'hace' ? ' activo' : ''}" aria-pressed="${como === 'hace'}" data-bib-volver>Para volver a verlas <small>${nComo.hace}</small></button>` : ''}
-        </div>
-        ${s.estado === 'vista' && (nComo.ratos || nComo.hace) ? `<div class="cp-segmentado cp-bib-como" role="tablist" aria-label="Cómo las ${esMia ? 'vi' : 'vio'}">${COMO.map(([id, t]) => `<button type="button" role="tab" class="${como === id ? 'activo' : ''}" aria-selected="${como === id}" data-bib-como="${id}">${t}</button>`).join('')}</div>` : ''}
-        <div class="cp-bib-fila">
-          <div class="cp-segmentado" role="tablist" aria-label="Tipo">
-            ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="${s.tipo === v ? 'activo' : ''}" aria-selected="${s.tipo === v}" data-bib-tipo="${v}">${t}</button>`).join('')}
-          </div>
-          <label class="cp-bib-orden">${icono('ajustes', { tam: 16, color: 'currentColor' })}<select data-bib-orden aria-label="Orden">${ORDENES.map(([v, t]) => `<option value="${v}"${s.orden === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
-        </div>
-        <label class="cp-buscador cp-bib-buscar">${icono('buscar', { tam: 18, color: 'var(--cp-texto-2)' })}<input type="search" data-bib-texto placeholder="Buscar en ${esMia ? 'mi' : 'su'} biblioteca" value="${esc(s.texto)}" autocomplete="off" enterkeyhint="search"></label>
+      <div class="cp-bib-pestanas" role="tablist" aria-label="Qué enseñar" data-scroll="bib-pest">
+        ${ESTADOS.map(([id, t]) => `<button type="button" role="tab" class="${s.estado === id ? 'activa' : ''}" aria-selected="${s.estado === id}" data-bib-estado="${id}">${esMia ? t : t.replace('La dejé', 'La dejó').replace('Quiero', 'Quiere')} <small>${cuenta[id]}</small></button>`).join('')}
       </div>
-      ${total ? `<p class="cp-resultados">${total} ${total === 1 ? 'título' : 'títulos'}</p>` : ''}
+      ${buscando ? `<label class="cp-buscador cp-bib-buscar" data-k="bib-buscar">${icono('buscar', { tam: 18, color: 'var(--cp-texto-2)' })}<input type="search" data-bib-texto placeholder="Buscar en ${esMia ? 'mi' : 'su'} biblioteca" value="${esc(s.texto)}" autocomplete="off" enterkeyhint="search"></label>` : ''}
+      <div class="cp-chips cp-bib-fila" data-k="bib-fila">
+        ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" class="cp-chip${s.tipo === v ? ' activo' : ''}" aria-pressed="${s.tipo === v}" data-bib-tipo="${v}">${t}</button>`).join('')}
+        <label class="cp-bib-orden"><select data-bib-orden aria-label="Orden">${ORDENES.map(([v, t]) => `<option value="${v}"${s.orden === v ? ' selected' : ''}>${t}</option>`).join('')}</select></label>
+      </div>
+      ${s.estado === 'vista' && (nComo.ratos || nComo.hace) ? `<div class="cp-chips cp-bib-como" data-k="bib-como">${COMO.map(([id, t]) => `<button type="button" class="cp-chip${como === id ? ' activo' : ''}" aria-pressed="${como === id}" data-bib-como="${id}">${id === 'hace' && esMia ? 'Para volver a verlas' : t}</button>`).join('')}</div>` : ''}
       <div class="cp-bib-rejilla" data-lista>
         ${lista.map(({ v, m }) => `
           <a class="cp-bib-item" href="${rutaMedio(m)}" data-k="b-${esc(m.id)}" data-sel="${esc(m.id)}">
-            ${poster(m, { ancho: 110, clase: 'cp-poster-bib', franja: true })}
+            ${poster(m, { ancho: 113, clase: 'cp-poster-bib', franja: true })}
             ${esMia ? '' : marcas(m, { clase: 'en-poster' })}
-            ${v.nota != null ? `<span class="cp-bib-nota"><b>${formatearNota(v.nota)}</b>${chipLetra(notaALetra(v.nota), 'mini')}</span>`
-              : v.estado === 'vista' || v.estado === 'dejada' ? `<span class="cp-bib-sin">${v.matiz ? textoMatiz(v.matiz) : 'Sin nota'}</span>` : ''}
-            ${v.favorita && s.estado !== 'favoritas' ? `<span class="cp-bib-fav">${icono('favorita', { tam: 14, color: 'var(--cp-bombilla)' })}</span>` : ''}
-            <span class="cp-bib-titulo">${esc(m.titulo)}<small>${m.anio ?? ''}</small></span>
+            ${v.favorita && s.estado !== 'favoritas' ? `<span class="cp-bib-fav">${icono('favorita', { tam: 14, color: 'var(--cp-bombilla)', trazo: 'transparent' })}</span>` : ''}
+            <span class="cp-bib-titulo">${esc(m.titulo)}</span>
+            ${v.nota != null ? `<span class="cp-bib-pie">${formatearNota(v.nota)}${chipLetra(notaALetra(v.nota), 'mini')}</span>`
+              : v.estado === 'vista' || v.estado === 'dejada' ? `<span class="cp-bib-pie sin">${v.matiz ? textoMatiz(v.matiz) : 'Sin nota'}</span>`
+              : v.estado === 'viendo' && v.temporada ? `<span class="cp-bib-pie sin">T${v.temporada}</span>` : ''}
           </a>`).join('')}
       </div>
       ${!total ? `<p class="cp-pista cp-bib-vacia">${q ? 'Nada con ese título.' : 'Nada aquí todavía.'}</p>` : ''}
@@ -90,7 +86,6 @@ export function montarBiblioteca(cont, uid, inicial = null) {
     if (est) { s.estado = est.dataset.bibEstado; s.como = 'todas'; s.cuantas = PASO; pintar(); return; }
     const como = t.closest('[data-bib-como]');
     if (como) { s.como = como.dataset.bibComo; s.cuantas = PASO; pintar(); return; }
-    if (t.closest('[data-bib-volver]')) { s.estado = 'vista'; s.como = s.como === 'hace' ? 'todas' : 'hace'; s.cuantas = PASO; pintar(); return; }
     const tipo = t.closest('[data-bib-tipo]');
     if (tipo) { s.tipo = tipo.dataset.bibTipo; s.cuantas = PASO; pintar(); return; }
     if (t.closest('[data-bib-mas]')) { s.cuantas += PASO; pintar(); }
@@ -102,5 +97,14 @@ export function montarBiblioteca(cont, uid, inicial = null) {
   cont.addEventListener('input', escribir);
   pintar();
   const quitar = datos.suscribir(pintar);
-  return () => { quitar(); cont.removeEventListener('click', clic); cont.removeEventListener('change', cambio); cont.removeEventListener('input', escribir); };
+  const fin = () => { quitar(); cont.removeEventListener('click', clic); cont.removeEventListener('change', cambio); cont.removeEventListener('input', escribir); };
+  return {
+    quitar: fin,
+    /** La lupa: enseña el buscador (y lo quita si está vacío). */
+    buscar() {
+      buscando = !buscando || !!s.texto;
+      pintar();
+      cont.querySelector('[data-bib-texto]')?.focus();
+    },
+  };
 }

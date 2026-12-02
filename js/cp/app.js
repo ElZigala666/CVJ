@@ -38,6 +38,7 @@ const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula:
 const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día', soyese: 'Soy ese', sagas: 'Sagas que sigo', descubrir: 'Descubrir', biblioteca: 'Biblioteca', tiers: 'Tier list', afinidad: 'Afinidad', recomendaciones: 'Recomendaciones', actividad: 'Actividad', deseado: 'Lo más deseado', fila: 'Descubrir' };
 // Las que cuelgan de una pestaña: se marca esa si no están en la barra.
 const RAIZ = { aldia: 'descubrir', fila: 'descubrir', actividad: 'cartelera', deseado: 'cartelera', tiers: 'perfil', sagas: 'perfil', soyese: 'perfil', afinidad: 'perfil', recomendaciones: 'perfil' };
+const DE_OTRO = { biblioteca: secciones, quiero: secciones, favoritas: secciones, viendo: secciones, tiers: secciones, soyese: secciones, comparar: secciones, sagas };
 // De antes, cuando iban dentro de Mi sala.
 const VIEJAS = { biblioteca: 'biblioteca', tiers: 'tiers', quiero: 'biblioteca/quiero', viendo: 'biblioteca/viendo', favoritas: 'biblioteca/favoritas', afinidad: 'afinidad' };
 
@@ -48,7 +49,7 @@ function activaDe(sub, params, todas = false) {
   const yo = usuarioActual()?.id;
   const esta = (id) => (todas ? !!cfgBarra.opcion(id) : cfgBarra.config().pestanas.includes(id));
   if (sub === '' || sub === 'cartelera') return 'cartelera';
-  if (sub === 'perfil') return params[1] && params[1] !== yo ? '' : 'perfil';
+  if (sub === 'perfil') return params[1] && params[1] !== yo ? 'cartelera' : 'perfil';
   if (sub === 'biblioteca') return params[1] && !todas && esta(params[1]) ? params[1] : 'biblioteca';
   if (todas && RAIZ[sub] && RAIZ[sub] !== 'perfil') return RAIZ[sub];
   return esta(sub) ? sub : RAIZ[sub] ?? sub;
@@ -109,11 +110,13 @@ export function render(el, { params = [] } = {}) {
     params = mia.split('/');
   }
   const sub = PANTALLAS[params[0] ?? ''] ? (params[0] ?? '') : '';
-  const pantalla = PANTALLAS[sub];
+  // La sección de otro (#cp/perfil/{id}/tiers…), en su propia pantalla.
+  const otro = sub === 'perfil' && params[1] && params[1] !== yo?.id && DE_OTRO[params[2]] ? params[1] : null;
+  const pantalla = otro ? DE_OTRO[params[2]] : PANTALLAS[sub];
   const activa = activaDe(sub, params);
   el.classList.add('cp-pantalla');
   el.innerHTML = `
-    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia sin-barra-cp` : sub === 'perfil' && params[1] && params[1] !== yo?.id ? ' sin-barra-cp' : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
+    <div class="cp${sub === 'pelicula' || sub === 'serie' ? ' sin-barra-cp es-ficha' : sub === 'aldia' ? ` es-aldia sin-barra-cp` : ''}" data-cp-sub="${esc(sub || 'cartelera')}">
       <aside class="cp-lateral" data-ref="lateral">${lateral(activaDe(sub, params, true))}</aside>
       <div class="cp-contenido" data-ref="contenido"></div>
       <nav class="cp-barra" data-ref="barra" aria-label="CP">${barra(activa)}</nav>
@@ -147,8 +150,8 @@ export function render(el, { params = [] } = {}) {
   tutorialPrimeraVez('cp'); // la bienvenida, una vez por usuario
   prepararSeleccion();
   const contenido = el.querySelector('[data-ref="contenido"]');
-  contenido.addEventListener('click', (e) => { if (e.target.closest('[data-cp-volver]')) volver(RAIZ[sub] ? cfgBarra.ruta(RAIZ[sub]) : '#cp'); });
-  const limpiarPantalla = pantalla.render(contenido, { sub, params, yo });
+  contenido.addEventListener('click', (e) => { if (e.target.closest('[data-cp-volver]')) volver(otro ? `#cp/perfil/${otro}` : RAIZ[sub] ? cfgBarra.ruta(RAIZ[sub]) : '#cp'); });
+  const limpiarPantalla = pantalla.render(contenido, { sub: otro ? params[2] : sub, params, yo, uid: otro });
   // Contador de avisos de la barra (también tras pintar: la pantalla puede marcarlos al entrar).
   const pintarBarras = () => {
     const b = el.querySelector('[data-ref="barra"]');

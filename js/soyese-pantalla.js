@@ -21,7 +21,7 @@ let filtro = 'todo';
 const FILTROS = [['todo', 'Todo'], ['cvj', 'Videojuegos'], ['cp', 'Cine y series']];
 
 /** ambito: el portal desde el que se abre. Desde CVJ se gestionan los dos. */
-export function montar(el, { ambito: portal, params = [] }) {
+export function montar(el, { ambito: portal, params = [], nav = '' }) {
   const yo = usuarioActual();
   const [sub, id] = params;
   const ambito = sub === 'grupo' ? se.ambitoDe(id) : portal;
@@ -43,7 +43,7 @@ export function montar(el, { ambito: portal, params = [] }) {
       <button type="button" class="se-atras" data-se-atras aria-label="Volver">${icono('atras', { tam: 20, color: 'currentColor' })}</button>
       <div><small>${antes}</small><h1>${esc(t)}</h1>${sub ? '' : enlaceTutorial('soyese')}</div>
       ${portal === 'cp' ? `<button type="button" class="se-atras se-cvj" data-cp-salir aria-label="Volver a CVJ">${icono('logo', { tam: 20, color: 'var(--acento-base)', trazo: 'transparent' })}</button>` : ''}
-    </header>`;
+    </header>${sub ? '' : nav}`;
   const sinDatos = (nada) => (se.estadoCarga() === 'cargando' ? 'Cargando…' : se.estadoCarga() === 'fallo' ? 'No se ha podido cargar. <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>' : nada);
 
   const hacer = async (fn, hecho) => {

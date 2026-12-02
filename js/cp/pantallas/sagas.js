@@ -3,24 +3,24 @@
 import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import { pintarHtml, conservarScroll, aviso, avisoDeshacer } from '../../ui.js';
-import { formatearNota } from '../../notas.js';
 import * as cvj from '../../datos.js';
 import * as datos from '../datos.js';
 import * as tmdb from '../tmdb.js';
 import * as prefs from '../preferencias.js';
 import { cabeceraDentro, pestanasSala } from '../piezas.js';
 import { tutorialPrimeraVez, enlaceTutorial } from '../../tutorial.js';
-import { marcas } from '../marcar.js';
+import '../marcar.js'; // el botón de vista
 import { esc, poster, rutaMedio, tituloSeccion, visto } from '../ui.js';
 
 const VIEJA = 7 * 86400000;
 const sagaDe = (v) => datos.medio(v.medio_id)?.saga?.id ?? null;
-const misVistas = () => datos.valoracionesDeUsuario(usuarioActual()?.id).filter(visto);
+const vistasDe = (uid) => datos.valoracionesDeUsuario(uid).filter(visto);
+const misVistas = () => vistasDe(usuarioActual()?.id);
 
-/** Los ids de las sagas que sigo. */
-export function seguidas() {
-  const { si, no } = prefs.de().sagas;
-  const ids = new Set([...si, ...misVistas().map(sagaDe).filter(Boolean)]);
+/** Los ids de las sagas que sigo (o que sigue otro). */
+export function seguidas(uid = usuarioActual()?.id) {
+  const { si, no } = prefs.de(uid).sagas;
+  const ids = new Set([...si, ...vistasDe(uid).map(sagaDe).filter(Boolean)]);
   for (const n of no) ids.delete(n);
   return [...ids];
 }
@@ -47,9 +47,13 @@ function datosDe(id, uid = usuarioActual()?.id) {
   return { id, g, partes, ultima, siguiente, vistas: partes.filter((x) => x.vista).length, proxima: partes.find((x) => x.fuera) ?? null };
 }
 /** Las sagas que sigo con algo por ver, la última tocada primero (Cartelera y Mi sala). */
-export const tocan = () => seguidas().map((id) => datosDe(id)).filter((s) => s?.siguiente && s.vistas).sort((a, b) => b.ultima.localeCompare(a.ultima));
+export const tocan = (uid = usuarioActual()?.id) => seguidas(uid).map((id) => datosDe(id, uid)).filter((s) => s?.siguiente && s.vistas).sort((a, b) => b.ultima.localeCompare(a.ultima));
 
-export function render(el) {
+let estado = 'termina'; // Por terminar | Esperando | Completas
+
+export function render(el, { uid = null } = {}) {
+  const de = uid ?? usuarioActual()?.id;
+  const esMio = !uid;
   const pedidas = new Set();
   let fallos = 0;
   let vivo = true;
@@ -69,46 +73,48 @@ export function render(el) {
   };
 
   const tarjeta = (s) => `
-    <article data-k="sg-${s.id}">
-      <div class="cp-sagas-cab">
-        <span><strong>${esc(s.g.nombre)}</strong><small>${s.vistas} de ${s.partes.length} vistas</small></span>
-        <button type="button" data-cp-dejar="${s.id}" aria-label="Dejar de seguir ${esc(s.g.nombre)}">${icono('cerrar', { tam: 18, color: 'currentColor' })}</button>
-      </div>
+    <article class="cp-saga-v2" data-k="sg-${s.id}">
+      <div class="cp-saga-v2-cab"><strong>${esc(s.g.nombre)}</strong><small>${s.vistas} de ${s.partes.length}</small>${esMio ? `<button type="button" data-cp-dejar="${s.id}" aria-label="Dejar de seguir ${esc(s.g.nombre)}">${icono('cerrar', { tam: 14, color: 'currentColor' })}</button>` : ''}</div>
       <i class="cp-afin-barra"><i style="width:${Math.round((s.vistas / s.partes.length) * 100)}%"></i></i>
-      ${s.siguiente ? `<div class="cp-sagas-sig"><span>${s.vistas ? 'Te toca' : 'Empieza por'} <strong>${esc(s.siguiente.p.titulo)}</strong></span>${marcas(s.siguiente.m)}</div>`
-        : s.proxima ? `<div class="cp-sagas-sig"><span>Por estrenar: <strong>${esc(s.proxima.p.titulo)}</strong>${s.proxima.p.anio ? ` (${s.proxima.p.anio})` : ''}</span></div>` : ''}
-      <div class="cp-carrusel" data-scroll="sg-${s.id}" data-lista>${s.partes.map((x) => `
-        <a class="cp-mini${x.vista ? '' : ' sin-ver'}" href="${rutaMedio(x.m)}" data-sel="${esc(x.p.id)}" data-k="${esc(x.p.id)}">
-          ${poster(x.m, { ancho: 76, clase: 'cp-poster-mini' })}
-          <span class="cp-mini-pie">${x.vista ? (x.v.nota != null ? formatearNota(x.v.nota) : 'Vista') : x.fuera ? 'Sin estrenar' : x.v?.estado === 'quiero' ? 'Quieres verla' : 'Sin ver'}</span>
-        </a>`).join('')}</div>
+      <div class="cp-saga-v2-posters" data-lista data-scroll="sg-${s.id}">${s.partes.map((x) => `
+        <a class="${x.vista ? 'vista' : ''}" href="${rutaMedio(x.m)}" data-sel="${esc(x.p.id)}" data-k="${esc(x.p.id)}" aria-label="${esc(x.p.titulo)}${x.vista ? ', vista' : ''}">${poster(x.m, { ancho: 34 })}${x.vista ? `<i>${icono('completado', { tam: 14, color: 'var(--acento-base)', trazo: 'var(--sobre-acento)' })}</i>` : ''}</a>`).join('')}</div>
+      ${!s.siguiente && s.proxima ? `<small>Por estrenar: ${esc(s.proxima.p.titulo)}${s.proxima.p.anio ? ` (${s.proxima.p.anio})` : ''}</small>` : ''}
     </article>`;
+  const toca = (s) => `
+    <div class="cp-toca" data-k="toca-${s.id}">
+      <a href="${rutaMedio(s.siguiente.m)}">${poster(s.siguiente.m, { ancho: 44 })}<span><strong>${esc(s.siguiente.p.titulo)}</strong><small>${esc(s.g.nombre)} · ${s.vistas + 1} de ${s.partes.length}</small></span></a>
+      ${esMio ? `<span role="button" tabindex="0" class="cp-toca-vista" data-cp-marcar="vista" data-medio="${esc(s.siguiente.p.id)}" aria-label="La he visto">${icono('vista', { tam: 18, color: 'currentColor' })}</span>` : ''}
+    </div>`;
 
   function pintar() {
-    const ids = seguidas();
-    const lista = ids.map((id) => datosDe(id)).filter(Boolean).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.g.nombre.localeCompare(b.g.nombre, 'es'));
+    const ids = seguidas(de);
+    const lista = ids.map((id) => datosDe(id, de)).filter(Boolean).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.g.nombre.localeCompare(b.g.nombre, 'es'));
     const esperando = ids.some((id) => !datos.saga(id)) && !fallos;
-    const grupos = [
-      ['Por terminar', lista.filter((s) => s.siguiente)],
-      ['Esperando estreno', lista.filter((s) => !s.siguiente && s.proxima)],
-      ['Completas', lista.filter((s) => !s.siguiente && !s.proxima)],
-    ].filter(([, l]) => l.length);
+    const grupos = {
+      termina: ['Por terminar', lista.filter((x) => x.siguiente)],
+      espera: ['Esperando', lista.filter((x) => !x.siguiente && x.proxima)],
+      completa: ['Completas', lista.filter((x) => !x.siguiente && !x.proxima)],
+    };
+    if (!grupos[estado][1].length) estado = Object.keys(grupos).find((k) => grupos[k][1].length) ?? 'termina';
+    const tocaVer = lista.filter((x) => x.siguiente && x.vistas).slice(0, 3);
     const nada = datos.estadoCarga() === 'cargando' && !datos.hayDatos() ? 'Cargando…'
       : esperando ? 'Buscando tus sagas…'
       : 'Aquí salen las sagas de las películas que has visto. También puedes seguir una desde la ficha de cualquiera de sus películas.';
     conservarScroll(el, () => pintarHtml(el, `
-      ${cabeceraDentro('Sagas que sigo', 'Mi sala')}
-      ${pestanasSala('sagas')}
+      ${esMio ? cabeceraDentro('Sagas que sigo', 'Mi sala') + pestanasSala('sagas') : cabeceraDentro('Sagas', `Sala de ${datos.usuario(de)?.nombre ?? ''}`)}
       <div class="cp-sagas">
-        ${enlaceTutorial('sagas')}
         ${fallos ? '<p class="cp-error">No se han podido cargar todas. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
-        ${grupos.map(([t, l]) => `<section class="cp-seccion" data-k="${esc(t)}">${tituloSeccion(t, { extra: String(l.length) })}${l.map(tarjeta).join('')}</section>`).join('') || `<p class="cp-pista">${nada}</p>`}
+        ${tocaVer.length ? `<section class="cp-seccion" data-k="toca">${tituloSeccion(esMio ? 'Te toca ver' : 'Le toca ver')}${tocaVer.map(toca).join('')}</section>` : ''}
+        ${lista.length ? `<div class="cp-segmentado cp-seg-v2" role="tablist" aria-label="Sagas">${Object.entries(grupos).map(([k, [t, l]]) => `<button type="button" role="tab" class="${estado === k ? 'activo' : ''}" aria-selected="${estado === k}" data-sagas-ver="${k}"${l.length ? '' : ' disabled'}>${t} ${l.length}</button>`).join('')}</div><div class="cp-sagas-lista">${grupos[estado][1].map(tarjeta).join('')}</div>` : `<p class="cp-pista">${esMio ? nada : 'No sigue ninguna saga todavía.'}</p>`}
+        ${esMio ? enlaceTutorial('sagas') : ''}
       </div>`));
-    if (datos.estadoCarga() === 'frescos') completar();
+    if (esMio && datos.estadoCarga() === 'frescos') completar();
   }
 
   const clic = (e) => {
     if (e.target.closest('[data-cp-reintentar]')) { fallos = 0; pedidas.clear(); pintar(); return; }
+    const ver = e.target.closest('[data-sagas-ver]');
+    if (ver) { estado = ver.dataset.sagasVer; pintar(); return; }
     const b = e.target.closest('[data-cp-dejar]');
     if (!b) return;
     const id = Number(b.dataset.cpDejar);
@@ -116,7 +122,7 @@ export function render(el) {
     seguir(id, false);
     avisoDeshacer(`Ya no sigues «${datos.saga(id)?.nombre ?? ''}»`, () => prefs.guardar({ sagas: antes }, aviso));
   };
-  tutorialPrimeraVez('sagas');
+  if (esMio) tutorialPrimeraVez('sagas');
   el.addEventListener('click', clic);
   pintar();
   const quitar = datos.suscribir(pintar);

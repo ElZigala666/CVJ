@@ -13,7 +13,7 @@ const CLAVE = 'cvj.soyese.v1';
 const FRESCO = 60000;
 const VIEJO = 14 * 86400000; // los personajes de un grupo se vuelven a pedir pasado este tiempo
 
-const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [] });
+const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [], solicitudes: [] });
 let estado = vacio();
 try { estado = { ...vacio(), ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch { /* nada */ }
 const personajesDe = new Map(); // grupo → [personaje]
@@ -42,13 +42,14 @@ export function refrescar() {
   pedidoEn = Date.now();
   cargando = (async () => {
     try {
-      const [asignaciones, propuestas, grupos] = await Promise.all([
+      const [asignaciones, propuestas, grupos, solicitudes] = await Promise.all([
         leer('se_asignaciones?select=*,personaje:se_personajes(*)&order=creado_en,id'),
         leer('se_propuestas?select=*,personaje:se_personajes!se_propuestas_personaje_id_fkey(*),otro:se_personajes!se_propuestas_de_personaje_fkey(*)&order=creado_en.desc&limit=400'),
         leer('se_grupos?select=*'),
+        leer('se_solicitudes?select=*,personaje:se_personajes(*)&estado=eq.pendiente&order=creado_en').catch(() => estado.solicitudes),
       ]);
       const antes = JSON.stringify(estado);
-      estado = { asignaciones, propuestas, grupos };
+      estado = { asignaciones, propuestas, grupos, solicitudes };
       const era = frescos;
       frescos = true;
       fallo = false;
@@ -75,6 +76,20 @@ export const reclamar = (uid, personajeId) => rpc('se_reclamar', { p_usuario: ui
 export const renunciar = (uid, grupoId) => rpc('se_renunciar', { p_usuario: uid, p_grupo: grupoId });
 export const proponer = (de, para, personajeId) => rpc('se_proponer', { p_de: de, p_para: para, p_personaje: personajeId }).then(() => buscarFoto(personajeId));
 export const responder = (uid, propuestaId, acepta) => rpc('se_responder', { p_usuario: uid, p_propuesta: propuestaId, p_acepta: acepta });
+export const solicitar = (cuerpo) => rpc('se_solicitar', cuerpo);
+/** Las solicitudes sin resolver (las resuelve el admin). */
+export const solicitudes = (ambito = null) => (estado.solicitudes ?? []).filter((s) => (!ambito || s.ambito === ambito) && datos.usuario(s.de));
+/** Tras cambiar un personaje: sus datos en todas partes. */
+export async function refrescarTodo(g) {
+  await cargando;
+  await Promise.all([refrescar(), leerPersonajes(g).then((l) => { personajesDe.set(g, l); }).catch(() => {})]);
+  avisar();
+}
+/** Imágenes para elegir la foto: { etiquetadas, obra, actor } (rutas de TMDB o 'igdb:id'). */
+export async function imagenesPara(g, personajeId) {
+  if (ambitoDe(g) === 'cvj') return { obra: ((await llamarFuncion('cvj', { accion: 'imagenes_grupo', grupo: g })).obra ?? []).map((x) => `igdb:${x}`) };
+  return llamarFuncion('cp', { accion: 'imagenes_personaje', id: personajeId });
+}
 export const retirar = (uid, propuestaId) => rpc('se_retirar', { p_usuario: uid, p_propuesta: propuestaId });
 
 // ---------------------------------------------------------------------------
@@ -230,7 +245,10 @@ export function textoAviso(tipo, quien, d = {}) {
     se_disputa: `${quien} también quiere ser ${p}: está en disputa`,
     se_renuncia: `${quien} ha renunciado a ser ${p}`,
     se_resuelta: `${quien} se retira: ${p} es tuyo`,
+    se_solicitud: d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
+    se_solicitud_si: d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
+    se_solicitud_no: `Tu petición sobre ${p} no ha salido adelante`,
   }[tipo];
   return t ? { titulo: t, extra: esc(d.saga ?? '') } : null;
 }
-export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre' };
+export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado' };

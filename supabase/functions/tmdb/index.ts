@@ -553,8 +553,9 @@ async function imagenesPersonaje(id: unknown): Promise<Obj> {
     p.persona_id ? bien(tmdb(`/person/${p.persona_id}/images`)) : null,
     ...obras.slice(0, 10).map(async (o) => {
       const serie = o[0] === "s";
+      const tope = Math.max(9, Math.ceil(90 / Math.min(10, obras.length)));
       const [im, t1] = await Promise.all([bien(tmdb(`/${serie ? "tv" : "movie"}/${o.slice(1)}/images`)), serie ? bien(tmdb(`/tv/${o.slice(1)}/season/1`)) : null]);
-      return [...(im?.backdrops ?? []).slice(0, 25).map((x: Obj) => x.file_path), ...(t1?.episodes ?? []).map((x: Obj) => x.still_path)];
+      return [...(im?.backdrops ?? []).slice(0, tope).map((x: Obj) => x.file_path), ...(t1?.episodes ?? []).map((x: Obj) => x.still_path)];
     }),
   ]);
   const unicos = (l: (string | null | undefined)[]) => [...new Set(l.filter(Boolean))].slice(0, 90);

@@ -15,6 +15,8 @@ import { logoColumna, logoCuadrado } from './columnas-ui.js';
 import { llamarAdmin } from './admin-api.js';
 import { historia } from './cementerio.js';
 import { textoPadrino } from './propuestas.js';
+import * as soyese from './soyese.js';
+import { bloqueSolicitudes, clicSolicitudes } from './soyese-editar.js';
 import { bloqueGrupo, clicApelaciones, vecesApelado } from './apelaciones.js';
 
 const FECHA = new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', year: 'numeric' });
@@ -222,6 +224,7 @@ export function montarGrupo(cont) {
               </div>`).join('')}
           </details>` : ''}
       </section>
+      ${bloqueSolicitudes()}
       ${bloqueEventos()}`;
     const nueva = escrito && cont.querySelector('[data-causa]');
     if (nueva) { nueva.value = escrito.valor; if (escrito.foco) nueva.focus(); }
@@ -229,7 +232,7 @@ export function montarGrupo(cont) {
 
   cont.addEventListener('click', async (e) => {
     const t = e.target;
-    if (clicApelaciones(e)) return;
+    if (clicApelaciones(e) || clicSolicitudes(e)) return;
     const waB = t.closest('[data-whatsapp]');
     if (waB) {
       const v = cont.querySelector('#grupo-whatsapp').value;
@@ -300,8 +303,9 @@ export function montarGrupo(cont) {
   });
 
   const desuscribir = datos.suscribir(pintar);
+  const desuscribirSe = soyese.suscribir(pintar);
   pintar();
-  return desuscribir;
+  return () => { desuscribir(); desuscribirSe(); };
 }
 
 /** Confirmación de expulsar, exorcizar, levantar o devolver a la vida (con la causa, si la lleva). */

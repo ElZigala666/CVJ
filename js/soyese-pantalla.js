@@ -1,5 +1,6 @@
 // Pantalla "Soy ese" (#soyese y #cp/soyese): todos los pactos, las disputas y las propuestas;
 //   /grupo/{id}  los personajes de una saga, serie, película o juego;
+//   /solicitudes las peticiones de personajes y fotos (admin);
 //   /pacto/{id}  "¿Pacto?": aceptar o rechazar una propuesta.
 import { icono } from './icons.js';
 import { esc, avatar, aviso, pintarHtml, conservarScroll, tiempoRelativo } from './ui.js';
@@ -8,6 +9,7 @@ import { volver } from './navegacion.js';
 import { usuarioActual } from './sesion.js';
 import * as datos from './datos.js';
 import * as se from './soyese.js';
+import * as ed from './soyese-editar.js';
 
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const lacre = (tam) => icono('lacre', { tam, color: 'var(--se-lacre)', trazo: 'var(--se-papel)' });
@@ -105,7 +107,8 @@ export function montar(el, { ambito, params = [] }) {
           <button type="button" class="boton-secundario neutro boton-pequeno" data-se-renunciar${s.ocupado ? ' disabled' : ''}>Renunciar</button>
         </div>` : ''}
       ${lista.length > 8 ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="Buscar personaje" autocomplete="off" value="${esc(s.texto)}">` : ''}
-      ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : `<p class="se-nota">${vacia}</p>`}`;
+      ${orden.length ? `<div class="se-rejilla">${orden.map(carta).join('')}</div>` : `<p class="se-nota">${vacia}</p>`}
+      ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta()}`;
   }
 
   function filaPropuesta(p) {
@@ -125,10 +128,12 @@ export function montar(el, { ambito, params = [] }) {
     for (const a of as) grupos.set(a.grupo, [...(grupos.get(a.grupo) ?? []), a]);
     const disputas = [...new Set(as.filter((a) => se.enDisputa(a.personaje_id)).map((a) => a.personaje_id))];
     const sellados = new Set(se.pactos(ambito).map((p) => p.grupo));
+    const peticiones = ed.soyAdmin() ? se.solicitudes(ambito).length : 0;
     const seccion = (t, ic, dentro) => `<section class="se-seccion"><h2>${icono(ic, { tam: 20, color: 'currentColor' })}${t}</h2>${dentro}</section>`;
     const orden = [...grupos.entries()].sort((a, b) => b[1].length - a[1].length || se.nombreGrupo(a[0]).localeCompare(se.nombreGrupo(b[0]), 'es'));
     return `
       ${barra('Soy ese', 'Pacto de caballeros')}
+      ${peticiones ? `<a class="se-pendiente" href="${se.base(ambito)}/solicitudes">${icono('imagen', { tam: 20, color: 'currentColor' })}<span>${peticiones === 1 ? '1 solicitud de personajes' : `${peticiones} solicitudes de personajes`}</span></a>` : ''}
       ${pend.length ? seccion('Propuestas pendientes', 'lacre', pend.map(filaPropuesta).join('')) : ''}
       ${disputas.length ? seccion('En disputa', 'pacto', disputas.map((pid) => {
         const l = se.dePersonaje(pid);
@@ -145,10 +150,15 @@ export function montar(el, { ambito, params = [] }) {
           <p>${sinDatos(`Nadie ha sellado un pacto todavía. Entra en la ficha de ${ambito === 'cp' ? 'una película o serie' : 'un juego o una saga'} y elige quién eres.`)}</p></div>` : ''}`;
   }
 
+  function htmlSolicitudes() {
+    const h = ed.soyAdmin() ? ed.htmlSolicitudes(ambito) : '';
+    return `${barra('Solicitudes', 'Soy ese')}${h || `<p class="se-nota">${ed.soyAdmin() ? sinDatos('No hay ninguna pendiente.') : 'Solo las ve el admin.'}</p>`}`;
+  }
+
   function pintar() {
     if (!vivo) return;
     if (!el.hidden) document.title = `${ambito === 'cp' ? 'CP' : 'CVJ'} · Soy ese`;
-    conservarScroll(el, () => pintarHtml(el, `<div class="se-pantalla${sub === 'pacto' ? ' es-pacto' : ''}">${sub === 'pacto' ? htmlPacto() : sub === 'grupo' ? htmlGrupo() : htmlTodo()}</div>`));
+    conservarScroll(el, () => pintarHtml(el, `<div class="se-pantalla${sub === 'pacto' ? ' es-pacto' : ''}">${sub === 'pacto' ? htmlPacto() : sub === 'grupo' ? htmlGrupo() : sub === 'solicitudes' ? htmlSolicitudes() : htmlTodo()}</div>`));
   }
 
   function hojaPersonaje(p) {
@@ -167,6 +177,7 @@ export function montar(el, { ambito, params = [] }) {
           ${!soy && m ? `<p class="ajustes-nota">Si lo eliges, dejarás de ser ${esc(m.personaje.nombre)}.</p>` : ''}
           ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>`}
           <button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>
+          <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Pedir que cambien la foto'}</button>
         </div>`,
       alMontar(cuerpo, cerrar) {
         cuerpo.addEventListener('click', (e) => {
@@ -175,6 +186,7 @@ export function montar(el, { ambito, params = [] }) {
           cerrar(true);
           if (b.dataset.r === 'soy') hacer(() => se.reclamar(yo.id, p.id), otros.length ? `${p.nombre}: en disputa` : `Eres ${p.nombre}`);
           else if (b.dataset.r === 'renunciar') hacer(() => se.renunciar(yo.id, id), `Has renunciado a ser ${p.nombre}`);
+          else if (b.dataset.r === 'foto') setTimeout(() => (ed.soyAdmin() ? ed.editarPersonaje(p) : ed.pedirFoto(p)), 220);
           else setTimeout(() => hojaProponer(p), 220);
         });
       },
@@ -206,6 +218,8 @@ export function montar(el, { ambito, params = [] }) {
     const t = e.target;
     if (t.closest('[data-se-atras]')) { volver(sub ? se.base(ambito) : ambito === 'cp' ? '#cp' : '#inicio'); return; }
     if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
+    if (ed.clicSolicitudes(e)) return;
+    if (t.closest('[data-se-falta]')) { if (ed.soyAdmin()) ed.crearPersonaje(id); else ed.pedirPersonaje(id); return; }
     const p = t.closest('[data-se-personaje]');
     if (p) { const x = se.personaje(p.dataset.sePersonaje); if (x) hojaPersonaje(x); return; }
     if (t.closest('[data-se-renunciar]')) {

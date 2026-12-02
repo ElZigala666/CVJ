@@ -234,6 +234,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (`#cp/soyese`, grupos `c{colección}`, `s{serie}`, `p{película}`); `/grupo/{id}` y `/pacto/{id}`.
   Datos propios (copia en "cvj.soyese.v1"; se piden al mirarlos y cada minuto). Se ve en las fichas,
   perfiles, actividad (pactos sellados), avisos (`se_*`) y Inicio / Cartelera (acceso).
+  `js/soyese-editar.js`: crear personajes y cambiar fotos (admin: `se_personaje` de la función admin;
+  imágenes de `imagenes_personaje` (tmdb) o `imagenes_grupo` (igdb), o subida; recorte cuadrado de 400 px
+  en el bucket avatares, `personajes/`) y las solicitudes de los demás (`se_solicitudes`, migración 061,
+  `se_solicitar()`; se resuelven con `se_solicitud`), en Gestionar grupo y en `…/soyese/solicitudes`.
 - `js/social.js`: reacciones y respuestas (tira bajo reseñas y entradas, menú, hilo y
   filas de actividad).
 - `js/pantallas/`: `inicio`, `buscar`, `juego`, `perfil`, `rankings`

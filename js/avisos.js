@@ -39,8 +39,6 @@ export const GRUPOS = [
   { id: 'completo', nombre: 'Juegos completados', tipos: ['completo'] },
   { id: 'evento', nombre: 'Eventos (Game Awards...)', tipos: ['evento_resultados', 'evento_cierra'] },
   { id: 'admin', nombre: 'Del Dictador (apelaciones, reanimaciones, propuestas con apoyo)', tipos: ['apelacion', 'reanimacion_pronto', 'reanimacion_sin_codigo', 'propuesta_apoyo'], admin: true },
-  // CP · Críticas de Películas: en CVJ, como mucho un aviso agrupado (el detalle, dentro de CP).
-  { id: 'cp', nombre: 'Novedades en CP (Críticas de Películas)', tipos: ['cp'], cp: true },
 ];
 const grupoDe = (tipo) => GRUPOS.find((g) => g.tipos.includes(tipo))?.id ?? tipo;
 
@@ -350,7 +348,8 @@ function pendientesResumen() {
   const apagados = u?.avisos_resumen ?? {};
   const limite = Date.now() - DIAS_RESUMEN * DIA;
   return agrupar(mias()
-    .filter((n) => !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
+    // "Novedades en CP" y lo anulado de "Soy ese": solo en el centro de avisos, sin capas al entrar.
+    .filter((n) => !['cp', 'se_anulado'].includes(n.tipo) && !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
     .sort((a, b) => b.prioridad - a.prioridad || new Date(b.actualizado_en) - new Date(a.actualizado_en));
 }
 

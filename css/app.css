@@ -4454,3 +4454,6 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .se-con-marca .se-cp { top: 3px; right: 3px; }
 .se-cp.en-linea { position: static; }
 .se-hoja-todos { justify-items: center; }
+.se-anulado { display: block; }
+.se-anulado + .se-anulado { margin-top: 4px; }
+.aviso-fila-extra:has(.se-anulado) { display: block; -webkit-line-clamp: unset; overflow: visible; }

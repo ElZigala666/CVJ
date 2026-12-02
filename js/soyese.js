@@ -82,6 +82,24 @@ export const responder = (uid, propuestaId, acepta, modo = 'cambiar') => rpc('se
 export const solicitar = (cuerpo) => rpc('se_solicitar', cuerpo);
 /** Las solicitudes sin resolver (las resuelve el admin). */
 export const solicitudes = (ambito = null) => (estado.solicitudes ?? []).filter((s) => (!ambito || s.ambito === ambito) && datos.usuario(s.de));
+/** Quién ha jugado o visto algo de esa saga (solo ellos pueden ser un personaje). null = aún no se sabe. */
+const aptos = new Map();
+export const aptosDe = (g) => aptos.get(g) ?? null;
+export async function cargarAptos(g) {
+  const r = await fetch(`${SUPABASE_URL}rpc/se_aptos`, { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_grupo: g }), signal: datos.senalConLimite(20000) });
+  if (!r.ok) throw new Error(`se_aptos: ${r.status}`);
+  aptos.set(g, new Set(await r.json()));
+  avisar();
+}
+export const verbo = (g) => (ambitoDe(g) === 'cvj' ? 'jugado' : 'visto');
+/** Por qué no se le puede proponer un personaje a alguien ('' = se puede). */
+export function noProponer(uid, g) {
+  const ya = mias(uid, g).map((a) => a.personaje.nombre);
+  if (aptos.get(g) && !aptos.get(g).has(uid)) return `No ha ${verbo(g)} esta saga`;
+  if (ya.length) return `Ya es ${ya.join(' y ')}`;
+  if (estado.propuestas.some((p) => p.grupo === g && p.para === uid && p.estado === 'pendiente')) return 'Ya tiene una propuesta pendiente';
+  return '';
+}
 /** Vuelve a traer los personajes de la fuente (IGDB o TMDB). */
 export const reimportar = (g) => llamarFuncion(ambitoDe(g), { accion: 'personajes', grupo: g });
 /** Tras cambiar un personaje: sus datos en todas partes. */
@@ -313,11 +331,12 @@ export function textoAviso(tipo, quien, d = {}) {
     se_disputa: `${quien} también quiere ser ${p}: está en disputa`,
     se_renuncia: `${quien} ha renunciado a ser ${p}`,
     se_resuelta: `${quien} se retira: ${p} es tuyo`,
+    se_anulado: d.lineas?.length > 1 ? 'Se han anulado cosas tuyas de «Soy ese»' : esc(d.lineas?.[0] ?? 'Se ha anulado algo tuyo de «Soy ese»'),
     se_eliminado: `Se ha eliminado el personaje ${p}`,
     se_solicitud: d.solicitud === 'segundo' ? `${quien} ya es <strong>${esc(d.ya ?? '')}</strong> y pide ser también ${p}` : d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
     se_solicitud_si: d.solicitud === 'segundo' ? `Aprobado: también eres ${p}` : d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
     se_solicitud_no: d.solicitud === 'segundo' ? `No puedes ser también ${p}` : `Tu petición sobre ${p} no ha salido adelante`,
   }[tipo];
-  return t ? { titulo: t, extra: esc(d.saga ?? '') } : null;
+  return t ? { titulo: t, extra: d.lineas?.length > 1 ? d.lineas.map((x) => `<span class="se-anulado">${esc(x)}</span>`).join('') : esc(d.saga ?? '') } : null;
 }
-export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado', se_eliminado: 'abandonado' };
+export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado', se_eliminado: 'abandonado', se_anulado: 'abandonado' };

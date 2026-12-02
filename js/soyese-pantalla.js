@@ -32,6 +32,7 @@ export function montar(el, { ambito: portal, params = [] }) {
 
   const cargar = () => {
     s.error = null;
+    se.cargarAptos(id).catch(() => {}); // si falla, el servidor lo comprueba igual
     s.pidiendo = true;
     se.cargarPersonajes(id).catch((e) => { s.error = e.message || 'No se han podido cargar.'; }).finally(() => { s.pidiendo = false; pintar(); });
   };
@@ -55,10 +56,6 @@ export function montar(el, { ambito: portal, params = [] }) {
     const de = datos.usuario(p.de);
     const para = datos.usuario(p.para);
     const otra = p.otro ?? se.mia(p.de, p.grupo)?.personaje;
-    const actuales = se.mias(yo.id, p.grupo);
-    const actual = actuales[0] ?? null;
-    const pedido = se.pedido(yo.id, p.personaje_id);
-    const losMios = actuales.map((a) => a.personaje.nombre).join(' y ');
     const ocupado = se.dePersonaje(p.personaje_id).filter((a) => a.usuario_id !== yo.id);
     const mia = p.para === yo.id && p.estado === 'pendiente';
     const fin = { aceptada: 'Pacto sellado', rechazada: 'Pacto rechazado', retirada: 'Propuesta retirada', pendiente: 'Esperando respuesta' }[p.estado];
@@ -87,12 +84,9 @@ export function montar(el, { ambito: portal, params = [] }) {
         ${otra ? `<p class="se-nota">${p.de === yo.id ? 'Tú eres' : `${esc(de?.nombre ?? '')} es`} ${esc(otra.nombre)}.</p>` : ''}
         ${sinCp && !mia ? `<p class="se-nota">Pendiente: ${esc(para?.nombre ?? '')} aún no ha activado CP.</p>` : ''}
         ${mia && ocupado.length ? `<p class="se-nota">${esc(ocupado.map((a) => datos.usuario(a.usuario_id)?.nombre).join(' y '))} ya lo quiere. Si aceptas, quedará en disputa.</p>` : ''}
-        ${mia && actual ? `<p class="se-nota">${pedido ? `Ya eres ${esc(losMios)}. Has pedido ser también este: lo decide el admin.` : `Ahora eres ${esc(losMios)}.`}</p>` : ''}
         ${mia ? `
           <div class="se-pacto-botones">
-            ${!actual ? `<button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar el pacto</button>` : `
-              ${actuales.length === 1 ? `<button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar y dejar de ser ${esc(actual.personaje.nombre)}</button>` : ''}
-              ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-se-acepta="otro"${off}>${ed.soyAdmin() ? 'Aceptar y ser los dos' : 'Pedir ser los dos'}</button>`}`}
+            <button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar el pacto</button>
             <button type="button" class="boton-secundario neutro" data-se-acepta="no"${off}>Rechazar</button>
           </div>` : `
           <div class="se-pacto-botones">
@@ -207,6 +201,7 @@ export function montar(el, { ambito: portal, params = [] }) {
     const misP = se.mias(yo.id, id);
     const m = misP[0];
     const pedido = se.pedido(yo.id, p.id);
+    const puedo = !se.aptosDe(id) || se.aptosDe(id).has(yo.id);
     const otros = as.filter((a) => a.usuario_id !== yo.id).map((a) => datos.usuario(a.usuario_id)?.nombre);
     abrirHoja({
       titulo: p.nombre,
@@ -217,7 +212,8 @@ export function montar(el, { ambito: portal, params = [] }) {
         <div class="rec-hoja">
           ${otros.length ? `<p class="ajustes-nota">${soy ? 'Lo disputas con' : otros.length > 1 ? 'Lo quieren' : 'Lo tiene'} ${esc(otros.join(' y '))}.${soy ? '' : ' Si lo quieres, quedará en disputa hasta que uno renuncie o elija otro.'}</p>` : ''}
           ${!soy && m ? `<p class="ajustes-nota">${pedido ? 'Has pedido ser también este: lo decide el admin.' : `Ya eres ${esc(misP.map((a) => a.personaje.nombre).join(' y '))}. Ser otro más lo tiene que aprobar el admin.`}</p>` : ''}
-          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
+          ${!soy && !puedo ? `<p class="ajustes-nota">Aún no has ${se.verbo(id)} esta saga: hasta entonces no puedes ser nadie aquí.</p>` : ''}
+          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !puedo ? '<button type="button" class="boton-principal" disabled>Soy yo</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
             ${misP.length === 1 ? `<button type="button" class="boton-principal" data-r="soy">Cambiar (dejo de ser ${esc(m.personaje.nombre)})</button>` : ''}
             ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro">${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
           ${soy ? '' : '<button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>'}
@@ -244,15 +240,11 @@ export function montar(el, { ambito: portal, params = [] }) {
   }
 
   function hojaProponer(p) {
-    const tiene = new Set(se.dePersonaje(p.id).map((a) => a.usuario_id));
-    const l = se.gente().filter((u) => u.id !== yo.id);
+    const l = se.gente().filter((u) => u.id !== yo.id).map((u) => ({ u, no: se.noProponer(u.id, id) })).sort((a, b) => !!a.no - !!b.no || a.u.nombre.localeCompare(b.u.nombre, 'es'));
     abrirHoja({
       titulo: '¿A quién se lo propones?',
       antetitulo: p.nombre,
-      html: `<div class="rec-hoja"><p class="ajustes-nota">Le llegará el pacto. Hasta que lo acepte, no cuenta.</p><div class="rec-gente">${l.map((u) => {
-        const su = se.mias(u.id, id).map((a) => a.personaje.nombre).join(' y ');
-        return `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${tiene.has(u.id) ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${su ? `<small>Ahora es ${esc(su)}</small>` : se.sinCp(u.id, ambito) ? '<small>Sin CP</small>' : ''}</span></button>`;
-      }).join('')}</div></div>`,
+      html: `<div class="rec-hoja"><p class="ajustes-nota">Le llegará el pacto. Hasta que lo acepte, no cuenta.</p><div class="rec-gente">${l.map(({ u, no }) => `<button type="button" class="rec-persona" data-uid="${esc(u.id)}"${no ? ' disabled' : ''}>${avatar(u, 40)}<span class="rec-texto"><strong>${esc(u.nombre)}</strong>${no ? `<small>${esc(no)}</small>` : se.sinCp(u.id, ambito) ? '<small>Sin CP</small>' : ''}</span></button>`).join('')}</div></div>`,
       alMontar(cuerpo, cerrar) {
         cuerpo.addEventListener('click', (e) => {
           const b = e.target.closest('[data-uid]');

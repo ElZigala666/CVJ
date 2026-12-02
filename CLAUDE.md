@@ -512,6 +512,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - La página de CVJ (`#soyese`) gestiona también los de CP (selector Todo · Videojuegos · Cine y series; solo
   con CP activado): `montar({ ambito: portal })`, `rutaGrupo(g, portal)`. La vitrina de CVJ los enseña con
   la marca "CP" si su dueño lo tiene activado.
+- Requisitos (migración 067, en el servidor): `se_cumple(uid, grupo)` = ha jugado o visto algo de la saga
+  (no Pendiente ni Quiero ver; valen las horas); sin ello no se pide ni se recibe un personaje. No se propone
+  a quien ya tiene uno o una propuesta pendiente en esa saga; el segundo solo lo pide uno mismo.
+  `se_aptos(grupo)` para la interfaz. "Novedades en CP" no sale en el resumen al entrar.
 - Gestión (migración 065): `se_resolver(grupo)` tras cada cambio (propuesta cumplida = pacto; sin sentido =
   retirada). Admin: `se_eliminar` (los importados quedan `oculto`), `se_fusionar`, `se_recuperar`,
   `se_distintos`; duplicados por nombre parecido en `js/soyese-editar.js` (`parecidos`, solo sugeridos).

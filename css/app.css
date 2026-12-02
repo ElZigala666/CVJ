@@ -4442,3 +4442,15 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .se-pacto-quien small { font-size: 13px; color: rgba(243, 231, 208, .7); }
 .se-vivo { display: flex; flex-direction: column; gap: 8px; }
 .se-buscar, .se-pantalla .psn-input, .rec-hoja .psn-input { width: 100%; box-sizing: border-box; min-height: 48px; padding: 0 14px; border: 1px solid var(--borde); border-radius: 14px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 16px; }
+
+/* Soy ese: filas que no se cortan, "Ver todos" y la marca de CP */
+.se-vitrina { width: 100%; min-width: 0; text-align: left; }
+.se-fila { min-width: 0; max-width: 100%; touch-action: pan-x pan-y; }
+.se-fila.con-mas { padding-right: 36px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent); }
+.se-todos { align-self: flex-start; min-height: 44px; padding: 0; }
+.se-mini, .se-con-marca { position: relative; }
+.se-con-marca { display: inline-flex; flex: 0 0 auto; }
+.se-cp { position: absolute; top: 4px; right: 12px; z-index: 2; padding: 1px 5px; border-radius: 6px; background: #7A1A16; color: #FFD27A; font: 800 10px/1.4 var(--fuente-texto); box-shadow: 0 0 0 1px #C9973F; }
+.se-con-marca .se-cp { top: 3px; right: 3px; }
+.se-cp.en-linea { position: static; }
+.se-hoja-todos { justify-items: center; }

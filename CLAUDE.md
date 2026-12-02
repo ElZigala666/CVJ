@@ -509,6 +509,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   IGDB; `buscable`). `buscar_personaje` busca en vivo en IGDB y Fandom inglés/español; `anadir_personaje`
   lo añade cualquiera (`anadido_por`). Es personaje si tiene su infobox o categoría (`detalles`); ojo: cada
   wiki llama distinto a sus categorías y las páginas largas hay que leerlas con todos sus `continue`.
+- La página de CVJ (`#soyese`) gestiona también los de CP (selector Todo · Videojuegos · Cine y series; solo
+  con CP activado): `montar({ ambito: portal })`, `rutaGrupo(g, portal)`. La vitrina de CVJ los enseña con
+  la marca "CP" si su dueño lo tiene activado.
 - Gestión (migración 065): `se_resolver(grupo)` tras cada cambio (propuesta cumplida = pacto; sin sentido =
   retirada). Admin: `se_eliminar` (los importados quedan `oculto`), `se_fusionar`, `se_recuperar`,
   `se_distintos`; duplicados por nombre parecido en `js/soyese-editar.js` (`parecidos`, solo sugeridos).

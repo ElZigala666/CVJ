@@ -173,7 +173,12 @@ export const gente = () => (datos.estado.usuarios ?? []).filter((u) => u.activo 
 // Piezas
 // ---------------------------------------------------------------------------
 export const base = (ambito) => (ambito === 'cp' ? '#cp/soyese' : '#soyese');
-export const rutaGrupo = (g) => `${base(ambitoDe(g))}/grupo/${g}`;
+/** portal: desde dónde se abre (desde CVJ se gestionan también los de CP, sin entrar en CP). */
+export const rutaGrupo = (g, portal = ambitoDe(g)) => `${base(portal)}/grupo/${g}`;
+export const conCp = () => !!datos.usuario(usuarioActual()?.id)?.cp_activo;
+/** Lo que se ve en cada portal: en CP, lo suyo; en CVJ, los juegos y, con CP activado, también CP. */
+export const ambitosDe = (portal) => (portal === 'cp' ? ['cp'] : conCp() ? ['cvj', 'cp'] : ['cvj']);
+export const marcaCp = (ambito, portal) => (ambito === 'cp' && portal === 'cvj' ? '<i class="se-cp">CP</i>' : '');
 
 /** La foto de un resultado ('igdb:id' o la URL de Fandom). */
 export const fotoDe = (x, px) => foto({ nombre: x.nombre, foto_auto: x.foto ? (x.foto.startsWith('igdb:') ? x.foto : `fandom:${x.foto}`) : null, encuadre: x.encuadre }, px);
@@ -235,27 +240,44 @@ export function htmlEnFicha(ids, titulo, nombres = {}) {
   }).join('');
 }
 
+/** Los personajes de alguien en un perfil: en el de CVJ, también los de CP (si lo tiene activado). */
+const suyos = (uid, portal) => [...asignaciones(portal), ...(portal === 'cvj' ? asignaciones('cp') : [])].filter((a) => a.usuario_id === uid);
+const miniSuyo = (a, portal) => `
+  <a class="se-mini${enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${rutaGrupo(a.grupo, portal)}" data-k="${esc(a.id)}">
+    ${foto(a.personaje, 72)}${marcaCp(a.ambito, portal)}<span><strong>${esc(a.personaje.nombre)}</strong></span><small>${enDisputa(a.personaje_id) ? 'En disputa' : esc(nombreGrupo(a.grupo))}</small>
+  </a>`;
+
 /** Vitrina del perfil: sus personajes (y las propuestas sin responder, si es el mío). */
-export function htmlVitrina(uid, ambito, titulo) {
+export function htmlVitrina(uid, portal, titulo) {
   const yo = usuarioActual()?.id;
-  const l = asignaciones(ambito).filter((a) => a.usuario_id === uid);
-  const pend = uid === yo ? pendientesPara(yo, ambito).length : 0;
+  const l = suyos(uid, portal);
+  const pend = uid === yo ? ambitosDe(portal).flatMap((a) => pendientesPara(yo, a)).length : 0;
   if (!l.length && uid !== yo) return '';
   return `
     <section class="se-vitrina" data-k="se-vitrina">
       ${titulo('Soy ese')}
-      ${pend ? `<a class="se-pendiente" href="${base(ambito)}">${icono('lacre', { tam: 22, color: 'currentColor', trazo: 'var(--se-lacre)' })}<span>${pend === 1 ? 'Tienes un pacto por responder' : `Tienes ${pend} pactos por responder`}</span></a>` : ''}
-      ${l.length ? `<div class="se-fila" data-scroll="se-vitrina">${l.map((a) => `
-        <a class="se-mini${enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${rutaGrupo(a.grupo)}" data-k="${esc(a.id)}">
-          ${foto(a.personaje, 72)}<span><strong>${esc(a.personaje.nombre)}</strong></span><small>${enDisputa(a.personaje_id) ? 'En disputa' : esc(nombreGrupo(a.grupo))}</small>
-        </a>`).join('')}</div>` : ''}
-      <a class="se-entrar" href="${base(ambito)}">${icono('pacto', { tam: 22, color: 'currentColor' })}<span>Todos los pactos</span>${icono('adelante', { tam: 16, color: 'currentColor' })}</a>
+      ${pend ? `<a class="se-pendiente" href="${base(portal)}">${icono('lacre', { tam: 22, color: 'currentColor', trazo: 'var(--se-lacre)' })}<span>${pend === 1 ? 'Tienes un pacto por responder' : `Tienes ${pend} pactos por responder`}</span></a>` : ''}
+      ${l.length ? `<div class="se-fila${l.length > 3 ? ' con-mas' : ''}" data-scroll="se-vitrina" data-sin-deslizar>${l.map((a) => miniSuyo(a, portal)).join('')}</div>` : ''}
+      ${l.length > 3 ? `<button type="button" class="enlace-discreto se-todos" data-se-todos="${esc(uid)}" data-portal="${portal}">Ver todos (${l.length})</button>` : ''}
+      <a class="se-entrar" href="${base(portal)}">${icono('pacto', { tam: 22, color: 'currentColor' })}<span>Todos los pactos</span>${icono('adelante', { tam: 16, color: 'currentColor' })}</a>
     </section>`;
 }
+// "Ver todos": la lista completa en una hoja.
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-se-todos]');
+  if (!b) return;
+  const l = suyos(b.dataset.seTodos, b.dataset.portal);
+  import('./hoja.js').then((m) => m.abrirHoja({
+    titulo: 'Soy ese',
+    antetitulo: datos.usuario(b.dataset.seTodos)?.nombre ?? '',
+    html: `<div class="se-rejilla se-hoja-todos">${l.map((a) => miniSuyo(a, b.dataset.portal)).join('')}</div>`,
+    alMontar(cuerpo, cerrar) { cuerpo.addEventListener('click', (ev) => { if (ev.target.closest('a[href]')) cerrar(true); }); },
+  }));
+});
 
 /** Acceso redondo (como "Proponer" en Inicio), con los pactos que me esperan. */
 export function acceso(ambito) {
-  const n = pendientesPara(usuarioActual()?.id, ambito).length;
+  const n = ambitosDe(ambito).flatMap((a) => pendientesPara(usuarioActual()?.id, a)).length;
   return `<a class="el-grupo-persona el-grupo-propuestas" href="${base(ambito)}" data-k="se-acceso"><span class="propuestas-acceso" aria-hidden="true">${icono('pacto', { tam: 28, color: 'currentColor' })}${n ? `<b class="propuestas-acceso-n">${n}</b>` : ''}</span><span>Soy ese</span></a>`;
 }
 

@@ -13,6 +13,7 @@ import * as datos from '../datos.js';
 import { botonCvj, botonAvisos } from '../piezas.js';
 import { htmlTiersCp, bandeja } from '../tiers.js';
 import '../recomendaciones.js';
+import * as soyese from '../../soyese.js';
 import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../../recomendar.js';
 import { htmlComparar, htmlAfinidad } from '../afinidad.js';
 import { montarBiblioteca } from '../biblioteca.js';
@@ -96,6 +97,7 @@ export function render(el, { params }) {
           : pestana === 'afinidad' ? htmlAfinidad(yo) : `<div class="cp-perfil-cuerpo">
           <div class="cp-perfil-col">
             ${esMio ? htmlTeRecomiendan('cp', (t) => tituloSeccion(t, { icono: 'quiero' })) : ''}
+            ${soyese.htmlVitrina(id, 'cp', (t) => tituloSeccion(t)).replace('class="se-vitrina"', 'class="se-vitrina cp-seccion"')}
             <section class="cp-seccion cp-perfil-tiers" id="cp-tiers">
               ${tituloSeccion(esMio ? 'Mi tier list' : 'Su tier list')}
               ${esMio ? bandeja(id) : ''}
@@ -147,7 +149,9 @@ export function render(el, { params }) {
   el.addEventListener('click', clic);
   el.addEventListener('change', cambio);
   pintar();
-  const quitar = datos.suscribir(pintar);
+  const quitarCp = datos.suscribir(pintar);
+  const quitarSe = soyese.suscribir(pintar);
+  const quitar = () => { quitarCp(); quitarSe(); };
   const quitarCvj = cvj.suscribir(pintar);
   return () => { quitar(); quitarCvj(); bib.quitar?.(); el.removeEventListener('click', clic); el.removeEventListener('change', cambio); };
 }

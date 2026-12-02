@@ -329,7 +329,7 @@ body.seleccionando #barra { visibility: visible; }
    --------------------------------------------------------------------------- */
 .barra-propuestas { margin-top: auto; opacity: .62; }
 .barra-propuestas:hover, .barra-propuestas.activa { opacity: 1; }
-.barra-propuestas + .barra-cementerio { margin-top: 0; }
+.barra-propuestas + .barra-cementerio, .barra-soyese + .barra-propuestas { margin-top: 0; }
 .propuestas { max-width: 1100px; margin: 0 auto; padding-top: 32px; }
 .aviso-propuesta { margin-left: 0; margin-right: 0; }
 .prop-proponer { max-width: 420px; }

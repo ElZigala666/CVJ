@@ -9,11 +9,12 @@ import { reaccion } from '../../social.js';
 import * as datos from '../datos.js';
 import { cabecera } from '../piezas.js';
 import '../recomendaciones.js';
+import * as soyese from '../../soyese.js';
 import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
 const FILTROS = [['todo', 'Todo'], ['mi', 'Mi lista'], ['grupo', 'Grupo'], ['estreno', 'Estrenos']];
-const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista' };
+const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
 let filtro = 'todo';
 
 const notaTexto = (n) => (n != null ? ` Le pone ${formatearNota(n)} ${notaALetra(n)}.` : '');
@@ -56,12 +57,16 @@ export function textoAviso(a, yoId) {
       const extra = yoViendo && viendo.length ? ` ${esc(nombres(viendo, yoId))} y tú la estáis viendo.` : yoViendo ? ' La estás viendo.' : '';
       return `Hay temporada nueva de ${t}${d.temporada ? ` (la ${d.temporada}.ª)` : ''}.${extra}`;
     }
-    default:
+    default: {
+      const s = soyese.textoAviso(a.tipo, `<strong>${quien}</strong>`, d);
+      if (s) return `${s.titulo}${s.extra ? ` <span class="se-aviso-saga">${s.extra}</span>` : ''}`;
       return `Novedades sobre ${t}.`;
+    }
   }
 }
 
 export function destinoAviso(a, yoId) {
+  if (a.tipo.startsWith('se_')) return a.datos?.destino ?? '#cp/soyese';
   if (a.tipo === 'comun') return rutaPerfil(a.actores?.[0], yoId);
   const m = datos.medio(a.medio_id);
   return m ? rutaMedio(m) : '#cp';
@@ -88,7 +93,7 @@ export function render(el) {
   };
 
   const pintar = () => {
-    const todos = datos.avisos().filter((a) => datos.medio(a.medio_id) || a.tipo === 'comun');
+    const todos = datos.avisos().filter((a) => datos.medio(a.medio_id) || a.tipo === 'comun' || a.tipo.startsWith('se_'));
     const lista = todos.filter((a) => filtro === 'todo' || a.categoria === filtro);
     const grupos = new Map();
     for (const a of lista) {

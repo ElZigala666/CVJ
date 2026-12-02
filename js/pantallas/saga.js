@@ -14,6 +14,7 @@ import { abrirHoja } from '../hoja.js';
 import { colorDominante, hexAHsl } from '../color-dominante.js';
 import { elegirJuegos } from '../colecciones-ui.js';
 import { bloqueColumnas } from '../columnas-ui.js';
+import * as soyese from '../soyese.js';
 
 export function render(el, ctx) {
   const { params } = ctx;
@@ -85,6 +86,7 @@ export function render(el, ctx) {
             </div>` : ''}
         </section>
 
+        <div class="saga-bloque">${soyese.htmlEnFicha([`g${id}`], (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`)}</div>
         <div class="saga-bloque">${bloqueColumnas({ saga: id })}</div>
 
         ${r.ranking.length >= 2 ? `
@@ -209,6 +211,7 @@ export function render(el, ctx) {
   el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'saga-nombre') e.target.blur(); });
 
   const desuscribir = datos.suscribir(pintar);
+  const desuscribirSe = soyese.suscribir(pintar);
   pintar();
-  return desuscribir;
+  return () => { desuscribir(); desuscribirSe(); };
 }

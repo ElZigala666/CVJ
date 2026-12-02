@@ -13,6 +13,7 @@ import { botonCvj, entrada } from '../piezas.js';
 import { esc, poster, chipTipo, metaMedio, tituloSeccion, ESTADOS, estadosDe, visto, idDeRuta, nombres } from '../ui.js';
 import { abrirValorar } from '../valorar.js';
 import '../recomendaciones.js';
+import * as soyese from '../../soyese.js';
 import { htmlEnFicha } from '../../recomendar.js';
 import { botonVista } from '../marcar.js';
 import { htmlMatiz, cambiosMatiz } from '../matiz.js';
@@ -110,6 +111,7 @@ export function render(el, { sub, params, yo }) {
             ${vistos.length ? vistos.map((v) => entrada(v, { yoId: yo.id, modo: 'ficha' })).join('') : `<p class="cp-pista">Nadie del grupo la ha visto todavía.${mia?.estado === 'quiero' ? ' Cuando la veas, serás la primera entrada.' : ''}</p>`}
           </section>
           ${htmlTemporadas(m, yo.id)}
+          ${!m.parcial ? `<div class="cp-seccion cp-se" data-k="se">${soyese.htmlEnFicha([serie ? id : m.saga?.id ? `c${m.saga.id}` : id], (t) => tituloSeccion(t))}</div>` : ''}
           ${htmlSaga(m, yo.id, sagaFallo)}
         </div>
       </div>`);
@@ -150,7 +152,9 @@ export function render(el, { sub, params, yo }) {
   };
   el.addEventListener('click', clic);
   pintar();
-  const quitar = datos.suscribir(pintar);
+  const quitarCp = datos.suscribir(pintar);
+  const quitarSe = soyese.suscribir(pintar);
+  const quitar = () => { quitarCp(); quitarSe(); };
   // Abierta desde una lista: deslizar a la anterior o la siguiente (js/galeria.js).
   const quitarGaleria = activarDeslizar(el.closest('.cp') ?? el, id, el);
   return () => { quitar(); quitarGaleria(); el.removeEventListener('click', clic); };

@@ -15,6 +15,7 @@ import { cabecera, entrada, tarjetaQuiero } from '../piezas.js';
 import { rutaPerfil, tituloSeccion, marquesina, visto, esc, poster, rutaMedio, avatares } from '../ui.js';
 import { marcas } from '../marcar.js';
 import '../recomendaciones.js';
+import * as soyese from '../../soyese.js';
 import { htmlMejorRecomendador } from '../../recomendar.js';
 
 const paso = () => (window.matchMedia?.('(min-width: 768px)').matches ? 9 : 4);
@@ -87,10 +88,15 @@ function seccion(id, yoId) {
     const lista = ultimas();
     if (!lista.length) return '';
     const ver = lista.slice(0, paso() + cuantas);
+    // Con los pactos de "Soy ese" de esos días (o los dos últimos), por fecha.
+    const hasta = ver.length ? String(ver[ver.length - 1].estado_en) : '';
+    const mezcla = [...ver.map((v) => ({ f: String(v.estado_en), h: entrada(v, { yoId }) })),
+      ...soyese.eventosActividad('cp').filter((x) => x.fecha >= hasta).map((x) => ({ f: x.fecha, h: soyese.filaActividad(x) }))]
+      .sort((a, b) => b.f.localeCompare(a.f));
     return `
       <section class="cp-seccion cp-ahora" data-k="s-ahora">
         ${tituloSeccion('Ahora en el grupo')}
-        <div class="cp-entradas" data-lista>${ver.map((v) => entrada(v, { yoId })).join('')}</div>
+        <div class="cp-entradas" data-lista>${mezcla.map((x) => x.h).join('')}</div>
         ${lista.length > ver.length ? `<button type="button" class="cp-ver-mas" data-cp-mas>Ver más<small>${lista.length - ver.length} más</small></button>` : ''}
       </section>`;
   }
@@ -149,6 +155,7 @@ function gente(yoId) {
     <section class="el-grupo cp-gente" aria-label="Quién está en CP" data-k="gente">
       <div class="el-grupo-fila" data-scroll="cp-gente">
         ${lista.map((u) => `<a class="el-grupo-persona" href="${rutaPerfil(u.id, yoId)}" data-k="g-${esc(u.id)}">${avatar(u, 52)}<span>${u.id === yoId ? 'Tú' : esc(u.nombre)}</span></a>`).join('')}
+        ${soyese.acceso('cp')}
       </div>
     </section>`;
 }
@@ -186,7 +193,9 @@ export function render(el, { yo }) {
       </div>`));
   };
   pintar();
-  const quitar = datos.suscribir(pintar);
+  const quitarDatos = datos.suscribir(pintar);
+  const quitarSe = soyese.suscribir(pintar);
+  const quitar = () => { quitarDatos(); quitarSe(); };
   const quitarCvj = cvj.suscribir(pintar); // el orden de las secciones va en la cuenta
   const clic = (e) => {
     if (e.target.closest('[data-cp-reintentar]')) datos.refrescar();

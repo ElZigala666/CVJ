@@ -14,6 +14,7 @@ import { volver, reemplazarRuta } from '../navegacion.js';
 import * as metricas from '../metricas.js';
 import { abrirValorar } from '../hoja-valorar.js';
 import '../recomendaciones.js';
+import * as soyese from '../soyese.js';
 import { htmlEnFicha } from '../recomendar.js';
 import { colorDominante, hexAHsl } from '../color-dominante.js';
 import { tarjetaFusion, clicFusion } from '../fusiones.js';
@@ -346,10 +347,17 @@ export function render(el, { params }) {
           ${soloBiblioteca.map(([uid, b]) => filaBiblioteca(uid, b)).join('')}
           ${corregirEmparejamiento()}
         </section>` : ''}
+      ${datos.juego(id) ? soyese.htmlEnFicha(gruposSe(), (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`) : ''}
       ${bloqueColumnas({ juego: id })}
       ${bloqueVersiones()}
       ${bloqueSagas()}
       </div>`;
+  }
+
+  /** Los grupos de "Soy ese" de este juego: sus sagas o, si no tiene, él solo. */
+  function gruposSe() {
+    const l = datos.sagasDeJuego(id).filter((x) => datos.sagaVisible(x)).map((x) => `g${x.id}`);
+    return l.length ? l : [`j${id}`];
   }
 
   /** "Parte de la saga {nombre}": fila de portadas de los otros juegos y enlace a la saga. */
@@ -554,7 +562,9 @@ export function render(el, { params }) {
     }
   });
 
-  const desuscribir = datos.suscribir(pintarTodo);
+  const desuscribirD = datos.suscribir(pintarTodo);
+  const desuscribirSe = soyese.suscribir(() => pintarCuerpo());
+  const desuscribir = () => { desuscribirD(); desuscribirSe(); };
   pintarTodo();
 
   // Si el juego no está en la tabla, o solo está "ligero" (los de las sagas: sin resumen

@@ -15,6 +15,7 @@ import { esc, avatar, portada, tiempoRelativo, aviso } from './ui.js';
 import { usuarioActual } from './sesion.js';
 import { formatearNota, notaALetra } from './notas.js';
 import './recomendaciones.js';
+import * as soyese from './soyese.js';
 import { respuestaEnAviso } from './recomendar.js';
 import { definicion, medalla, NIVELES, NOMBRE_NIVEL } from './insignias.js';
 
@@ -27,6 +28,7 @@ export const GRUPOS = [
   { id: 'reaccion', nombre: 'Reacciones a lo tuyo', tipos: ['reaccion'] },
   { id: 'respuesta', nombre: 'Respuestas a lo tuyo', tipos: ['respuesta'] },
   { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_hecha'] },
+  { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta'] },
   { id: 'lectura', nombre: 'Lecturas de tu columna', tipos: ['lectura'] },
   { id: 'insignia', nombre: 'Insignias', tipos: ['insignia', 'insignia_perdida'] },
   { id: 'entrada', nombre: 'Entradas nuevas en las columnas', tipos: ['entrada'] },
@@ -42,6 +44,7 @@ export const GRUPOS = [
 const grupoDe = (tipo) => GRUPOS.find((g) => g.tipos.includes(tipo))?.id ?? tipo;
 
 const ICONO = {
+  ...soyese.ICONO_AVISO,
   reaccion: 'reaccionar', respuesta: 'comentario', lectura: 'leido', insignia: 'trofeo', insignia_perdida: 'trofeo',
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
@@ -222,7 +225,7 @@ export function describir(n) {
     case 'evento_resultados': titulo = `Ya hay resultados: ${b(ev?.titulo ?? 'el evento')}`; extra = 'Mira cómo ha quedado la porra.'; break;
     case 'evento_cierra': titulo = `La votación de ${b(ev?.titulo ?? 'el evento')} cierra pronto`; extra = 'Revisa tu papeleta y vota en la web oficial.'; break;
     case 'cp': titulo = `Novedades en ${b('CP')} (${n.n ?? 1})`; extra = 'Reseñas, reacciones y lo que el grupo quiere ver.'; break;
-    default: titulo = esc(n.tipo);
+    default: { const t = soyese.textoAviso(n.tipo, b(quienes(A)), d); titulo = t?.titulo ?? esc(n.tipo); extra = t?.extra ?? ''; }
   }
   return { titulo, extra };
 }

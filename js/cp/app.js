@@ -5,6 +5,7 @@
 //   #cp                    Cartelera
 //   #cp/buscar             Buscar (el "+" de la barra); #cp/valorar: buscar para valorar
 //   #cp/pelicula/{tmdb}    Ficha de película;  #cp/serie/{tmdb}  ficha de serie
+//   #cp/soyese             Soy ese (personajes y pactos)
 //   #cp/avisos             Avisos de CP
 //   #cp/perfil[/{id}]      Mi sala o la de otro (#cp/perfil/{id}/tiers: en su tier list)
 import { icono } from '../icons.js';
@@ -22,9 +23,10 @@ import * as ficha from './pantallas/ficha.js';
 import * as avisos from './pantallas/avisos.js';
 import * as perfil from './pantallas/perfil.js';
 import * as aldia from './pantallas/aldia.js';
+import * as soyese from './pantallas/soyese.js';
 
-const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil, aldia };
-const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día' };
+const PANTALLAS = { '': cartelera, cartelera, buscar, valorar: buscar, pelicula: ficha, serie: ficha, avisos, perfil, aldia, soyese };
+const TITULOS = { '': 'Cartelera', cartelera: 'Cartelera', buscar: 'Buscar', valorar: 'Valorar', avisos: 'Avisos', perfil: 'Mi sala', aldia: 'Ponerse al día', soyese: 'Soy ese' };
 
 let ultimoRefresco = 0;
 

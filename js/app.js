@@ -37,6 +37,7 @@ const RUTAS = {
   columnas: () => import('./pantallas/columnas.js'),          // #columnas: todas las columnas y sus últimas entradas
   cementerio: () => import('./pantallas/cementerio.js'),      // #cementerio: los expulsados, sus lápidas y las reanimaciones
   propuestas: () => import('./pantallas/propuestas.js'),      // #propuestas(/{id}): proponer, votar y (admin) decidir
+  soyese: () => import('./pantallas/soyese.js'),              // #soyese(/grupo/{id}|/pacto/{id}): personajes y pactos
   evento: () => import('./pantallas/evento.js'),
   // Pestañas que se pueden poner en la barra (js/barra.js): la tier list y las estadísticas
   // (las mías, con la fila de personas; #tierlist/{id|grupo}, #cifras/{id|grupo}) y mi biblioteca.
@@ -81,7 +82,7 @@ const PESTANAS = [
   ['perfil', 'Perfil'],
 ];
 // Rutas que se ven a pantalla completa, sin la barra inferior (la ficha tiene la suya).
-const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'evento', 'cp']);
+const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'soyese', 'evento', 'cp']);
 const REFRESCO_MS = 60_000;
 
 let datosIniciados = false;
@@ -188,7 +189,7 @@ function pintarBarra() {
     const tab = `<a class="barra-tab barra-escritorio" href="#${ruta}" data-ruta="${ruta}">${icono(ruta, { tam: 24 })}<span>${texto}</span></a>`;
     // Columnas: solo en la barra lateral de escritorio (en el móvil, desde Inicio).
     return ruta === 'rankings' ? `${tab}<a class="barra-tab barra-solo-escritorio" href="#columnas" data-ruta="columnas">${icono('columnas', { tam: 24 })}<span>Columnas</span></a>` : tab;
-  }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
+  }).join('') + `<a class="barra-tab barra-solo-escritorio barra-propuestas barra-soyese" href="#soyese" data-ruta="soyese">${icono('pacto', { tam: 20 })}<span>Soy ese</span></a><a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
     // CP: en escritorio, discreto, con Propuestas y Cementerio (solo con CP activado).
     + (cfgBarra.conCp() ? `<a class="barra-tab barra-solo-escritorio barra-cp-lateral" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 20 })}<span>CP</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>` : '');
 }

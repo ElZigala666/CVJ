@@ -11,6 +11,7 @@ import * as social from '../social.js';
 import * as insignias from '../insignias.js';
 import * as cementerio from '../cementerio.js';
 import * as propuestas from '../propuestas.js';
+import * as soyese from '../soyese.js';
 import * as apelaciones from '../apelaciones.js';
 import * as eventos from '../eventos.js';
 import * as avisos from '../avisos.js';
@@ -81,7 +82,9 @@ export function render(el) {
       }
     }
   });
-  const desuscribir = datos.suscribir(pintar);
+  const desuscribirD = datos.suscribir(pintar);
+  const desuscribirSe = soyese.suscribir(pintar);
+  const desuscribir = () => { desuscribirD(); desuscribirSe(); };
   // Aviso de reconectar PlayStation: abre el asistente en Ajustes.
   const alPulsar = (e) => {
     if (e.target.closest('[data-accion="reconectar-psn"]')) psn.abrirAsistente();
@@ -204,6 +207,7 @@ function elGrupo() {
             <span>${u.id === yo?.id ? 'Tú' : esc(u.nombre)}</span>
           </a>`).join('')}
         ${cementerio.accesoGrupo()}
+        ${soyese.acceso('cvj')}
         ${propuestas.accesoGrupo()}
       </div>
     </section>`;
@@ -450,6 +454,8 @@ function actividad() {
     .concat(cementerio.eventosActividad().map((ev) => ({ vida: ev, creado_en: ev.fecha })))
     // Propuestas de nuevos miembros: nuevas, aceptadas y las que no pasaron el casting.
     .concat(propuestas.eventosActividad().map((ev) => ({ propuesta: ev, creado_en: ev.fecha })))
+    // "Soy ese": los pactos sellados.
+    .concat(soyese.eventosActividad('cvj').map((ev) => ({ pacto: ev, creado_en: ev.fecha })))
     // Apelaciones de los expulsados (sin el texto, que es privado) y sus rechazos.
     .concat(apelaciones.eventosActividad().map((ev) => ({ apelacion: ev, creado_en: ev.fecha })))
     // Eventos: quién gana la porra.
@@ -476,7 +482,8 @@ function actividad() {
     return social.tira(tipo, v.id, { visibles: 1 });
   };
   const contenido = filas.length
-    ? filas.map(({ a, u, j, columna: ce, lote, social: ev, insignia: ins, vida, propuesta, apelacion, porra }) => {
+    ? filas.map(({ a, u, j, columna: ce, lote, social: ev, insignia: ins, vida, propuesta, apelacion, porra, pacto }) => {
+      if (pacto) return soyese.filaActividad(pacto, ahora);
       if (vida) return cementerio.filaActividad(vida, ahora);
       if (porra) return eventos.filaActividad(porra, ahora);
       if (apelacion) return apelaciones.filaActividad(apelacion, ahora);

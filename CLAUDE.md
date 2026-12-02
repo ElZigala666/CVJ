@@ -229,6 +229,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (`js/cp/recomendaciones.js`, fuente 'cp'): "Recomendar a…" en las fichas, respuestas (también en los
   avisos), "Te recomiendan" y "Mis recomendaciones" en el perfil / Mi sala, "Mejor recomendador"
   (estadísticas del grupo en Rankings; al final de la Cartelera en CP; 2 notas o más).
+- `js/soyese.js` (datos, piezas, textos de avisos) y `js/soyese-pantalla.js`: "Soy ese", personajes de
+  sagas con pactos; la MISMA mecánica en CVJ (`#soyese`, grupos `g{saga}` y `j{juego}`) y en CP
+  (`#cp/soyese`, grupos `c{colección}`, `s{serie}`, `p{película}`); `/grupo/{id}` y `/pacto/{id}`.
+  Datos propios (copia en "cvj.soyese.v1"; se piden al mirarlos y cada minuto). Se ve en las fichas,
+  perfiles, actividad (pactos sellados), avisos (`se_*`) y Inicio / Cartelera (acceso).
 - `js/social.js`: reacciones y respuestas (tira bajo reseñas y entradas, menú, hilo y
   filas de actividad).
 - `js/pantallas/`: `inicio`, `buscar`, `juego`, `perfil`, `rankings`
@@ -476,6 +481,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `respuesta` null/si/no (lo único que cambia la app), `hecha_en` y `nota` (disparadores al puntuar).
   Lo ya jugado o visto por esa persona no se inserta. Avisos rec, rec_no y rec_hecha (notificaciones
   o cp_avisos). Sin huella.
+- "Soy ese" (migración 060): `se_grupos`, `se_personajes` (los llenan las acciones `personajes` de las
+  funciones igdb y tmdb, se repasan a los 14 días; `foto_auto` 'tmdb:/ruta' | 'igdb:id', primero lo
+  etiquetado en TMDB de ese actor en esa obra; `foto` = la del admin), `se_asignaciones` (una por
+  persona y grupo; dos en el mismo personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
+  lectura: se escribe con `se_reclamar`, `se_renunciar`, `se_proponer`, `se_responder`, `se_retirar`.
 - `actividad` (feed: valoro/empezo/completo/abandono/pendiente/rejuega, `lote`,
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.

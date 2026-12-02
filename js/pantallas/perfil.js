@@ -28,6 +28,7 @@ import { perfilDe, cabeceraEfectiva, capasCabecera } from '../perfil-personal.js
 import { padrino } from '../propuestas.js';
 import { htmlTiers, htmlEstadisticas, htmlColumna, clicEstadisticas, clicTiers, cambioTiers, observarGraficos } from '../vistas-perfil.js';
 import '../recomendaciones.js';
+import * as soyese from '../soyese.js';
 import { htmlTeRecomiendan, htmlMisRecomendaciones } from '../recomendar.js';
 import { puertaCp } from '../cp/puerta.js';
 
@@ -230,6 +231,7 @@ function renderPerfil(el, id, alSalir, pedida = null) {
               </div>
             </div>` : ''}
           <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
+          ${soyese.htmlVitrina(id, 'cvj', (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`)}
           ${puertaCp(u, esMio)}
           ${esMio && conPerfil && (mia.bio || mia.estado || mia.plataforma) ? '<button type="button" class="enlace-discreto perfil-editar-enlace" data-accion="editar-perfil">Editar perfil</button>' : ''}
         </div>
@@ -618,7 +620,9 @@ function renderPerfil(el, id, alSalir, pedida = null) {
     }
   });
 
-  const desuscribir = datos.suscribir(pintar);
+  const desuscribirD = datos.suscribir(pintar);
+  const desuscribirSe = soyese.suscribir(pintar);
+  const desuscribir = () => { desuscribirD(); desuscribirSe(); };
   pintar();
   return desuscribir;
 }

@@ -492,9 +492,21 @@ async function personajes(id: unknown): Promise<Obj> {
     const papel = [...g.veces.entries()].sort((a, b) => b[1] - a[1] || a[0].length - b[0].length)[0][0];
     return { nombre: papel, alias: g.alias, actor: p.actor, persona_id: p.persona, obras: [...g.obras], orden: i, foto_auto: p.foto ? `tmdb:${p.foto}` : null, foto_tipo: p.foto ? "actor" : null, foto_mirada: false };
   });
+  // Un cartel en el que también están etiquetados otros no enseña a este personaje: mejor uno suyo.
+  const cand = new Map<Obj, Obj[]>();
+  const usos = new Map<string, number>();
   await enLotes(lista.slice(0, CON_FOTOGRAMA), 8, async (p: Obj) => {
-    try { Object.assign(p, await fotograma(p)); } catch (e) { console.error("Fotograma", p.nombre, (e as Error).message); }
+    try {
+      const l = await etiquetadas(p.persona_id, p.obras);
+      cand.set(p, l);
+      for (const x of l) usos.set(x.ruta, (usos.get(x.ruta) ?? 0) + 1);
+    } catch (e) { console.error("Fotograma", p.nombre, (e as Error).message); }
   });
+  for (const [p, l] of cand) {
+    p.foto_mirada = true;
+    const f = l.filter((x) => usos.get(x.ruta) === 1)[0];
+    if (f) Object.assign(p, { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma" });
+  }
   return { guardados: await guardarPersonajes(String(id), "cp", nombre, lista) };
 }
 
@@ -506,9 +518,9 @@ async function etiquetadas(persona: number, obras: string[]): Promise<Obj[]> {
   for (const x of r.results ?? []) {
     const md = x.media ?? {};
     const clave = x.media_type === "movie" ? `p${md.id}` : x.media_type === "tv" ? `s${md.id}` : `s${md.show_id ?? ""}`;
-    if (set.has(clave) && x.file_path && x.image_type !== "poster") salida.push({ ruta: x.file_path, ancho: x.width, alto: x.height, votos: x.vote_average ?? 0 });
+    if (set.has(clave) && x.file_path) salida.push({ ruta: x.file_path, ancho: x.width, alto: x.height, votos: x.vote_average ?? 0, cartel: x.image_type === "poster" });
   }
-  return salida.sort((a, b) => b.votos - a.votos);
+  return salida.sort((a, b) => Number(a.cartel) - Number(b.cartel) || b.votos - a.votos); // antes los fotogramas que los carteles
 }
 async function fotograma(p: Obj): Promise<Obj> {
   if (!p.persona_id) return { foto_mirada: true };
@@ -516,8 +528,7 @@ async function fotograma(p: Obj): Promise<Obj> {
   return f ? { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma", foto_mirada: true } : { foto_mirada: true };
 }
 /** Al elegir un personaje que aún no se ha mirado. */
-async function fotoPersonaje(id: unknown, depurar = false): Promise<Obj> {
-  if (depurar) { const r = await tmdb(`/person/${Number(id)}/tagged_images`, { page: "1" }); return { total: r.total_results, tipos: (r.results ?? []).map((x: Obj) => [x.media_type, x.image_type, x.media?.id, x.media?.title ?? x.media?.name]).slice(0, 25) }; }
+async function fotoPersonaje(id: unknown): Promise<Obj> {
   const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
   if (!p) throw new ErrorPublico("No existe", 404);
   if (p.foto_mirada) return { ok: true };
@@ -632,7 +643,7 @@ Deno.serve(async (req) => {
       case "personajes":
         return json(await personajes(cuerpo.grupo));
       case "foto_personaje":
-        return json(await fotoPersonaje(cuerpo.id, cuerpo.depurar === true));
+        return json(await fotoPersonaje(cuerpo.id));
       case "guardar_medios":
         return json(await guardarMedios(cuerpo.ids));
       default:

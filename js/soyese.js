@@ -95,7 +95,6 @@ export const verbo = (g) => (ambitoDe(g) === 'cvj' ? 'jugado' : 'visto');
 /** Por qué no se le puede proponer un personaje a alguien ('' = se puede). */
 export function noProponer(uid, g) {
   const ya = mias(uid, g).map((a) => a.personaje.nombre);
-  if (aptos.get(g) && !aptos.get(g).has(uid)) return `No ha ${verbo(g)} esta saga`;
   if (ya.length) return `Ya es ${ya.join(' y ')}`;
   if (estado.propuestas.some((p) => p.grupo === g && p.para === uid && p.estado === 'pendiente')) return 'Ya tiene una propuesta pendiente';
   return '';
@@ -122,6 +121,8 @@ export const anadir = (g, ref) => llamarFuncion('cvj', { accion: 'anadir_persona
 export const candidatas = (g) => llamarFuncion('cvj', { accion: 'candidatas_fotos', grupo: g });
 export const buscarFotos = (g) => llamarFuncion('cvj', { accion: 'se_fotos', grupo: g });
 export const ficha = (id) => llamarFuncion('cvj', { accion: 'se_ficha', id });
+/** Cualquiera: la foto, de entre las que ofrece la app (url null = solo reencuadrar). El admin recibe un aviso. */
+export const cambiarFoto = (p, url, encuadre) => rpc('se_cambiar_foto', { p_usuario: usuarioActual()?.id, p_personaje: p.id, p_foto: url, p_encuadre: encuadre ?? null }).then(() => refrescarTodo(p.grupo));
 export const retirar = (uid, propuestaId) => rpc('se_retirar', { p_usuario: uid, p_propuesta: propuestaId });
 
 // ---------------------------------------------------------------------------
@@ -138,7 +139,9 @@ function buscarFoto(personajeId) {
   llamarFuncion('cp', { accion: 'foto_personaje', id: personajeId }).then(() => { personajesDe.delete(p.grupo); return cargarPersonajes(p.grupo); }).then(refrescar).catch(() => {});
 }
 
-const leerPersonajes = (g) => leer(`se_personajes?grupo=eq.${g}&oculto=is.false&order=orden,nombre&limit=300`);
+/** Los protagonistas primero, después por el reparto y por nombre. */
+export const porImportancia = (a, b) => (b?.protagonista === true) - (a?.protagonista === true) || (a?.orden ?? 5000) - (b?.orden ?? 5000) || String(a?.nombre ?? '').localeCompare(String(b?.nombre ?? ''), 'es');
+const leerPersonajes = (g) => leer(`se_personajes?grupo=eq.${g}&oculto=is.false&order=orden,nombre&limit=300`).then((l) => l.sort(porImportancia));
 /** Los personajes de un grupo (los pide a TMDB o IGDB si aún no están o son viejos). */
 export async function cargarPersonajes(g) {
   let lista = await leerPersonajes(g);
@@ -244,7 +247,7 @@ export function htmlEnFicha(ids, titulo, nombres = {}) {
   const yo = usuarioActual()?.id;
   return ids.map((g) => {
     const porPersonaje = new Map();
-    for (const a of deGrupo(g)) porPersonaje.set(a.personaje_id, [...(porPersonaje.get(a.personaje_id) ?? []), a]);
+    for (const a of deGrupo(g).sort((x, y) => porImportancia(x.personaje, y.personaje))) porPersonaje.set(a.personaje_id, [...(porPersonaje.get(a.personaje_id) ?? []), a]);
     return `
       <section class="se-ficha" data-k="se-${esc(g)}">
         ${titulo(ids.length > 1 ? `Soy ese · ${nombres[g] ?? nombreGrupo(g)}` : 'Soy ese')}
@@ -259,7 +262,7 @@ export function htmlEnFicha(ids, titulo, nombres = {}) {
 }
 
 /** Los personajes de alguien en un perfil: en el de CVJ, también los de CP (si lo tiene activado). */
-const suyos = (uid, portal) => [...asignaciones(portal), ...(portal === 'cvj' ? asignaciones('cp') : [])].filter((a) => a.usuario_id === uid);
+const suyos = (uid, portal) => [...asignaciones(portal), ...(portal === 'cvj' ? asignaciones('cp') : [])].filter((a) => a.usuario_id === uid).sort((x, y) => porImportancia(x.personaje, y.personaje));
 const miniSuyo = (a, portal) => `
   <a class="se-mini${enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${rutaGrupo(a.grupo, portal)}" data-k="${esc(a.id)}">
     ${foto(a.personaje, 72)}${marcaCp(a.ambito, portal)}<span><strong>${esc(a.personaje.nombre)}</strong></span><small>${enDisputa(a.personaje_id) ? 'En disputa' : esc(nombreGrupo(a.grupo))}</small>
@@ -332,11 +335,13 @@ export function textoAviso(tipo, quien, d = {}) {
     se_renuncia: `${quien} ha renunciado a ser ${p}`,
     se_resuelta: `${quien} se retira: ${p} es tuyo`,
     se_anulado: d.lineas?.length > 1 ? 'Se han anulado cosas tuyas de «Soy ese»' : esc(d.lineas?.[0] ?? 'Se ha anulado algo tuyo de «Soy ese»'),
+    se_foto: `${quien} ha ${d.reencuadre ? 'reencuadrado' : 'cambiado'} la foto de ${p}`,
     se_eliminado: `Se ha eliminado el personaje ${p}`,
     se_solicitud: d.solicitud === 'segundo' ? `${quien} ya es <strong>${esc(d.ya ?? '')}</strong> y pide ser también ${p}` : d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
     se_solicitud_si: d.solicitud === 'segundo' ? `Aprobado: también eres ${p}` : d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
     se_solicitud_no: d.solicitud === 'segundo' ? `No puedes ser también ${p}` : `Tu petición sobre ${p} no ha salido adelante`,
   }[tipo];
+  if (tipo === 'se_foto') return { titulo: t, extra: `<span class="se-antes"><span>${foto({ ...d.antes, nombre: d.personaje }, 64)}<i>Antes</i></span>${icono('adelante', { tam: 16, color: 'currentColor' })}<span>${foto({ ...d.despues, nombre: d.personaje }, 64)}<i>Ahora</i></span></span>` };
   return t ? { titulo: t, extra: d.lineas?.length > 1 ? d.lineas.map((x) => `<span class="se-anulado">${esc(x)}</span>`).join('') : esc(d.saga ?? '') } : null;
 }
-export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado', se_eliminado: 'abandonado', se_anulado: 'abandonado' };
+export const ICONO_AVISO = { se_propuesta: 'pacto', se_aceptada: 'lacre', se_rechazada: 'abandonado', se_disputa: 'pacto', se_renuncia: 'abandonado', se_resuelta: 'lacre', se_solicitud: 'imagen', se_foto: 'imagen', se_solicitud_si: 'lacre', se_solicitud_no: 'abandonado', se_eliminado: 'abandonado', se_anulado: 'abandonado' };

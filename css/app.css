@@ -4457,3 +4457,17 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .se-anulado { display: block; }
 .se-anulado + .se-anulado { margin-top: 4px; }
 .aviso-fila-extra:has(.se-anulado) { display: block; -webkit-line-clamp: unset; overflow: visible; }
+/* Soy ese: marcar para aceptar el pacto, y el aviso de una foto cambiada */
+.se-marcar { display: flex; flex-direction: column; gap: 10px; text-align: left; }
+.se-marcar > strong { text-align: center; }
+.se-marcar-lista { max-height: 320px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 12px; border-radius: 16px; background: rgba(255, 255, 255, .06); }
+.se-marcar-fila { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.se-marcar-fila small { color: rgba(243, 231, 208, .7); }
+.se-marcar-fila > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.se-marcar .chip { min-height: 40px; background: rgba(255, 255, 255, .1); border-color: rgba(176, 141, 63, .6); color: var(--se-papel); }
+.se-marcar .chip.activo { background: var(--se-oro); color: #120D0A; }
+.se-antes { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+.se-antes > span { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.se-antes i { font-style: normal; font-size: 12px; }
+.aviso-fila-extra:has(.se-antes) { display: block; -webkit-line-clamp: unset; overflow: visible; }
+.rec-hecho { font-size: 14px; color: var(--texto-2); }

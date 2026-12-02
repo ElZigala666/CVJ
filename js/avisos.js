@@ -29,7 +29,7 @@ export const GRUPOS = [
   { id: 'reaccion', nombre: 'Reacciones a lo tuyo', tipos: ['reaccion'] },
   { id: 'respuesta', nombre: 'Respuestas a lo tuyo', tipos: ['respuesta'] },
   { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_hecha'] },
-  { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta', 'se_solicitud', 'se_solicitud_si', 'se_solicitud_no', 'se_eliminado'] },
+  { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta', 'se_solicitud', 'se_solicitud_si', 'se_solicitud_no', 'se_eliminado', 'se_foto'] },
   { id: 'lectura', nombre: 'Lecturas de tu columna', tipos: ['lectura'] },
   { id: 'insignia', nombre: 'Insignias', tipos: ['insignia', 'insignia_perdida'] },
   { id: 'entrada', nombre: 'Entradas nuevas en las columnas', tipos: ['entrada'] },
@@ -283,6 +283,29 @@ async function alInvitar(e) {
 document.addEventListener('click', alInvitar, true);
 document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-cp-invita]')) alInvitar(e); }, true);
 
+// "Soy ese": alguien ha cambiado una foto (solo le llega al admin).
+const deshechas = new Set();
+const botonDeshacer = (n) => `<span class="rec-botones">${n.datos?.deshecho || deshechas.has(n.id) ? '<span class="rec-hecho">Deshecho</span>' : `<span role="button" tabindex="0" class="rec-boton no" data-se-deshacer="${esc(n.id)}">Deshacer</span>`}</span>`;
+async function alDeshacer(e) {
+  const x = e.target.closest?.('[data-se-deshacer]');
+  if (!x) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const n = mias().find((y) => y.id === x.dataset.seDeshacer);
+  if (!n || x.dataset.va) return;
+  x.dataset.va = '1';
+  const { llamarAdmin } = await import('./admin-api.js');
+  const r = await llamarAdmin('se_deshacer_foto', { cambio_id: n.datos?.cambio_id });
+  delete x.dataset.va;
+  if (!r.ok) { aviso(r.error ?? 'No se ha podido deshacer'); return; }
+  deshechas.add(n.id);
+  x.outerHTML = '<span class="rec-hecho">Deshecho</span>';
+  aviso('Vuelve a tener la foto de antes');
+  soyese.refrescarTodo(String(n.destino ?? '').split('/').pop());
+}
+document.addEventListener('click', alDeshacer, true);
+document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest?.('[data-se-deshacer]')) alDeshacer(e); }, true);
+
 /** Una fila del centro de avisos. */
 export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
   const { titulo, extra } = describir(n);
@@ -293,6 +316,7 @@ export function fila(n, ahora = new Date(), { nueva = !n.leida } = {}) {
         <span class="aviso-fila-titulo">${titulo}</span>
         ${extra ? `<span class="aviso-fila-extra">${extra}</span>` : ''}
         ${n.tipo === 'cp_invita' ? botonesCp(n) : ''}
+        ${n.tipo === 'se_foto' ? botonDeshacer(n) : ''}
         ${n.tipo === 'rec' ? respuestaEnAviso('cvj', n.datos?.rec_id) : ''}
         <span class="aviso-fila-tiempo">${tiempoRelativo(n.actualizado_en ?? n.creado_en, ahora)}</span>
       </span>
@@ -349,7 +373,7 @@ function pendientesResumen() {
   const limite = Date.now() - DIAS_RESUMEN * DIA;
   return agrupar(mias()
     // "Novedades en CP" y lo anulado de "Soy ese": solo en el centro de avisos, sin capas al entrar.
-    .filter((n) => !['cp', 'se_anulado'].includes(n.tipo) && !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
+    .filter((n) => !['cp', 'se_anulado', 'se_foto'].includes(n.tipo) && !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
     .sort((a, b) => b.prioridad - a.prioridad || new Date(b.actualizado_en) - new Date(a.actualizado_en));
 }
 

@@ -10,6 +10,7 @@ import { usuarioActual } from './sesion.js';
 import * as datos from './datos.js';
 import * as se from './soyese.js';
 import * as ed from './soyese-editar.js';
+import { crearMarcador } from './soyese-marcar.js';
 import { tutorialPrimeraVez, enlaceTutorial } from './tutorial.js';
 
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
@@ -26,6 +27,7 @@ export function montar(el, { ambito: portal, params = [] }) {
   const ambito = sub === 'grupo' ? se.ambitoDe(id) : portal;
   const s = { texto: '', error: null, pidiendo: false, ocupado: false };
   let vivo = true;
+  let marcador = null; // pacto de una saga que aún no he jugado o visto
 
   // Videojuegos: lo que se escribe se busca también fuera (IGDB, Fandom, Wikidata).
   const fuera = ambito === 'cvj' && sub === 'grupo' ? ed.buscadorEnVivo(id, () => pintar()) : null;
@@ -61,6 +63,8 @@ export function montar(el, { ambito: portal, params = [] }) {
     const fin = { aceptada: 'Pacto sellado', rechazada: 'Pacto rechazado', retirada: 'Propuesta retirada', pendiente: 'Esperando respuesta' }[p.estado];
     const sinCp = p.estado === 'pendiente' && se.sinCp(p.para, p.ambito);
     const off = s.ocupado ? ' disabled' : '';
+    const falta = mia && se.aptosDe(p.grupo) && !se.aptosDe(p.grupo).has(yo.id);
+    if (falta) marcador ??= crearMarcador(p.grupo, () => pintar());
     const sinFoto = !se.hayFoto(p.personaje);
     const juegos = (s.ficha?.juegos ?? p.personaje.juegos ?? []).map((x) => x.nombre);
     const quien = s.ficha?.descripcion ?? p.personaje.descripcion;
@@ -79,14 +83,14 @@ export function montar(el, { ambito: portal, params = [] }) {
           <div class="se-pacto-quien">
             ${quien ? `<p>${esc(quien)}</p>` : p.personaje.actor ? `<p>Interpretado por ${esc(p.personaje.actor)}</p>` : ''}
             ${juegos.length ? `<small>Sale en ${esc(juegos.slice(0, 5).join(', '))}${juegos.length > 5 ? ` y ${juegos.length - 5} más` : ''}</small>` : ''}
-            <button type="button" class="enlace-discreto" data-se-poner>${ed.soyAdmin() ? 'Poner foto' : 'Sugerir foto'}</button>
+            <button type="button" class="enlace-discreto" data-se-poner>Poner foto</button>
           </div>` : ''}
         ${otra ? `<p class="se-nota">${p.de === yo.id ? 'Tú eres' : `${esc(de?.nombre ?? '')} es`} ${esc(otra.nombre)}.</p>` : ''}
         ${sinCp && !mia ? `<p class="se-nota">Pendiente: ${esc(para?.nombre ?? '')} aún no ha activado CP.</p>` : ''}
         ${mia && ocupado.length ? `<p class="se-nota">${esc(ocupado.map((a) => datos.usuario(a.usuario_id)?.nombre).join(' y '))} ya lo quiere. Si aceptas, quedará en disputa.</p>` : ''}
         ${mia ? `
           <div class="se-pacto-botones">
-            <button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar el pacto</button>
+            ${falta ? marcador?.html() ?? '' : `<button type="button" class="boton-principal" data-se-acepta="cambiar"${off}>Aceptar el pacto</button>`}
             <button type="button" class="boton-secundario neutro" data-se-acepta="no"${off}>Rechazar</button>
           </div>` : `
           <div class="se-pacto-botones">
@@ -114,8 +118,7 @@ export function montar(el, { ambito: portal, params = [] }) {
     const q = normal(s.texto).trim();
     const otros = new Set(fuera?.ya() ?? []);
     const ver = lista.filter((p) => !q || otros.has(p.id) || ed.encaja(q, p));
-    const cogido = (p) => (se.dePersonaje(p.id).length ? 1 : 0);
-    const orden = [...ver].sort((a, b) => cogido(b) - cogido(a)); // los cogidos, primero
+    const orden = ver; // por importancia
     const misP = se.mias(yo.id, id);
     const vacia = s.error ? `${esc(s.error)} <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>`
       : s.pidiendo ? 'Buscando los personajes…' : q && fuera?.cargando() ? '' : q ? (fuera ? (fuera.hay() ? 'Aún no está en la lista, pero lo he encontrado:' : 'Nadie con ese nombre en la lista.') : 'Nadie con ese nombre.') : 'No se han encontrado personajes.';
@@ -167,7 +170,7 @@ export function montar(el, { ambito: portal, params = [] }) {
       ${orden.map(([g, l]) => `
         <section class="se-seccion" data-k="g-${esc(g)}">
           <h2><a href="${se.rutaGrupo(g, portal)}">${esc(se.nombreGrupo(g))}${se.ambitoDe(g) === 'cp' && portal === 'cvj' ? '<i class="se-cp en-linea">CP</i>' : ''}${sellados.has(g) ? lacre(22) : ''}</a></h2>
-          <div class="se-fila${l.length > 3 ? ' con-mas' : ''}" data-scroll="${esc(g)}" data-sin-deslizar>${l.map((a) => `
+          <div class="se-fila${l.length > 3 ? ' con-mas' : ''}" data-scroll="${esc(g)}" data-sin-deslizar>${[...l].sort((x, y) => se.porImportancia(x.personaje, y.personaje)).map((a) => `
             <a class="se-mini${se.enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${se.rutaGrupo(g, portal)}" data-k="${esc(a.id)}">${se.foto(a.personaje, 72)}<span>${se.es(a.usuario_id, yo.id)}</span><small>${esc(a.personaje.nombre)}</small></a>`).join('')}</div>
         </section>`).join('')}
       ${!as.length && !pend.length ? `
@@ -185,6 +188,7 @@ export function montar(el, { ambito: portal, params = [] }) {
 
   function pintar() {
     if (!vivo) return;
+    if (sub === 'pacto' && !s.aptos && se.propuesta(id)) { s.aptos = true; se.cargarAptos(se.propuesta(id).grupo).catch(() => {}); } // si falla, lo comprueba el servidor
     // Sin foto: quién es y en qué juegos sale (una vez).
     const per = sub === 'pacto' ? se.propuesta(id)?.personaje : null;
     if (per && se.ambitoDe(per.grupo) === 'cvj' && !s.fichaPedida && !se.hayFoto(per)) {
@@ -217,8 +221,8 @@ export function montar(el, { ambito: portal, params = [] }) {
             ${misP.length === 1 ? `<button type="button" class="boton-principal" data-r="soy">Cambiar (dejo de ser ${esc(m.personaje.nombre)})</button>` : ''}
             ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro">${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
           ${soy ? '' : '<button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>'}
-          <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Pedir que cambien la foto'}</button>
-          ${ed.soyAdmin() && se.hayFoto(p) ? '<button type="button" class="enlace-discreto" data-r="reencuadrar">Reencuadrar la foto</button>' : ''}
+          <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Cambiar la foto'}</button>
+          ${se.hayFoto(p) ? '<button type="button" class="enlace-discreto" data-r="reencuadrar">Reencuadrar la foto</button>' : ''}
           ${ed.soyAdmin() ? '<button type="button" class="enlace-discreto" data-r="fusionar">Fusionar con otro…</button><button type="button" class="enlace-discreto peligro-texto" data-r="eliminar">Eliminar personaje</button>' : ''}
         </div>`,
       alMontar(cuerpo, cerrar) {
@@ -231,7 +235,7 @@ export function montar(el, { ambito: portal, params = [] }) {
           else if (b.dataset.r === 'eliminar') setTimeout(() => ed.eliminar(p), 220);
           else if (b.dataset.r === 'soy') hacer(() => se.reclamar(yo.id, p.id), otros.length ? `${p.nombre}: en disputa` : `Eres ${p.nombre}`);
           else if (b.dataset.r === 'renunciar') hacer(() => se.renunciar(yo.id, id, p.id), `Has renunciado a ser ${p.nombre}`);
-          else if (b.dataset.r === 'foto') setTimeout(() => (ed.soyAdmin() ? ed.editarPersonaje(p) : ed.pedirFoto(p)), 220);
+          else if (b.dataset.r === 'foto') setTimeout(() => (ed.soyAdmin() ? ed.editarPersonaje(p) : ed.cambiarFoto(p)), 220);
           else if (b.dataset.r === 'reencuadrar') setTimeout(() => ed.reencuadrar(p), 220);
           else setTimeout(() => hojaProponer(p), 220);
         });
@@ -263,12 +267,13 @@ export function montar(el, { ambito: portal, params = [] }) {
     if (fl) { filtro = fl.dataset.seFiltro; pintar(); return; }
     if (t.closest('[data-se-activar]')) { window.dispatchEvent(new Event('cvj:ajustes-cp')); return; }
     if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
+    if (marcador?.clic(e)) return;
     if (ed.clicSolicitudes(e) || fuera?.clic(e)) return;
     if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id, s.texto.trim()); return; }
     if (t.closest('[data-se-duplicados]')) { ed.duplicados(id); return; }
     if (t.closest('[data-se-reimportar]')) { ed.reimportar(id); return; }
     if (t.closest('[data-se-completar]')) { ed.completarFotos(id); return; }
-    if (t.closest('[data-se-poner]')) { const x = se.propuesta(id)?.personaje; if (x) (ed.soyAdmin() ? ed.ponerFoto : ed.pedirFoto)(x); return; }
+    if (t.closest('[data-se-poner]')) { const x = se.propuesta(id)?.personaje; if (x) ed.cambiarFoto(x); return; }
     const p = t.closest('[data-se-personaje]');
     if (p) { const x = se.personaje(p.dataset.sePersonaje); if (x) hojaPersonaje(x); return; }
     const ren = t.closest('[data-se-renunciar]');

@@ -113,7 +113,7 @@ function recortador(cont, src, inicial, alFallar) {
  * Nombre y foto de un personaje. alGuardar({ nombre, foto, encuadre }) → true si ha ido bien (foto:
  * URL nueva, null = quitar la puesta, undefined = no cambia).
  */
-function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = null, conNombre = true, galeria = true, boton, nota = '', directo = false, alGuardar }) {
+function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = null, conNombre = true, galeria = true, boton, nota = '', directo = false, propias = true, alGuardar }) {
   let foto = imagen ?? undefined; // lo que se guardará
   let encuadre;
   let recorte = null;
@@ -136,13 +136,13 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
           <div class="se-editor-foto">${se.foto(previa(), 132)}</div>
           ${conNombre ? `<label class="rec-campo"><span>Nombre</span><input class="psn-input" data-nombre maxlength="80" autocomplete="off" value="${esc(nombre)}"></label>` : ''}
           ${galeria ? `<button type="button" class="boton-secundario neutro" data-a="galeria">${cvj ? 'Imágenes de la wiki y de IGDB' : 'Elegir una imagen'}</button>` : ''}
-          <a class="boton-secundario neutro se-google" data-google href="${esc(google())}" target="_blank" rel="noopener">Buscar en Google ${icono('externo', { tam: 16, color: 'currentColor' })}</a>
+          ${propias ? `<a class="boton-secundario neutro se-google" data-google href="${esc(google())}" target="_blank" rel="noopener">Buscar en Google ${icono('externo', { tam: 16, color: 'currentColor' })}</a>
           <div class="fila-botones">
             <button type="button" class="boton-secundario neutro" data-a="pegar">Pegar imagen</button>
             <label class="boton-secundario neutro foto-elegir"><input type="file" accept="image/*" data-archivo hidden><span>Subir archivo</span></label>
-          </div>
+          </div>` : ''}
           ${foto ? '<button type="button" class="enlace-discreto" data-a="encuadrar">Ajustar el encuadre</button>' : ''}
-          ${foto || (foto === undefined && personaje?.foto && galeria) ? '<button type="button" class="enlace-discreto" data-a="quitar">Quitar esta foto</button>' : ''}
+          ${propias && (foto || (foto === undefined && personaje?.foto && galeria)) ? '<button type="button" class="enlace-discreto" data-a="quitar">Quitar esta foto</button>' : ''}
           <button type="button" class="boton-principal" data-a="guardar">${esc(boton)}</button>`;
       };
       const recortar = (src, valor = null) => {
@@ -169,8 +169,9 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
           const secciones = [['De la wiki de Fandom', d.wiki], ['Con el actor etiquetado', d.etiquetadas], [cvj ? 'De IGDB' : 'De la película o serie', d.obra], ['Del actor', d.actor]].filter(([, l]) => l?.length);
           cont.innerHTML = `
             <button type="button" class="enlace-discreto" data-a="inicio">Volver</button>
+            ${nota ? `<p class="ajustes-nota">${esc(nota)}</p>` : ''}
             ${secciones.map(([t, l]) => `<span class="campo-titulo">${t} (${l.length})</span><div class="se-galeria">${l.map((r) => `<button type="button" data-img="${esc(r)}"><img src="${esc(miniatura(r))}" alt="" loading="lazy" decoding="async"></button>`).join('')}</div>`).join('')
-            || '<p class="ajustes-nota">No hay imágenes. Búscala en Google o sube una.</p>'}`;
+            || `<p class="ajustes-nota">No hay imágenes.${propias ? ' Búscala en Google o sube una.' : ''}</p>`}`;
         } catch {
           if (cont.isConnected) cont.innerHTML = '<p class="ajustes-nota">No se han podido cargar las imágenes.</p><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-a="inicio">Volver</button><button type="button" class="boton-principal" data-a="galeria">Reintentar</button></div>';
         }
@@ -180,7 +181,7 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
         const f = [...(e.clipboardData?.items ?? [])].find((x) => x.type.startsWith('image/'))?.getAsFile();
         if (f && cont.isConnected) { e.preventDefault(); conArchivo(f); }
       };
-      document.addEventListener('paste', pegar);
+      if (propias) document.addEventListener('paste', pegar);
       const delPortapapeles = async () => {
         try {
           for (const it of await navigator.clipboard.read()) {
@@ -246,7 +247,16 @@ export const ponerFoto = (p) => hojaEditor({
   titulo: `Foto de ${p.nombre}`, grupo: p.grupo, personaje: p, conNombre: false, boton: 'Guardar', directo: true,
   alGuardar: (c) => (c.foto === undefined ? Promise.resolve(true) : porAdmin('se_personaje', { personaje_id: p.id, foto: c.foto, encuadre: c.encuadre }, 'Foto guardada', p.grupo)),
 });
-/** Admin: mover o ampliar la foto que ya tiene, sin cambiarla. */
+/** Cualquiera: elegir entre las imágenes de la app (nada propio). */
+export const cambiarFoto = (p) => (soyAdmin() ? ponerFoto(p) : hojaEditor({
+  titulo: `Foto de ${p.nombre}`, grupo: p.grupo, personaje: p, conNombre: false, boton: 'Guardar', directo: true, propias: false,
+  nota: 'Elige una imagen en la que se vea bien al personaje',
+  alGuardar: async (c) => {
+    if (!c.foto) return true;
+    try { await se.cambiarFoto(p, c.foto, c.encuadre); aviso('Foto cambiada'); return true; } catch (e) { aviso(e.message); return false; }
+  },
+}));
+/** Mover o ampliar la foto que ya tiene, sin cambiarla. */
 export function reencuadrar(p) {
   const src = se.urlOriginal(p);
   if (!src) return;
@@ -261,7 +271,8 @@ export function reencuadrar(p) {
         if (!encuadre) return;
         const b = e.currentTarget;
         b.disabled = true;
-        if (await porAdmin('se_personaje', { personaje_id: p.id, encuadre }, 'Encuadre guardado', p.grupo)) cerrar(); else b.disabled = false;
+        if (soyAdmin()) { if (await porAdmin('se_personaje', { personaje_id: p.id, encuadre }, 'Encuadre guardado', p.grupo)) cerrar(); else b.disabled = false; return; }
+        try { await se.cambiarFoto(p, null, encuadre); aviso('Encuadre guardado'); cerrar(); } catch (err) { aviso(err.message); b.disabled = false; }
       });
     },
   });
@@ -285,10 +296,6 @@ const enviar = async (cuerpo) => {
 export const pedirPersonaje = (grupo, nombre = '') => hojaEditor({
   titulo: 'Pedir un personaje', grupo, nombre, boton: 'Enviar solicitud', galeria: false, nota: 'El admin lo revisa y lo crea. La imagen es opcional.',
   alGuardar: (c) => enviar({ p_tipo: 'crear', p_grupo: grupo, p_nombre: c.nombre, p_imagen: c.foto ?? null }),
-});
-export const pedirFoto = (p) => hojaEditor({
-  titulo: `Cambiar la foto de ${p.nombre}`, grupo: p.grupo, personaje: p, conNombre: false, galeria: false, boton: 'Enviar solicitud', nota: 'El admin la revisa. Si quieres, propón una imagen.',
-  alGuardar: (c) => enviar({ p_tipo: 'foto', p_grupo: p.grupo, p_personaje: p.id, p_imagen: c.foto ?? null }),
 });
 
 /** Las pendientes (admin). ambito: 'cvj', 'cp' o null = todas. */

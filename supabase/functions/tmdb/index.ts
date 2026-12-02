@@ -527,7 +527,7 @@ async function personajes(id: unknown): Promise<Obj> {
   let nombre = "";
   const sumar = (c: Obj, papel: string, obra: string, orden: number, extra = 1) => {
     const p = nombrePapel(papel);
-    if (!p || /^(self|himself|herself|narrator)\b/i.test(p) || /uncredited/i.test(papel)) return;
+    if (!p || /additional voices/i.test(p) || /^(self|himself|herself|narrator)\b/i.test(p) || /uncredited/i.test(papel)) return;
     papeles.push({ persona: c.id, actor: c.name, foto: c.profile_path ?? null, papel: p.slice(0, 80), obra, orden, peso: extra / (1 + orden / 4) });
   };
   if (m[1] === "s") {
@@ -567,6 +567,8 @@ async function personajes(id: unknown): Promise<Obj> {
       g.personas.set(x.persona, { ...x, veces: (g.personas.get(x.persona)?.veces ?? 0) + 1 });
     } else if (conNombre.length) {
       // Nombre repetido: el primero del reparto se lo queda; este, con el de su actor.
+      // Solo si es alguien importante: de los figurantes que se repiten ("Dancer"), uno basta.
+      if (conNombre[0].orden > 12) continue;
       const papel = `${x.papel} (${x.actor})`.slice(0, 80);
       grupos.push({ alias: [normal(papel)], peso: x.peso, orden: x.orden, obras: new Set([x.obra]), veces: new Map([[papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });
     } else grupos.push({ alias, orden: x.orden, peso: x.peso, obras: new Set([x.obra]), veces: new Map([[x.papel, 1]]), personas: new Map([[x.persona, { ...x, veces: 1 }]]) });

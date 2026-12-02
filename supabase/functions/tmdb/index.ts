@@ -154,6 +154,7 @@ function filaSerie(d: Obj, en?: Obj | null): Obj {
     duracion: null,
     temporadas,
     episodios: d.number_of_episodes || null,
+    temporadas_info: emitidas.map((s: Obj) => ({ n: s.season_number, nombre: limpio(s.name), anio: anioDe(s.air_date), episodios: s.episode_count || null, poster: s.poster_path ?? null })),
     direccion: nombres((d.created_by ?? []).map((c: Obj) => c.name)),
     generos: generos(d),
     sinopsis: breve(d.overview) ?? breve(en?.overview),

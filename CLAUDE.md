@@ -316,7 +316,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   las que sigo o dejo de seguir a mano (`cp_preferencias.sagas` = {si, no}).
   Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos'
   (solo series), 'hace'; se valoran igual: solo cambia si cuentan por defecto (`cuentaPorDefecto`: con
-  nota sí; sin nota, solo lo visto entero; lo elegido a mano se respeta: `filaCon` de datos.js). Filtro en
+  nota sí; sin nota, solo lo visto entero; lo elegido a mano se respeta: `filaCon` de datos.js). Textos: `textoVista()` ("completó" y
+  "Completa" solo lo visto entero). Series de más de 100 episodios (`serieLarga`): al marcarlas, "A ratos" con
+  aviso "Cambiar" (evento `cvj:cp-ratos`); las de antes las pasó la migración 071 (aviso único: `js/cp/ratos.js`). Filtro en
   la Biblioteca y atajo "Para volver a verlas". "Ponerse al día": descartes en `cp_descartadas` (Ajustes de CP las vuelve a mostrar), tocar
   la tarjeta = su ficha (al volver, la misma), y "Para ti" mezcla grupo + `recomendar` de TMDB + `descubrir` por géneros,
   idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.

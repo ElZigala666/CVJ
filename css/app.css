@@ -4623,3 +4623,17 @@ button.se-lado { cursor: pointer; }
 .se-vit-fichas .se-cp { position: static; }
 @media (min-width: 768px) { .se-asignados, .se-libres { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); } .se-hero { border-radius: 0 0 24px 24px; overflow: hidden; } .se-vs { max-width: 620px; } }
 html[data-cp] .se-titulo i { background: var(--cp-bombilla); box-shadow: 0 0 8px var(--cp-bombilla); }
+
+/* CP: series largas pasadas a "A ratos" (js/cp/ratos.js), en CVJ o en CP */
+.cp-ratos { position: fixed; inset: 0; z-index: 41; background: var(--fondo); color: var(--texto); display: flex; justify-content: center; padding: calc(24px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); }
+.cp-ratos-caja { width: 100%; max-width: 520px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; min-height: 0; }
+.cp-ratos h2 { margin: 0; font: 700 22px var(--fuente-titulos); }
+.cp-ratos p { margin: 0; color: var(--texto-2); line-height: 1.45; }
+.cp-ratos ul { list-style: none; margin: 4px 0; padding: 0; width: 100%; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 8px; }
+.cp-ratos li { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: var(--superficie); text-align: left; }
+.cp-ratos li img, .cp-ratos li > i { width: 36px; height: 54px; flex: none; object-fit: cover; border-radius: 6px; background: var(--fondo); }
+.cp-ratos li strong { flex: 1; min-width: 0; font-size: 14px; line-height: 1.25; }
+.cp-ratos li > span { display: flex; flex: none; padding: 3px; border-radius: 12px; background: var(--fondo); }
+.cp-ratos li button { min-height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--texto-2); font-size: 13px; font-weight: 600; }
+.cp-ratos li button.activo { background: var(--acento-base); color: var(--sobre-acento); }
+.cp-ratos .boton-principal { width: 100%; flex: none; }

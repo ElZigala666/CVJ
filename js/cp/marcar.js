@@ -5,7 +5,7 @@
 // Se ve al momento: si el medio aún no está en la tabla, se guarda por detrás (js/cp/datos.js).
 import { icono } from '../icons.js';
 import { usuarioActual } from '../sesion.js';
-import { aviso, avisoDeshacer } from '../ui.js';
+import { aviso, avisoAccion, avisoDeshacer } from '../ui.js';
 import { LETRAS, letraANota } from '../notas.js';
 import * as datos from './datos.js';
 import { esc } from './ui.js';
@@ -75,6 +75,7 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
   const r = ancla.getBoundingClientRect ? ancla.getBoundingClientRect() : ancla;
   fila = document.createElement('div');
   fila.className = 'cp-letras-rapidas';
+  fila.dataset.medio = medioId;
   fila.setAttribute('role', 'group');
   fila.setAttribute('aria-label', 'Ponle nota (opcional)');
   fila.innerHTML = `<div class="cp-letras-fila"><span class="cp-letras-texto">Nota</span>${LETRAS.map((l) => `<button type="button" class="letra" data-tier="${l}" data-cp-letra="${l}">${l}</button>`).join('')}</div>${htmlMatiz(datos.miValoracion(usuarioActual()?.id, medioId)?.matiz, { serie: medioId[0] === 's' })}<i class="cp-letras-tiempo" style="animation-duration:${segundos}ms"></i>`;
@@ -114,6 +115,26 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
 }
 window.addEventListener('hashchange', cerrarLetras);
 document.addEventListener('pointerdown', (e) => { if (fila && !fila.contains(e.target) && !e.target.closest?.('[data-cp-marcar]')) cerrarLetras(); }, true);
+
+// Series largas: marcadas "A ratos" sin preguntar (js/cp/datos.js). Varias a la vez: tras el "Deshacer".
+window.addEventListener('cvj:cp-ratos', (e) => {
+  const ids = e.detail ?? [];
+  setTimeout(() => {
+    const uid = usuarioActual()?.id;
+    const de = () => ids.filter((id) => { const v = datos.miValoracion(uid, id); return v?.estado === 'vista' && v.matiz === 'ratos'; });
+    const hay = de();
+    if (!uid || !hay.length) return;
+    const abierto = ids.length === 1 && fila?.dataset.medio === ids[0] ? fila.querySelector('.cp-matiz') : null;
+    if (abierto) abierto.outerHTML = htmlMatiz('ratos', { serie: true });
+    avisoAccion(hay.length === 1 ? 'Marcada como vista a ratos' : `${hay.length} series marcadas como vistas a ratos`, 'Cambiar', () => {
+      const cambiar = de();
+      if (cambiar.length) datos.guardarEnLote(uid, new Map(cambiar.map((id) => [id, cambiosMatiz(null)])), aviso);
+      const f = cambiar.includes(fila?.dataset.medio) ? fila.querySelector('.cp-matiz') : null;
+      if (f) f.outerHTML = htmlMatiz(null, { serie: true });
+      aviso(cambiar.length > 1 ? 'Vistas: enteras' : 'Vista: entera', 1400);
+    });
+  }, ids.length > 1 ? 6200 : 30);
+});
 
 // Delegado: los botones de marcar (dentro de enlaces: no navegan).
 function alPulsar(e) {

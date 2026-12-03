@@ -11,6 +11,7 @@
 //   #cp/soyese             Soy ese (personajes y pactos)
 //   #cp/avisos             Avisos de CP
 //   #cp/perfil[/{id}]      Mi sala o la de otro (#cp/perfil/{id}/tiers: en su tier list)
+import { revisarRatos } from '../avisos.js';
 import { icono } from '../icons.js';
 import { usuarioActual } from '../sesion.js';
 import * as cvj from '../datos.js';
@@ -147,7 +148,7 @@ export function render(el, { params = [] } = {}) {
     if (document.visibilityState === 'visible') { ultimoRefresco = Date.now(); datos.refrescar(); }
   }, 60000);
 
-  tutorialPrimeraVez('cp'); // la bienvenida, una vez por usuario
+  if (!revisarRatos()) tutorialPrimeraVez('cp'); // la bienvenida, una vez por usuario
   prepararSeleccion();
   const contenido = el.querySelector('[data-ref="contenido"]');
   contenido.addEventListener('click', (e) => { if (e.target.closest('[data-cp-volver]')) volver(otro ? `#cp/perfil/${otro}` : RAIZ[sub] ? cfgBarra.ruta(RAIZ[sub]) : '#cp'); });
@@ -168,7 +169,7 @@ export function render(el, { params = [] } = {}) {
   pintarBarras();
   // La sala y el acento de CP (los míos; en la sala de otro, su acento de CP si eligió uno).
   const visitado = sub === 'perfil' ? params[1] : null;
-  const pintarSala = () => { prefs.aplicar(visitado); pintarBarras(); };
+  const pintarSala = () => { revisarRatos(); prefs.aplicar(visitado); pintarBarras(); };
   pintarSala();
   const quitarSala = cvj.suscribir(pintarSala);
   window.addEventListener('cp:barra', pintarBarras);

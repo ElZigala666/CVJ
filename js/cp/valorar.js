@@ -3,12 +3,12 @@
 // nota 0-10 o letra S-F (provisional mientras la ves), favorita y reseña corta (≤ 280).
 import { icono } from '../icons.js';
 import { usuarioActual } from '../sesion.js';
-import { aviso } from '../ui.js';
+import { aviso, avisoAccion } from '../ui.js';
 import { abrirHoja } from '../hoja.js';
 import { notaALetra, letraANota, redondear, formatearNota, LETRAS } from '../notas.js';
 import * as datos from './datos.js';
 import * as tmdb from './tmdb.js';
-import { htmlMatiz, cambiosMatiz, cuentaPorDefecto } from './matiz.js';
+import { htmlMatiz, cambiosMatiz, cuentaPorDefecto, serieLarga } from './matiz.js';
 import { esc, poster, ESTADOS, estadosDe, tipoTexto, metaMedio } from './ui.js';
 
 const CLAVE_MODO = 'cvj.cp.modo-nota';
@@ -44,6 +44,8 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
     confirmandoQuitar: false,
   };
   let pintar = null;
+  // Recién vista y sin elegir cómo: las series largas, "A ratos".
+  const porDefecto = () => { if (!s.matizTocado && antes?.estado !== 'vista') s.matiz = s.estado === 'vista' && serieLarga(m) ? 'ratos' : null; };
 
   abrirHoja({
     clase: 'cp-hoja',
@@ -111,6 +113,7 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         $('[data-ref="temporadas"]').innerHTML = conTemporada ? `
           <span>${s.estado === 'dejada' ? 'La dejé en' : 'Vas por'}</span>
           <div class="cp-val-ts">${Array.from({ length: n }, (_, i) => i + 1).map((t) => `<button type="button" class="cp-val-t${s.temporada === t ? ' activo' : ''}" data-temporada="${t}" aria-pressed="${s.temporada === t}">T${t}</button>`).join('')}</div>` : '';
+        porDefecto();
         const quiero = s.estado === 'quiero';
         const vista = s.estado === 'vista';
         $('[data-ref="matiz"]').hidden = !vista;
@@ -181,7 +184,12 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         if (!datos.enTabla(medioId)) {
           s.guardando = true;
           pintar();
-          try { await tmdb.asegurar(medioId); } catch {
+          try {
+            m = (await tmdb.asegurar(medioId)) ?? m;
+            porDefecto();
+            ajustarCuenta();
+            Object.assign(cambios, { matiz: s.estado === 'vista' ? s.matiz : null, cuenta_ranking: s.cuenta });
+          } catch {
             s.guardando = false;
             pintar();
             aviso('No se ha podido guardar. Revisa la conexión.');
@@ -190,7 +198,8 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         }
         cerrar();
         datos.guardarValoracion(yo.id, medioId, cambios, aviso).then((ok) => {
-          if (ok) aviso(quiero ? 'En tu Quiero ver' : 'Entrada guardada');
+          if (ok && s.matiz === 'ratos' && !s.matizTocado && antes?.estado !== 'vista') avisoAccion('Marcada como vista a ratos', 'Cambiar', () => { datos.guardarValoracion(yo.id, medioId, cambiosMatiz(null), aviso); aviso('Vista: entera', 1400); });
+          else if (ok) aviso(quiero ? 'En tu Quiero ver' : 'Entrada guardada');
         });
         alGuardar?.(cambios);
       }
@@ -201,6 +210,7 @@ export function abrirValorar(medioId, { alFallar = aviso, alGuardar = null } = {
         const d = b.dataset;
         if (d.matiz !== undefined) {
           s.matiz = cambiosMatiz(d.matiz).matiz;
+          s.matizTocado = true;
         } else if (d.estado) {
           s.estado = d.estado;
           if (s.estado !== 'vista') s.matiz = null;

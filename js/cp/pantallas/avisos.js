@@ -15,10 +15,13 @@ import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
 const FILTROS = [['todo', 'Todo'], ['mi', 'Mi lista'], ['grupo', 'Grupo'], ['estreno', 'Estrenos']];
-const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
+const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', ratos: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
 let filtro = 'todo';
 
 const notaTexto = (n) => (n != null ? ` Le pone ${formatearNota(n)} ${notaALetra(n)}.` : '');
+
+/** ¿Todos la vieron entera? (solo series: "ha completado"). */
+const completa = (a, m) => m?.tipo === 'serie' && (a.actores ?? []).length > 0 && a.actores.every((u) => { const v = datos.miValoracion(u, a.medio_id); return v?.estado === 'vista' && !v.matiz; });
 
 /** El texto de un aviso (HTML) y adónde lleva. */
 export function textoAviso(a, yoId) {
@@ -31,7 +34,7 @@ export function textoAviso(a, yoId) {
     case 'vista_quiero':
       return d.estado === 'dejada'
         ? `${quien} ${varios ? 'han dejado' : 'ha dejado'} ${t}, que tienes en Quiero ver.`
-        : `${quien} ${varios ? 'han visto' : 'ha visto'} ${t}, que tienes en Quiero ver.${varios ? '' : esc(notaTexto(d.nota))}`;
+        : `${quien} ${varios ? 'han' : 'ha'} ${completa(a, m) ? 'completado' : 'visto'} ${t}, que tienes en Quiero ver.${varios ? '' : esc(notaTexto(d.nota))}`;
     case 'quiero_tambien':
       return `${quien} también ${varios ? 'quieren' : 'quiere'} ver ${t}.${d.total ? ` Ya sois ${d.total} en el grupo.` : ''}`;
     case 'favorita':
@@ -49,6 +52,7 @@ export function textoAviso(a, yoId) {
       const otro = a.actores?.[0];
       return `${esc(datos.usuario(otro)?.nombre ?? 'Alguien')} y tú habéis visto ${d.n} películas y series en común. Mirad dónde no estáis de acuerdo en <strong>su sala</strong>.`;
     }
+    case 'ratos': return `Hemos marcado como vistas a ratos estas series, porque tienen más de 100 episodios: <strong>${esc((d.series ?? []).map((s) => s.titulo).join(', '))}</strong>. Si alguna la viste entera, cámbiala aquí.`;
     case 'rec': return `${quien} te recomienda ${t}${d.texto ? `: «${esc(d.texto)}»` : '.'}`;
     case 'rec_no': return `${quien} ha rechazado tu recomendación: ${t}.`;
     case 'rec_hecha': return `${quien} vio por fin ${t} (tu recomendación) y le puso <strong>${formatearNota(d.nota)} ${notaALetra(d.nota)}</strong>.`;
@@ -67,6 +71,7 @@ export function textoAviso(a, yoId) {
 }
 
 export function destinoAviso(a, yoId) {
+  if (a.tipo === 'ratos') return '#cp/avisos';
   if (a.tipo.startsWith('se_')) return a.datos?.destino ?? '#cp/soyese';
   if (a.tipo === 'comun') return rutaPerfil(a.actores?.[0], yoId);
   const m = datos.medio(a.medio_id);
@@ -92,7 +97,7 @@ export function render(el) {
   };
 
   const pintar = () => {
-    const todos = datos.avisos().filter((a) => datos.medio(a.medio_id) || a.tipo === 'comun' || a.tipo.startsWith('se_'));
+    const todos = datos.avisos().filter((a) => datos.medio(a.medio_id) || ['comun', 'ratos'].includes(a.tipo) || a.tipo.startsWith('se_'));
     const lista = todos.filter((a) => filtro === 'todo' || a.categoria === filtro);
     const grupos = new Map();
     for (const a of lista) {
@@ -118,7 +123,7 @@ export function render(el) {
                 const m = datos.medio(a.medio_id);
                 const nuevo = nuevos.has(a.id) || !a.leida;
                 return `
-                  <li data-k="a-${esc(a.id)}"><a class="cp-aviso${nuevo ? ' nuevo' : ''}" href="${esc(destinoAviso(a, yo.id))}">
+                  <li data-k="a-${esc(a.id)}"><a class="cp-aviso${nuevo ? ' nuevo' : ''}" href="${esc(destinoAviso(a, yo.id))}"${a.tipo === 'ratos' ? ` data-cp-ratos="${esc(a.id)}"` : ''}>
                     <span class="cp-aviso-icono">${icono(ICONO[a.tipo] ?? 'campana', { tam: 20, color: 'var(--cp-bombilla)', trazo: 'var(--cp-terciopelo)' })}</span>
                     <span class="cp-aviso-texto"><span>${textoAviso(a, yo.id)}</span>${resultado(a)}${a.tipo === 'rec' ? respuestaEnAviso('cp', a.datos?.rec_id) : ''}<small>${esc(cuando(a.actualizado_en)[0].toUpperCase() + cuando(a.actualizado_en).slice(1))}</small></span>
                     ${m ? poster(m, { ancho: 40, clase: 'cp-poster-aviso' }) : ''}
@@ -136,6 +141,8 @@ export function render(el) {
   };
 
   const clic = (e) => {
+    const rt = e.target.closest('[data-cp-ratos]');
+    if (rt) { e.preventDefault(); const a = datos.avisos().find((x) => x.id === rt.dataset.cpRatos); import('../ratos.js').then((m) => m.abrirRatos(a?.datos?.series)); return; }
     const f = e.target.closest('[data-cp-filtro]');
     if (f) { filtro = f.dataset.cpFiltro; pintar(); return; }
     if (e.target.closest('[data-cp-marcar]')) marcar();

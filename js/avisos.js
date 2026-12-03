@@ -16,6 +16,7 @@ import { usuarioActual } from './sesion.js';
 import { formatearNota, notaALetra } from './notas.js';
 import './recomendaciones.js';
 import * as soyese from './soyese.js';
+import { unaVezVista, marcarUnaVez } from './tutorial.js';
 import { revisarNovedades } from './novedades.js';
 import { respuestaEnAviso } from './recomendar.js';
 import { misAvisos as mias, sinLeer, botonCabecera } from './avisos-boton.js';
@@ -49,7 +50,7 @@ const ICONO = {
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
   propuesta: 'urna', propuesta_apoyo: 'urna', apelacion: 'sello', completo: 'completado',
-  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
+  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_ratos: 'viendo', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
 };
 
 export { sinLeer, botonCabecera };
@@ -224,6 +225,7 @@ export function describir(n) {
     case 'completo': titulo = `${b(quienes(A))} ${ha(A)} completado ${b(juego?.nombre ?? (d.coleccion_id ? datos.coleccion(d.coleccion_id)?.nombre : '') ?? 'un juego')}`; extra = d.tambien ? 'Tú también lo has jugado.' : ''; break;
     case 'evento_resultados': titulo = `Ya hay resultados: ${b(ev?.titulo ?? 'el evento')}`; extra = 'Mira cómo ha quedado la porra.'; break;
     case 'evento_cierra': titulo = `La votación de ${b(ev?.titulo ?? 'el evento')} cierra pronto`; extra = 'Revisa tu papeleta y vota en la web oficial.'; break;
+    case 'cp_ratos': titulo = 'Hemos marcado como vistas a ratos estas series, porque tienen más de 100 episodios'; extra = `${esc((d.series ?? []).map((s) => s.titulo).join(', '))}. Si alguna la viste entera, cámbiala aquí.`; break;
     case 'cp': titulo = `Novedades en ${b('CP')} (${n.n ?? 1})`; extra = 'Reseñas, reacciones y lo que el grupo quiere ver.'; break;
     default: { const t = soyese.textoAviso(n.tipo, b(quienes(A)), d); titulo = t?.titulo ?? esc(n.tipo); extra = t?.extra ?? ''; }
   }
@@ -347,6 +349,7 @@ export function abrir(id) {
   const yo = usuarioActual();
   if (!n.leida) datos.marcarAvisos(yo.id, idsDe(n), {}, aviso);
   const d = n.datos ?? {};
+  if (n.tipo === 'cp_ratos') { import('./cp/ratos.js').then((m) => m.abrirRatos(d.series)); return; }
   const destino = n.destino || '#avisos';
   if (d.destacar) { try { sessionStorage.setItem('cvj.destacar', d.destacar); } catch { /* nada */ } }
   const despues = () => {
@@ -378,7 +381,7 @@ function pendientesResumen() {
   const limite = Date.now() - DIAS_RESUMEN * DIA;
   return agrupar(mias()
     // "Novedades en CP" y lo anulado de "Soy ese": solo en el centro de avisos, sin capas al entrar.
-    .filter((n) => !['cp', 'se_anulado', 'se_foto'].includes(n.tipo) && !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
+    .filter((n) => !['cp', 'cp_ratos', 'se_anulado', 'se_foto'].includes(n.tipo) && !n.leida && !n.en_resumen && apagados[grupoDe(n.tipo === 'insignias' ? 'insignia' : n.tipo)] !== false && new Date(n.actualizado_en).getTime() > limite))
     .sort((a, b) => b.prioridad - a.prioridad || new Date(b.actualizado_en) - new Date(a.actualizado_en));
 }
 
@@ -406,9 +409,22 @@ function tarjetaResumen(n) {
     </button>`;
 }
 
+// Series largas pasadas a "A ratos" (CP): una vez por cuenta, a pantalla completa, en CP o en CVJ.
+let abriendoRatos = false;
+export function revisarRatos() {
+  if (abriendoRatos || document.querySelector('.cp-ratos')) return true;
+  if (!usuarioActual() || !datos.datosFrescos() || document.querySelector('.capa-hoja, .tut-capa, .celebra')) return false;
+  const n = mias().find((x) => x.tipo === 'cp_ratos');
+  if (!n || unaVezVista('cp_ratos')) return false;
+  abriendoRatos = true;
+  import('./cp/ratos.js').then((m) => { marcarUnaVez('cp_ratos'); m.abrirRatos(n.datos?.series, () => revisarResumen()); }, () => {}).finally(() => { abriendoRatos = false; });
+  return true;
+}
+
 /** Si toca (al abrir la app, o al volver tras un rato) y hay algo sin ver: el resumen. */
 export function revisarResumen() {
   const yo = usuarioActual();
+  if (yo && revisarRatos()) return;
   if (!toca || mostrando || !yo || !datos.datosFrescos()) return;
   if (document.body.classList.contains('hoja-abierta') || document.body.classList.contains('celebrando')) return;
   if (document.querySelector('.tut-capa')) return; // un tutorial abierto: luego

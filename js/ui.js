@@ -230,17 +230,19 @@ export function aviso(mensaje, ms = 2600) {
 }
 
 /** Aviso con un botón "Deshacer" unos segundos (cambios en lote de la selección múltiple). */
-export function avisoDeshacer(mensaje, deshacer, ms = 6000) {
+export function avisoDeshacer(mensaje, deshacer, ms = 6000) { avisoAccion(mensaje, 'Deshacer', async () => { if (await deshacer()) aviso('Deshecho'); }, ms); }
+/** Un aviso con un botón. */
+export function avisoAccion(mensaje, boton, hacer, ms = 6000) {
   const el = document.getElementById('aviso');
   if (!el) return;
-  el.innerHTML = `<span>${esc(mensaje)}</span><button type="button" class="aviso-deshacer">Deshacer</button>`;
+  el.innerHTML = `<span>${esc(mensaje)}</span><button type="button" class="aviso-deshacer">${esc(boton)}</button>`;
   el.classList.add('visible', 'con-accion');
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => el.classList.remove('visible', 'con-accion'), ms);
   el.querySelector('button').addEventListener('click', async () => {
     clearTimeout(temporizadorAviso);
     el.classList.remove('visible', 'con-accion');
-    if (await deshacer()) aviso('Deshecho');
+    await hacer();
   }, { once: true });
 }
 

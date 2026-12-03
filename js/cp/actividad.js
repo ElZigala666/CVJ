@@ -1,5 +1,5 @@
 // "Lo último del grupo": lo que va marcando cada uno. Lo que alguien marca seguido (del mismo modo, en 12
-// horas) va en una sola fila: "Pablo terminó 4 series".
+// horas) va en una sola fila: "Pablo completó 4 series".
 import { icono } from '../icons.js';
 import { avatar, chipLetra } from '../ui.js';
 import { formatearNota, notaALetra } from '../notas.js';
@@ -17,7 +17,7 @@ export function filas({ pactos = false } = {}) {
   const abiertas = new Map(); // persona + modo → su última fila
   for (const v of activas().filter((x) => visto(x) || x.estado === 'quiero').sort((a, b) => t(b) - t(a))) {
     const tipo = datos.medio(v.medio_id).tipo;
-    const modo = v.estado === 'vista' ? (tipo === 'serie' ? 'termino' : 'vio') : v.estado;
+    const modo = v.estado === 'vista' ? (tipo === 'serie' && !v.matiz ? 'termino' : 'vio') : v.estado;
     const k = `${v.usuario_id}:${modo}`;
     const f = abiertas.get(k);
     if (f && t(f.vs[f.vs.length - 1]) - t(v) < JUNTO && !v.resena?.trim()) { f.vs.push(v); continue; }
@@ -31,7 +31,7 @@ export function filas({ pactos = false } = {}) {
   return salida.sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
-const VERBO = { vio: 'vio', termino: 'terminó', viendo: 'está viendo', dejada: 'dejó', quiero: 'quiere ver' };
+const VERBO = { vio: 'vio', termino: 'completó', viendo: 'está viendo', dejada: 'dejó', quiero: 'quiere ver' };
 const unidad = (vs) => {
   const series = vs.filter((v) => datos.medio(v.medio_id).tipo === 'serie').length;
   return series === vs.length ? 'series' : series ? 'títulos' : 'películas';
@@ -43,7 +43,7 @@ export function htmlFilaActividad(f, yoId, { maxPosters = 3 } = {}) {
   const n = ms.length;
   const nombres = ms.map((m) => m.titulo);
   const quien = f.u.id === yoId ? 'Tú' : f.u.nombre;
-  const verbo = f.u.id === yoId ? { vio: 'viste', termino: 'terminaste', viendo: 'estás viendo', dejada: 'dejaste', quiero: 'quieres ver' }[f.modo] : VERBO[f.modo];
+  const verbo = f.u.id === yoId ? { vio: 'viste', termino: 'completaste', viendo: 'estás viendo', dejada: 'dejaste', quiero: 'quieres ver' }[f.modo] : VERBO[f.modo];
   const que = n === 1 ? nombres[0] : n === 2 ? nombres.join(' y ') : `${n} ${unidad(f.vs)}`;
   const sub = `${n === 1 ? tipoTexto(ms[0]) : n === 2 ? unidad(f.vs).replace(/^./, (c) => c.toUpperCase()) : `${nombres.slice(0, 2).join(', ')} y ${n - 2} más`} · ${cuando(f.fecha)}`;
   const notas = f.vs.filter((v) => v.nota != null).map((v) => Number(v.nota));
@@ -80,7 +80,7 @@ export function destacada(lista) {
 export function htmlDestacada(f, yoId, urlFondo) {
   const v = f.vs[0];
   const m = datos.medio(v.medio_id);
-  const verbo = f.u.id === yoId ? { vio: 'la viste', termino: 'la terminaste', viendo: 'la estás viendo', dejada: 'la dejaste' } : { vio: 'la vio', termino: 'la terminó', viendo: 'la está viendo', dejada: 'la dejó' };
+  const verbo = f.u.id === yoId ? { vio: 'la viste', termino: 'la completaste', viendo: 'la estás viendo', dejada: 'la dejaste' } : { vio: 'la vio', termino: 'la completó', viendo: 'la está viendo', dejada: 'la dejó' };
   return `
     <a class="cp-hero" href="${rutaMedio(m)}" data-k="hero-${esc(v.id)}">
       ${m.fondo ? `<img src="${esc(urlFondo(m.fondo, 780))}" alt="" decoding="async" onload="this.classList.add('ok')">` : '<i class="cp-hero-liso"></i>'}

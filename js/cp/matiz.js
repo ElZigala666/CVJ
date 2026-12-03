@@ -5,6 +5,10 @@ export const MATICES = [
   { id: 'ratos', texto: 'A ratos', nota: 'Capítulos sueltos o alguna temporada. La nota es opcional.', soloSeries: true },
   { id: 'hace', texto: 'Hace mucho', nota: 'No la recuerdas bien. La nota es opcional.' },
 ];
+/** Las series de más de 100 episodios (según TMDB) se marcan "A ratos" por defecto. */
+export const serieLarga = (m) => m?.tipo === 'serie' && Number(m.episodios) > 100;
+/** El estado de lo visto: series "Completa"; a ratos y hace tiempo, lo mismo en todo. */
+export const textoVista = (v, m) => (v.matiz === 'ratos' ? 'La ha visto (a ratos)' : v.matiz === 'hace' ? 'La vio hace tiempo' : m?.tipo === 'serie' ? 'Completa' : '');
 export const textoMatiz = (id) => MATICES.find((x) => x.id === (id || null))?.texto ?? '';
 
 /** Sin decir nada, ¿cuenta en la tier list? Con nota, siempre; sin ella, solo lo visto entero. */

@@ -10,6 +10,7 @@ import { REACCIONES, reaccion } from '../social.js';
 import * as datos from './datos.js';
 import { marquesina, esc, poster, matriz, verbo, rutaMedio, rutaPerfil, tipoTexto, cuando, avatares, ESTADOS } from './ui.js';
 import { marcas } from './marcar.js';
+import { textoVista } from './matiz.js';
 import { sinTocar } from '../menu-secciones.js';
 
 /** "‹ CVJ": vuelve a la pantalla de CVJ desde la que se entró (js/app.js). */
@@ -70,7 +71,7 @@ export function entrada(v, { yoId = null, modo = 'grupo' } = {}) {
   if (!m || !u) return '';
   const resena = v.resena?.trim() ? `<p class="cp-entrada-resena texto-seleccionable">«${esc(v.resena.trim())}»</p>` : '';
   if (modo === 'ficha') {
-    const sub = [m.tipo === 'serie' ? subSerie(v, m) : (v.estado === 'dejada' ? 'La dejó' : ''), cuando(v.estado_en)].filter(Boolean).join(' · ');
+    const sub = [m.tipo === 'serie' ? subSerie(v, m) : (v.estado === 'dejada' ? 'La dejó' : v.estado === 'vista' ? textoVista(v, m) : ''), cuando(v.estado_en)].filter(Boolean).join(' · ');
     return `
       <article class="cp-entrada-bloque" data-k="v-${esc(v.id)}" id="cp-v-${esc(v.id)}">
         <div class="cp-entrada cp-troquel en-ficha">
@@ -101,13 +102,13 @@ export function entrada(v, { yoId = null, modo = 'grupo' } = {}) {
     </a>`;
 }
 
-/** "Temporada 1 completa", "Va por la T2", "Viendo". */
+/** "Completa", "La ha visto (a ratos)", "Va por la T2", "Viendo". */
 function subSerie(v, m) {
   if (v.estado === 'viendo') return v.temporada ? `Viendo · va por la T${v.temporada}` : 'Viendo';
   if (v.estado === 'dejada') return v.temporada ? `La dejó en la T${v.temporada}` : 'La dejó';
   if (v.estado === 'vista') {
-    if (m.temporadas > 1 && v.temporada && v.temporada < m.temporadas) return `Temporada ${v.temporada} completa`;
-    return m.temporadas > 1 ? 'Completa' : 'Temporada 1 completa';
+    if (!v.matiz && m.temporadas > 1 && v.temporada && v.temporada < m.temporadas) return `Temporada ${v.temporada} completa`;
+    return textoVista(v, m);
   }
   return ESTADOS[v.estado]?.texto ?? '';
 }

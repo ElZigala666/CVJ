@@ -136,6 +136,9 @@ function yaVisto(id) {
   if (DE_CUENTA.includes(id)) return vistos().t.includes(id);
   try { return !!localStorage.getItem(clave(id)); } catch { return true; } // modo privado: no molestar
 }
+/** Cosas que salen una sola vez por cuenta (fuera de los tutoriales). */
+export const unaVezVista = (id) => vistos().t.includes(id);
+export const marcarUnaVez = (id) => { const v = vistos(); if (!v.t.includes(id)) guardarVistos({ ...v, t: [...v.t, id] }); };
 function marcarVisto(id) {
   if (DE_CUENTA.includes(id)) { const v = vistos(); if (!v.t.includes(id)) guardarVistos({ ...v, t: [...v.t, id] }); return; }
   try { localStorage.setItem(clave(id), '1'); } catch { /* nada */ }

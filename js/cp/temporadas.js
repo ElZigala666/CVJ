@@ -93,7 +93,7 @@ export function abrirTemporada(m, n) {
         if (e.target.closest('[data-t-hasta]')) {
           const v = datos.miValoracion(yo.id, m.id);
           // La última = vista; si no, viendo por ahí (o dejada ahí, si ya estaba dejada).
-          const cambios = fin ? { estado: 'vista', temporada: null, ...(v?.matiz === 'ratos' ? cambiosMatiz(null) : {}) } : { estado: v?.estado === 'dejada' ? 'dejada' : 'viendo', temporada: n };
+          const cambios = fin ? { estado: 'vista', temporada: null, ...(v?.estado !== 'vista' || v.matiz === 'ratos' ? cambiosMatiz(null) : {}) } : { estado: v?.estado === 'dejada' ? 'dejada' : 'viendo', temporada: n };
           datos.guardarValoracion(yo.id, m.id, cambios, aviso);
           cerrar();
         }

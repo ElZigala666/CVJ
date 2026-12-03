@@ -8,7 +8,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { cliente } from '../supabase.js';
 import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';
-import { cuentaPorDefecto } from './matiz.js';
+import { cuentaPorDefecto, serieLarga } from './matiz.js';
 
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
@@ -225,6 +225,24 @@ const vacia = (v) => !v.estado && !v.favorita && v.nota == null && !String(v.res
 const columnas = ({ id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking, matiz }) => (
   { id, usuario_id, medio_id, estado: est, favorita, nota, resena, temporada, estado_en, actualizado_en, cuenta_ranking: cuenta_ranking !== false, matiz: matiz ?? null });
 
+// Marcada como vista sin decir cómo: las series largas, "A ratos" (y se avisa con 'cvj:cp-ratos'). Las que
+// aún no están en la tabla no traen episodios: se mira al asegurarlas, antes de escribir la fila.
+const sinMatiz = new Set();
+const avisarRatos = (ids) => setTimeout(() => window.dispatchEvent(new CustomEvent('cvj:cp-ratos', { detail: ids })), 0);
+function mirarLargas(filas) {
+  const nuevas = [];
+  for (const f of filas) {
+    if (!sinMatiz.has(f.medio_id) || f.estado !== 'vista' || f.matiz || !serieLarga(medio(f.medio_id))) continue;
+    const defecto = f.cuenta_ranking === cuentaPorDefecto(f);
+    f.matiz = 'ratos';
+    if (defecto) f.cuenta_ranking = cuentaPorDefecto(f);
+    nuevas.push(f.medio_id);
+    const v = miValoracion(f.usuario_id, f.medio_id);
+    if (v && v !== f && v.estado === 'vista') Object.assign(v, { matiz: f.matiz, cuenta_ranking: f.cuenta_ranking });
+  }
+  if (nuevas.length) { avisar(); avisarRatos(nuevas); }
+}
+
 /**
  * Guardar (o crear) mi valoración de una película o serie. cambios: estado, favorita, nota,
  * resena, temporada. Si se queda sin nada, se borra.
@@ -233,10 +251,11 @@ export function guardarValoracion(uid, medioId, cambios, onError) {
   const antes = miValoracion(uid, medioId);
   const fila = filaCon(uid, medioId, cambios);
   if (vacia(fila)) return antes ? borrarValoracion(uid, medioId, onError) : Promise.resolve(true);
+  if (fila.matiz === 'ratos' && cambios.matiz === undefined && antes?.matiz !== 'ratos') avisarRatos([medioId]);
   return optimista(
     (s) => { s.valoraciones = [...s.valoraciones.filter((v) => v.id !== fila.id), fila]; },
     async (sb) => {
-      if (!indices.medios.has(medioId) && asegurarMedio) await asegurarMedio(medioId);
+      if (!indices.medios.has(medioId) && asegurarMedio) { await asegurarMedio(medioId); mirarLargas([fila]); }
       comprobar(await sb.from('cp_valoraciones').upsert(columnas(fila), { onConflict: 'usuario_id,medio_id' }));
     },
     onError,
@@ -255,6 +274,11 @@ function filaCon(uid, medioId, cambios) {
     ...(antes ?? {}), ...cambios, actualizado_en: ahora,
   };
   if (!antes || antes.estado !== fila.estado) fila.estado_en = ahora;
+  if (cambios.matiz !== undefined || fila.estado !== 'vista') sinMatiz.delete(medioId);
+  else if (antes?.estado !== 'vista') {
+    if (serieLarga(medio(medioId))) fila.matiz = 'ratos';
+    else if (!indices.medios.has(medioId)) sinMatiz.add(medioId);
+  }
   // El matiz ("a ratos", "hace mucho") es solo de lo visto.
   if (fila.estado !== 'vista') fila.matiz = null;
   // Contar en la tier list: si estaba en su valor por defecto, sigue al nuevo (da igual si antes se
@@ -277,7 +301,7 @@ function escribirLote(uid, filas, borrar, onError) {
     },
     async (sb) => {
       const faltan = filas.map((f) => f.medio_id).filter((id) => !indices.medios.has(id));
-      if (asegurarMedio) await Promise.all(faltan.map((id) => asegurarMedio(id)));
+      if (asegurarMedio) { await Promise.all(faltan.map((id) => asegurarMedio(id))); mirarLargas(filas); }
       if (filas.length) comprobar(await sb.from('cp_valoraciones').upsert(filas.map(columnas), { onConflict: 'usuario_id,medio_id' }));
       // De 60 en 60: los ids van en la URL.
       for (let i = 0; i < idsBorrar.length; i += 60) comprobar(await sb.from('cp_valoraciones').delete().in('id', idsBorrar.slice(i, i + 60)));
@@ -297,6 +321,8 @@ export function guardarEnLote(uid, plan, onError) {
     if (f && !vacia(f)) filas.push(f);
     else borrar.push(id);
   }
+  const largas = filas.filter((f) => f.matiz === 'ratos' && plan.get(f.medio_id).matiz === undefined && antes.get(f.medio_id)?.matiz !== 'ratos').map((f) => f.medio_id);
+  if (largas.length) avisarRatos(largas);
   const hecho = escribirLote(uid, filas, borrar, onError);
   return {
     deshacer: async () => {

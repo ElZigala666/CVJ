@@ -1346,7 +1346,7 @@ export async function borrarEnEvento(clave, id, onError) {
 // Notificaciones (migración 040). La lógica (textos, resumen, centro) está en js/avisos.js.
 // ---------------------------------------------------------------------------
 // El aviso agrupado de CP ("Novedades en CP") solo existe para quien tiene CP activado.
-export const notificaciones = () => (estado.notificaciones ?? []).filter((n) => (n.tipo !== 'cp' || usuario(n.usuario_id)?.cp_activo === true) && !(n.tipo === 'cp_invita' && n.datos?.descartada));
+export const notificaciones = () => (estado.notificaciones ?? []).filter((n) => (!['cp', 'cp_ratos'].includes(n.tipo) || usuario(n.usuario_id)?.cp_activo === true) && !(n.tipo === 'cp_invita' && n.datos?.descartada));
 /** Descartar el aviso "te propone un pacto en CP" (lo propuesto sigue pendiente, sin más avisos). */
 export function descartarInvitacion(usuarioId, id, onError) {
   return escribirOptimista(

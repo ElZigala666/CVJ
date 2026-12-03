@@ -332,7 +332,8 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   aquí" = `cp_valoraciones.temporada` (la última = vista). La nota de la serie va aparte.
   Ajustes PROPIOS de CP (`js/cp/ajustes.js`, el icono de arriba a la derecha de Mi sala; en
   `usuarios.cp_preferencias`, `js/cp/preferencias.js`): acento (null = el de CVJ; en la sala de otro, su
-  acento de CP si eligió uno), la sala (`SALAS`: clásica, cine negro, autocine, art déco → `--cp-sala`,
+  acento de CP si eligió uno), la sala (`SALAS`: los seis estilos de sala, cuya FORMA está en `css/cp-salas.css` (`html[data-sala]`; se descarga si no es el
+  clásico; se elige en `js/cp/estilo.js`; colores nuevos en CP siempre por variable: filmoteca es clara) → `--cp-sala`,
   `--cp-butaca`, `--cp-luz` en `<html>`; todo el CSS de CP usa esas variables), la cabecera de Mi sala
   (telón, el fondo de una película o serie, lisa), la barra (`js/cp/barra.js`, con el MISMO editor de
   CVJ: `abrirBarra(fuente)` de `js/ajustes-barra.js`, sin pestaña fija (`INICIO` null); "+" en el

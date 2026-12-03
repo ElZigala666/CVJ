@@ -9,10 +9,12 @@ import { usuarioActual } from '../sesion.js';
 import { luz, contraste, ACENTO_DEFECTO } from '../apariencia.js';
 
 export const SALAS = {
-  clasica: { nombre: 'Clásica', sala: '#160C0A', butaca: '#2A1814', luz: '#4A1712' },
-  noir: { nombre: 'Cine negro', sala: '#0E0E10', butaca: '#1F1F24', luz: '#34343C' },
-  autocine: { nombre: 'Autocine', sala: '#0A0F1C', butaca: '#182039', luz: '#1E3366' },
-  deco: { nombre: 'Art déco', sala: '#0B1411', butaca: '#18291F', luz: '#1E4535' },
+  clasica: { nombre: 'Cine clásico', sub: 'Terciopelo y entradas', sala: '#160C0A', butaca: '#2A1814', luz: '#4A1712', muestra: ['linear-gradient(#8C1E19, #160C0A)', '#F1E3C8'] },
+  videoclub: { nombre: 'Videoclub de los 90', sub: 'Cintas y pegatinas', sala: '#2B2D42', butaca: '#1F2136', luz: '#3A3D5C', muestra: ['linear-gradient(90deg, #E63946 0 25%, #F4A261 25% 50%, #E9C46A 50% 75%, #2A9D8F 75%)', '#F5F5F0'] },
+  autocine: { nombre: 'Autocine retro', sub: 'Neón y carretera', sala: '#0B1033', butaca: '#10154A', luz: '#1B2366', muestra: ['radial-gradient(120% 80% at 50% 0, #1B2366, #0B1033)', '#FF3EA5'] },
+  noir: { nombre: 'Cine negro', sub: 'Expedientes y sellos', sala: '#1A1A1A', butaca: '#242424', luz: '#2E2E2E', muestra: ['repeating-linear-gradient(90deg, #111 0 10px, #2E2E2E 10px 20px)', '#F2EFE6'] },
+  filmoteca: { nombre: 'Filmoteca de autor', sub: 'Revista, mucho aire', sala: '#FAFAF7', butaca: '#EFEFEA', luz: '#FFFFFF', muestra: ['#FAFAF7', '#111111'] },
+  festival: { nombre: 'Festival y alfombra roja', sub: 'Laureles y oro', sala: '#0D0D0D', butaca: '#1A1512', luz: '#3A0606', muestra: ['linear-gradient(#8B0000, #0D0D0D)', '#D4AF37'] },
 };
 export const SECCIONES = [
   { id: 'ahora', nombre: 'Lo último del grupo' },
@@ -56,7 +58,7 @@ export function de(uid = usuarioActual()?.id) {
   cartelera = [...new Set(cartelera.filter((x) => IDS_SECCION.includes(x)))];
   return {
     acento: esHex(p.acento) ? p.acento.toUpperCase() : null,
-    sala: SALAS[p.sala] ? p.sala : 'clasica',
+    sala: SALAS[p.sala] ? p.sala : p.sala === 'deco' ? 'festival' : 'clasica', // art déco, de antes
     cabecera: { tipo: ['telon', 'arte', 'liso'].includes(cab.tipo) ? cab.tipo : 'telon', medio: typeof cab.medio === 'string' ? cab.medio : null },
     barra: p.barra ?? null,
     sagas: { si: Array.isArray(p.sagas?.si) ? p.sagas.si : [], no: Array.isArray(p.sagas?.no) ? p.sagas.no : [] },
@@ -76,6 +78,14 @@ export function guardar(cambios, onError) {
 
 const sobre = (hex) => (contraste(luz(hex), luz('#FFFFFF')) >= 2.6 ? '#FFFFFF' : '#141218');
 
+/** La forma de los estilos (css/cp-salas.css): solo se descarga si no es el clásico. */
+function hojaSalas(sala) {
+  if (sala === 'clasica' || document.querySelector('link[data-cp-salas]')) return;
+  const l = Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'css/cp-salas.css' });
+  l.dataset.cpSalas = '';
+  document.head.append(l);
+}
+
 /**
  * Pinta la sala (mi fondo) y el acento de CP. visitado: en la sala de otro, su acento de CP
  * (si eligió uno; si no, se queda el de su perfil de CVJ, que ya pone js/app.js).
@@ -89,6 +99,7 @@ export function aplicar(visitado = null) {
   raiz.style.setProperty('--cp-butaca', s.butaca);
   raiz.style.setProperty('--cp-luz', s.luz);
   raiz.dataset.sala = mias.sala;
+  hojaSalas(mias.sala);
   document.getElementById('color-tema')?.setAttribute('content', s.sala);
   const yo = usuarioActual()?.id;
   const acc = visitado && visitado !== yo ? de(visitado).acento : mias.acento;

@@ -23,6 +23,7 @@ import { marcas } from '../marcar.js';
 let favTipo = 'pelicula';
 const ancha = () => !!window.matchMedia?.('(min-width: 1024px)').matches;
 const mas = (ruta, t) => `<a class="cp-mas" href="${ruta}">${t} ›</a>`;
+const MES = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 /** Horas vistas: lo que dura cada película; las series, por sus episodios (≈ 40 min si no se sabe). */
@@ -158,12 +159,14 @@ export function render(el, { params }) {
         ${cabeceraSala(u)}
         ${esMio ? `<div class="cp-ficha-barra">${botonCvj()}<span class="cp-sala-der">${botonLupa('cuadrada')}${botonAvisos('cuadrada punto')}<button type="button" class="cp-cuadrado" data-cp-ajustes aria-label="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}</button></span></div>` : barraOtro}
         <section class="cp-sala-cab">
+          <div class="cp-revista" aria-hidden="true"><span>Nº ${de('pelicula')}</span><span>${esc(MES.format(new Date()))}</span><span>${plural(de('serie'), 'serie', 'series')}</span></div>
           <div class="cp-sala-quien">
             ${avatar(u, ancha() ? 112 : 84)}
             <div><small>${esMio ? 'Mi sala' : 'Sala de'}</small><h1>${esc(u.nombre)}</h1><span class="cp-sala-datos solo-esc">${datosTexto}${textoViendo ? `<span><em>Viendo</em> ${textoViendo}</span>` : ''}</span></div>
             ${g.media != null ? `<span class="cp-sala-nota"><b>${formatearNota(g.media)}</b>${chipLetra(notaALetra(g.media), 'sm')}<small class="solo-esc">nota media</small></span>` : ''}
             ${esMio ? `<a class="cp-boton-acento solo-esc" href="#cp/aldia">Ponerse al día${pend ? ` · ${pend}` : ''}</a>` : ''}
           </div>
+          <div class="cp-tablero" aria-hidden="true">${[...`${de('pelicula')} PELIS ${de('serie')} SERIES`].map((x) => (x === ' ' ? '<i class="hueco"></i>' : `<i>${x}</i>`)).join('')}</div>
           <div class="cp-sala-datos solo-movil">${datosTexto}</div>
           ${textoViendo ? `<p class="cp-sala-viendo solo-movil"><em>Viendo ahora</em> · ${textoViendo}</p>` : ''}
           ${esMio ? `<a class="cp-boton-acento solo-movil" href="#cp/aldia">Ponerse al día${pend ? ` · ${pend} por revisar` : ''}</a>` : `

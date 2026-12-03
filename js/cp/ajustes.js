@@ -6,7 +6,6 @@ import { usuarioActual } from '../sesion.js';
 import * as cvj from '../datos.js';
 import { aviso, pintarHtml } from '../ui.js';
 import { abrirHoja } from '../hoja.js';
-import { PALETA_ACENTO } from '../apariencia.js';
 import * as datos from './datos.js';
 import * as prefs from './preferencias.js';
 import * as cfgBarra from './barra.js';
@@ -17,29 +16,19 @@ import { olvidarSaltadas } from './pantallas/aldia.js';
 const CABECERAS = [['telon', 'Telón'], ['arte', 'Película'], ['liso', 'Lisa']];
 
 function html() {
-  const yo = usuarioActual();
   const p = prefs.de();
-  const accCvj = cvj.usuario(yo.id)?.acento || '#7C3AED';
   const m = p.cabecera.medio ? datos.medio(p.cabecera.medio) : null;
   const b = cfgBarra.config();
   const visibles = p.secciones;
   const ocultas = prefs.SECCIONES.filter((x) => !visibles.includes(x.id));
   return `
     <section class="ajustes-bloque">
-      <span class="campo-titulo">Color de CP</span>
-      <div class="cpa-colores" role="radiogroup" aria-label="Color de CP">
-        <button type="button" role="radio" class="cpa-color como-cvj${!p.acento ? ' activo' : ''}" aria-checked="${!p.acento}" data-cpa-acento="" style="--c:${esc(accCvj)}"><i></i><span>Como en CVJ</span></button>
-        ${PALETA_ACENTO.map((c) => `<button type="button" role="radio" class="cpa-color${p.acento === c ? ' activo' : ''}" aria-checked="${p.acento === c}" data-cpa-acento="${c}" style="--c:${c}" aria-label="Color ${c}"><i></i></button>`).join('')}
-      </div>
-    </section>
-    <section class="ajustes-bloque">
-      <span class="campo-titulo">La sala</span>
-      <div class="cpa-salas" role="radiogroup" aria-label="Fondo de la sala">
-        ${Object.entries(prefs.SALAS).map(([id, s]) => `
-          <button type="button" role="radio" class="cpa-sala${p.sala === id ? ' activo' : ''}" aria-checked="${p.sala === id}" data-cpa-sala="${id}">
-            <i style="background: radial-gradient(120% 70% at 50% -10%, ${s.luz}, ${s.sala} 70%)"><b style="background:${s.butaca}"></b></i><span>${esc(s.nombre)}</span>
-          </button>`).join('')}
-      </div>
+      <span class="campo-titulo">Estilo de tu sala</span>
+      <button type="button" class="enlace-fila" data-cpa-estilo>
+        <span class="cpe-mini" style="background:${prefs.SALAS[p.sala].muestra[0]}"><b style="background:${prefs.SALAS[p.sala].muestra[1]}"></b></span>
+        <span class="enlace-fila-texto">${esc(prefs.SALAS[p.sala].nombre)}<small>El estilo y el color de tu CP</small></span>
+        ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
+      </button>
     </section>
     <section class="ajustes-bloque">
       <span class="campo-titulo">Cabecera de Mi sala</span>
@@ -139,10 +128,7 @@ export function abrirAjustesCp() {
       cont.addEventListener('click', (e) => {
         const t = e.target;
         const p = prefs.de();
-        const a = t.closest('[data-cpa-acento]');
-        if (a) { prefs.guardar({ acento: a.dataset.cpaAcento || null }, aviso); return; }
-        const s = t.closest('[data-cpa-sala]');
-        if (s) { prefs.guardar({ sala: s.dataset.cpaSala }, aviso); return; }
+        if (t.closest('[data-cpa-estilo]')) { cerrar(true); setTimeout(() => import('./estilo.js').then((m) => m.abrirEstilo()), 220); return; }
         const c = t.closest('[data-cpa-cabecera]');
         if (c) {
           const tipo = c.dataset.cpaCabecera;

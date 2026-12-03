@@ -1,0 +1,398 @@
+/* =============================================================================
+   CP · Estilos de sala (cp-diseno-v2 18, 19 y 20). Cada uno cambia la FORMA de las piezas; la
+   estructura de las pantallas es la de css/cp.css. El clásico es el de esa hoja: aquí, los otros
+   cinco. <html data-sala="…"> lo pone js/cp/preferencias.js, que también carga esta hoja.
+   El acento de cada uno sigue en botones y notas (--nota = el acento legible sobre papel claro).
+   ============================================================================= */
+html[data-sala] { --nota: color-mix(in srgb, var(--acento-base) 72%, #000000); }
+/* Piezas que solo salen en algún estilo */
+.cp-tablero, .cp-revista { display: none; }
+
+/* La grande de la Cartelera y la cabecera de sala, sin imagen de fondo: son una pieza */
+html[data-sala]:where(:not([data-sala="clasica"])) .cp-hero { height: auto; min-height: 0; border-radius: 0; overflow: visible; background: none; align-self: start; }
+html[data-sala]:not([data-sala="clasica"]) .cp-hero > img,
+html[data-sala]:not([data-sala="clasica"]) .cp-hero-liso,
+html[data-sala]:not([data-sala="clasica"]) .cp-hero::after { display: none; }
+html[data-sala]:not([data-sala="clasica"]) .cp-hero-cuerpo { position: relative; left: 0; right: 0; bottom: 0; }
+html[data-sala]:not([data-sala="clasica"]) .cp-hero-poster { display: none; }
+html[data-sala]:not([data-sala="clasica"]) .cp-troquel { -webkit-mask: none; mask: none; }
+html[data-sala]:not([data-sala="clasica"]) .cp-bombillas { display: none; }
+
+/* -----------------------------------------------------------------------------
+   02 · Videoclub de los 90: cintas en la estantería, pegatinas y tarjeta de socio
+   ----------------------------------------------------------------------------- */
+html[data-sala="videoclub"] {
+  --cp-terciopelo: #1D3557; --cp-dorado: #E9C46A; --cp-bombilla: #E9C46A; --cp-papel: #F5F5F0; --cp-papel-2: #E4E4DA;
+  --cp-crema: #F5F5F0; --cp-tinta: #151515; --cp-tinta-2: #55555E; --cp-texto-2: #B9BCD0; --cp-tono: #FFFFFF;
+  --vhs: linear-gradient(var(--dir, 180deg), #E63946 0 25%, #F4A261 25% 50%, #E9C46A 50% 75%, #2A9D8F 75%);
+}
+html[data-sala="videoclub"] .cp-seccion-titulo h2 { padding: 4px 10px; background: var(--cp-papel); color: var(--cp-tinta); font-style: italic; letter-spacing: .06em; transform: rotate(-1deg); box-shadow: 2px 2px 0 rgba(0, 0, 0, .45); }
+html[data-sala="videoclub"] .cp-punto { display: none; }
+html[data-sala="videoclub"] .cp-linea { height: 4px; background: linear-gradient(90deg, #E63946 0 25%, #F4A261 25% 50%, #E9C46A 50% 75%, #2A9D8F 75%); opacity: .55; }
+html[data-sala="videoclub"] :is(.cp-cab-v2 h1, .cp-sala h1, .cp-ficha-datos h1, .cp-desc-aldia strong, .cp-pt-aldia strong, .cp-tile h3, .cp-hero-titulo) { font-style: italic; text-transform: uppercase; }
+html[data-sala="videoclub"] :is(.cp-tile, .cp-tarjeta, .cp-colocar, .cp-desc-aldia, .cp-saga-v2, .cp-toca, .cp-afin-boton, .cp-afin-detalle, .rec-carta, .cp-sala-afin, .se-props, .se-solo, .se-reparto, .se-vs) { border-radius: 4px; box-shadow: 0 4px 0 #000000; }
+html[data-sala="videoclub"] :is(.cp-tile, .cp-tarjeta, .cp-saga-v2) { background: #1F2136; }
+html[data-sala="videoclub"] .cp-desc-aldia { background: #151515; border-left: 12px solid; border-image: var(--vhs) 1; }
+html[data-sala="videoclub"] .cp-pt-aldia { background: #151515; }
+html[data-sala="videoclub"] :is(.cp-poster, .portada-tier) { border-radius: 2px !important; box-shadow: 0 3px 0 #000000; }
+html[data-sala="videoclub"] .cp-poster::after { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; z-index: 2; background: var(--vhs); --dir: 90deg; }
+html[data-sala="videoclub"] :is(.cp-boton-acento, .cp-boton-linea, .cp-ficha-valorar, .cp-ficha-estado, .cp-ficha-fav-btn, .cp-ver-mas, .cp-chip, .cp-lateral-valorar, .se-boton, .rec-boton, .cp-aldia-quiero, .cp-desc-aldia-texto > b, .cp-colocar > b, .cp-rec-boton) { border-radius: 0 !important; box-shadow: 0 3px 0 #000000; text-transform: uppercase; font-weight: 700; }
+html[data-sala="videoclub"] :is(.cp-ficha-estado, .cp-boton-linea, .cp-ficha-fav-btn) { background: var(--cp-papel); color: var(--cp-tinta); border: 0; }
+html[data-sala="videoclub"] .cp-ficha-estado.activo { background: #E9C46A; }
+html[data-sala="videoclub"] .cp-ficha-fav-btn svg path { stroke: #B7791F; }
+html[data-sala="videoclub"] .cp-ficha-fav-btn.activo svg path { fill: #E9A21A; }
+html[data-sala="videoclub"] :is(.cp-barra-mas, .cp-cuadrado, .cp-campana.cuadrada, .cp-volver, .cp-segmentado, .cp-segmentado button, .cp-buscador) { border-radius: 4px; }
+html[data-sala="videoclub"] .cp-barra { border-top: 5px solid; border-image: var(--vhs) 1; --dir: 90deg; }
+html[data-sala="videoclub"] .cp-marquesina { border-radius: 3px; background: #E63946; box-shadow: 0 3px 0 #000000; font-style: italic; }
+html[data-sala="videoclub"] .cp-marquesina b { text-shadow: none; }
+/* Reseña: lomo de cinta con su etiqueta */
+html[data-sala="videoclub"] .cp-hero { background: #151515; border-radius: 4px; border-left: 12px solid; border-image: var(--vhs) 1; box-shadow: 0 4px 0 #000000; padding: 10px 12px; }
+html[data-sala="videoclub"] .cp-hero-cuerpo { align-items: center; }
+html[data-sala="videoclub"] .cp-hero-texto { padding: 10px 12px; background: var(--cp-papel); color: var(--cp-tinta); transform: rotate(-1deg); box-shadow: 2px 2px 0 rgba(0, 0, 0, .4); }
+html[data-sala="videoclub"] .cp-hero-quien { order: 3; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+html[data-sala="videoclub"] .cp-hero-quien::before { content: 'Devuelta por'; }
+html[data-sala="videoclub"] .cp-hero-quien small { display: none; }
+html[data-sala="videoclub"] .cp-hero-quien .avatar { display: none; }
+html[data-sala="videoclub"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz:not(.sin-nota)) { width: 64px; height: 64px; box-sizing: border-box; padding: 0; gap: 0; border: 3px solid color-mix(in srgb, var(--acento-base) 60%, #FFFFFF); border-radius: 50%; background: var(--acento-base); color: var(--sobre-acento); box-shadow: none; transform: rotate(-8deg); justify-content: center; align-self: center; flex: 0 0 auto; }
+html[data-sala="videoclub"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) b { color: inherit; font-size: 20px; }
+html[data-sala="videoclub"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) .letra { background: none; color: inherit; padding: 0; font-size: 11px; }
+html[data-sala="videoclub"] .cp-entrada { background: #151515; border-radius: 4px; border-left: 12px solid; border-image: var(--vhs) 1; box-shadow: 0 4px 0 #000000; padding: 10px; gap: 10px; align-items: center; }
+html[data-sala="videoclub"] .cp-entrada-cuerpo { background: var(--cp-papel); transform: rotate(-.6deg); }
+html[data-sala="videoclub"] .cp-matriz { border: 0; }
+html[data-sala="videoclub"] .cp-matriz.sin-nota { width: 64px; background: none; border: 0; }
+/* Sala: la balda y la tarjeta de socio */
+html[data-sala="videoclub"] .cp-perfil-telon:not(.arte) { height: 130px; background: linear-gradient(#8B5A2B, #8B5A2B) 0 100% / 100% 8px no-repeat, repeating-linear-gradient(90deg, #E63946 0 16px, transparent 16px 19px, #1D3557 19px 35px, transparent 35px 38px, #F4A261 38px 54px, transparent 54px 57px, #2A9D8F 57px 73px, transparent 73px 76px, #151515 76px 92px, transparent 92px 95px, #E9C46A 95px 111px, transparent 111px 122px) 12px 100% / 100% 62px no-repeat; }
+html[data-sala="videoclub"] .cp-perfil-telon:not(.arte)::after { display: none; }
+html[data-sala="videoclub"] .cp-sala-cab { margin-top: 84px; }
+html[data-sala="videoclub"] .cp-sala-quien { align-items: center; padding: 26px 14px 14px; border-radius: 10px; background: linear-gradient(90deg, #1D3557 0 60%, #E9C46A 60%) 0 0 / 100% 16px no-repeat, var(--cp-papel); color: var(--cp-tinta); box-shadow: 0 4px 0 #000000; overflow: hidden; }
+html[data-sala="videoclub"] .cp-sala-quien > .avatar, html[data-sala="videoclub"] .cp-sala-quien > .avatar .avatar-foto { border-radius: 0; box-shadow: none; margin: 0; }
+html[data-sala="videoclub"] .cp-sala-quien > .avatar { --tam: 66px !important; }
+html[data-sala="videoclub"] .cp-sala-quien h1 { font-size: 24px; }
+html[data-sala="videoclub"] .cp-sala-quien > div > small { color: var(--cp-tinta); font-size: 10px; }
+html[data-sala="videoclub"] .cp-sala-quien > div > small::before { content: 'Videoclub CP · '; }
+html[data-sala="videoclub"] .cp-sala-quien :is(.cp-sala-datos small, .cp-sala-datos em) { color: var(--cp-tinta-2); }
+/* Ficha: la caja de la cinta */
+html[data-sala="videoclub"] .cp-poster-ficha { padding: 16px 6px 6px; box-sizing: border-box; background: #151515; box-shadow: 0 4px 0 #000000; }
+html[data-sala="videoclub"] .cp-poster-ficha img { inset: 16px 6px 6px; width: calc(100% - 12px); height: calc(100% - 22px); }
+html[data-sala="videoclub"] .cp-poster-ficha::after { height: 10px; }
+html[data-sala="videoclub"] .cp-ficha-grupo { border-radius: 4px; box-shadow: 0 4px 0 #000000; }
+html[data-sala="videoclub"] .cp-ficha-nota-num b { color: color-mix(in srgb, var(--acento-base) 55%, #FFFFFF); font-style: italic; }
+
+/* -----------------------------------------------------------------------------
+   03 · Autocine retro: noche, neón y carteles de carretera
+   ----------------------------------------------------------------------------- */
+html[data-sala="autocine"] {
+  --cp-terciopelo: #141A55; --cp-dorado: #E9C46A; --cp-bombilla: #3EF0FF; --cp-papel: #F5F7FF; --cp-papel-2: #D8DEFF;
+  --cp-crema: #F5F7FF; --cp-tinta: #10154A; --cp-tinta-2: #4A5299; --cp-texto-2: #B8C0FF; --cp-tono: #C8D0FF;
+  --neon: color-mix(in srgb, var(--acento-base) 70%, #FFFFFF); --rosa: #FF3EA5; --cian: #3EF0FF;
+}
+html[data-sala="autocine"] .cp { background: radial-gradient(120% 60% at 50% 0%, #1B2366, #0B1033 70%) fixed, #0B1033; }
+html[data-sala="autocine"] .cp-seccion-titulo h2 { color: #FFD6EC; text-shadow: 0 0 6px var(--rosa), 0 0 14px var(--rosa); }
+html[data-sala="autocine"] .cp-linea { height: 2px; background: var(--rosa); box-shadow: 0 0 8px var(--rosa); opacity: .7; }
+html[data-sala="autocine"] .cp-mas { text-shadow: 0 0 8px var(--cian); }
+html[data-sala="autocine"] :is(.cp-cab-v2 h1, .cp-ficha-datos h1, .cp-hero-titulo, .cp-desc-aldia strong, .cp-pt-aldia strong) { text-transform: uppercase; letter-spacing: .05em; color: #FFD6EC; text-shadow: 0 0 6px var(--rosa), 0 0 16px var(--rosa); }
+html[data-sala="autocine"] :is(.cp-tile, .cp-tarjeta, .cp-colocar, .cp-desc-aldia, .cp-saga-v2, .cp-toca, .cp-afin-boton, .cp-afin-detalle, .rec-carta, .cp-sala-afin, .se-props, .se-solo) { background: rgba(16, 21, 74, .85); box-shadow: inset 0 0 0 1.5px rgba(62, 240, 255, .45), 0 0 12px rgba(62, 240, 255, .14); }
+html[data-sala="autocine"] :is(.cp-tile.aviso, .cp-desc-aldia, .cp-colocar, .rec-carta, .cp-afin-detalle, .cp-sala-afin) { box-shadow: inset 0 0 0 2px var(--rosa), 0 0 14px rgba(255, 62, 165, .35); }
+html[data-sala="autocine"] :is(.cp-boton-acento, .cp-ficha-valorar, .cp-lateral-valorar, .cp-desc-aldia-texto > b, .cp-colocar > b, .rec-boton.si, .se-boton.acento) { border-radius: 26px; background: color-mix(in srgb, var(--acento-base) 22%, transparent); color: var(--neon) !important; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--acento-base); text-transform: uppercase; text-shadow: 0 0 8px var(--acento-base); letter-spacing: .04em; border: 0; }
+html[data-sala="autocine"] :is(.cp-boton-linea, .cp-ficha-estado, .cp-ficha-fav-btn, .cp-ver-mas, .se-boton:not(.acento), .rec-boton:not(.si)) { border-radius: 26px; background: transparent; border: 0; box-shadow: inset 0 0 0 2px var(--cian), 0 0 10px rgba(62, 240, 255, .5); color: #CFFBFF; text-transform: uppercase; }
+html[data-sala="autocine"] .cp-ficha-estado[data-cp-estado="quiero"] { box-shadow: inset 0 0 0 2px var(--rosa), 0 0 10px rgba(255, 62, 165, .55); color: #FFD6EC; }
+html[data-sala="autocine"] .cp-ficha-estado.activo { background: rgba(62, 240, 255, .25); }
+html[data-sala="autocine"] .cp-ficha-estado[data-cp-estado="quiero"].activo { background: rgba(255, 62, 165, .3); }
+html[data-sala="autocine"] .cp-chip { border-color: rgba(62, 240, 255, .5); }
+html[data-sala="autocine"] .cp-chip.activo { background: transparent; color: #CFFBFF; border-color: var(--cian); box-shadow: 0 0 10px rgba(62, 240, 255, .6); }
+html[data-sala="autocine"] :is(.cp-poster, .portada-tier) { border-radius: 12px 12px 4px 4px !important; }
+html[data-sala="autocine"] .cp-barra { border-top-color: var(--rosa); box-shadow: 0 -2px 14px rgba(255, 62, 165, .35); }
+html[data-sala="autocine"] .cp-barra-tab.activa, html[data-sala="autocine"] .cp-lateral-tab.activa { color: var(--neon); text-shadow: 0 0 8px var(--acento-base); }
+html[data-sala="autocine"] .cp-barra-mas { border-radius: 50%; box-shadow: 0 0 0 3px var(--cp-sala), 0 0 18px var(--acento-base); }
+html[data-sala="autocine"] .cp-marquesina { background: #E9C46A; border-radius: 4px; padding-right: 24px; clip-path: polygon(0 0, 82% 0, 100% 50%, 82% 100%, 0 100%); }
+html[data-sala="autocine"] .cp-marquesina b { color: #1B1B1B; text-shadow: none; }
+/* Reseña: cartel en flecha con tubo de neón */
+html[data-sala="autocine"] .cp-hero, html[data-sala="autocine"] .cp-entrada { position: relative; padding: 14px 44px 14px 16px; background: var(--rosa); clip-path: polygon(0 0, 90% 0, 100% 50%, 90% 100%, 0 100%); border-radius: 10px; }
+html[data-sala="autocine"] .cp-hero::before, html[data-sala="autocine"] .cp-entrada::before { content: ''; position: absolute; inset: 2.5px; background: #10154A; clip-path: polygon(0 0, 90% 0, 100% 50%, 90% 100%, 0 100%); border-radius: 8px; box-shadow: inset 0 0 18px rgba(255, 62, 165, .55); }
+html[data-sala="autocine"] .cp-entrada > * { position: relative; }
+html[data-sala="autocine"] .cp-entrada, html[data-sala="autocine"] .cp-entrada-quien, html[data-sala="autocine"] .cp-entrada-quien strong { color: #F5F7FF !important; }
+html[data-sala="autocine"] .cp-entrada small { color: var(--cp-texto-2) !important; }
+html[data-sala="autocine"] .cp-entrada-cuerpo { padding: 0 10px 0 0 !important; }
+html[data-sala="autocine"] .cp-hero-cuerpo { align-items: center; z-index: 1; }
+html[data-sala="autocine"] :is(.cp-hero-nota, .cp-matriz:not(.sin-nota)) { width: auto; flex-direction: row; gap: 6px; padding: 4px 12px; border: 0; border-radius: 18px; background: none; align-self: center; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--acento-base); }
+html[data-sala="autocine"] :is(.cp-hero-nota, .cp-matriz) b { font-size: 18px; color: var(--neon); text-shadow: 0 0 8px var(--acento-base); }
+html[data-sala="autocine"] :is(.cp-hero-nota, .cp-matriz) .letra { background: none; color: var(--neon); padding: 0; }
+html[data-sala="autocine"] .cp-matriz.sin-nota { background: none; border: 0; }
+/* Sala: letrero de bombillas y tablero de letras */
+html[data-sala="autocine"] .cp-perfil-telon:not(.arte) { background: radial-gradient(1.5px 1.5px at 20% 30%, #FFFFFF, transparent), radial-gradient(1.5px 1.5px at 70% 20%, #FFFFFF, transparent), radial-gradient(1px 1px at 45% 60%, #FFFFFF, transparent), radial-gradient(1.5px 1.5px at 88% 55%, #FFFFFF, transparent), radial-gradient(1px 1px at 8% 70%, #FFFFFF, transparent), linear-gradient(#0B1033, #1B2366); }
+html[data-sala="autocine"] .cp-sala-quien > div { position: relative; flex: 1; padding: 18px 40px 14px 16px; background: #E9C46A; color: #1B1B1B; clip-path: polygon(0 0, 86% 0, 100% 50%, 86% 100%, 0 100%); border-radius: 6px; }
+html[data-sala="autocine"] .cp-sala-quien > div::before { content: ''; position: absolute; left: 8px; right: 16%; top: 4px; height: 7px; background: radial-gradient(circle 2.4px, #FFF7D6 92%, transparent) 0 50% / 11px 7px repeat-x; }
+html[data-sala="autocine"] .cp-sala-quien > div > small { color: #5A4510; }
+html[data-sala="autocine"] .cp-sala-quien h1 { font-size: 26px; letter-spacing: .1em; text-transform: uppercase; }
+html[data-sala="autocine"] .cp-sala-quien .cp-sala-datos { display: none !important; }
+html[data-sala="autocine"] .cp-sala-quien > .avatar { --tam: 64px !important; box-shadow: 0 0 0 3px var(--cp-sala), 0 0 0 5px var(--cian), 0 0 14px var(--cian); }
+html[data-sala="autocine"] .cp-sala-nota { background: none; box-shadow: inset 0 0 0 2px var(--neon), 0 0 12px var(--acento-base); }
+html[data-sala="autocine"] .cp-sala-nota b { color: var(--neon); text-shadow: 0 0 8px var(--acento-base); }
+html[data-sala="autocine"] .cp-sala-cab > .cp-sala-datos { display: none !important; }
+html[data-sala="autocine"] .cp-tablero { display: flex; flex-wrap: wrap; gap: 3px; align-self: flex-start; padding: 6px; background: #111111; border-radius: 4px; }
+html[data-sala="autocine"] .cp-tablero i { width: 17px; height: 24px; background: #F5F5F0; color: #111111; display: grid; place-items: center; font: 700 13px var(--fuente-titulos); }
+html[data-sala="autocine"] .cp-tablero i.hueco { background: none; width: 8px; }
+/* Ficha: la pantalla del autocine */
+html[data-sala="autocine"] .cp-ficha-fondo { left: 16px; right: 16px; top: calc(70px + env(safe-area-inset-top, 0px)); height: 170px; padding: 8px; box-sizing: border-box; border-radius: 40px 40px 8px 8px; background: #F5F7FF; box-shadow: 0 0 30px rgba(255, 255, 255, .25); }
+html[data-sala="autocine"] .cp-ficha-fondo img { border-radius: 34px 34px 4px 4px; -webkit-mask: none; mask: none; }
+html[data-sala="autocine"] .cp-ficha-fondo::after { display: none; }
+html[data-sala="autocine"] .cp-ficha-cab { margin-top: 200px; }
+html[data-sala="autocine"] .cp-poster-ficha { width: 96px; box-shadow: 0 0 0 2px var(--rosa), 0 0 14px var(--rosa); }
+html[data-sala="autocine"] .cp-ficha-grupo { background: rgba(16, 21, 74, .85); box-shadow: inset 0 0 0 1.5px rgba(62, 240, 255, .45); }
+html[data-sala="autocine"] .cp-ficha-nota-num b { color: var(--neon); text-shadow: 0 0 10px var(--acento-base); }
+
+/* -----------------------------------------------------------------------------
+   04 · Cine negro: blanco y negro, máquina de escribir, expedientes y sellos
+   ----------------------------------------------------------------------------- */
+html[data-sala="noir"] {
+  --cp-terciopelo: #2B2B2B; --cp-dorado: #8A8A8A; --cp-bombilla: #D9C9A3; --cp-papel: #F2EFE6; --cp-papel-2: #D9C9A3;
+  --cp-crema: #EDEDED; --cp-tinta: #111111; --cp-tinta-2: #4A463C; --cp-texto-2: #A8A8A8; --cp-tono: #FFFFFF;
+  --maq: "Courier New", Courier, monospace;
+  --folio: repeating-linear-gradient(transparent 0 21px, rgba(17, 17, 17, .18) 21px 22px);
+}
+html[data-sala="noir"] body { --fuente-titulos: "Courier New", Courier, monospace; }
+html[data-sala="noir"] .cp { background: repeating-linear-gradient(90deg, rgba(255, 255, 255, .035) 0 22px, transparent 22px 52px), #1A1A1A; }
+html[data-sala="noir"] .cp-poster img, html[data-sala="noir"] .cp-tiers .portada img, html[data-sala="noir"] .cp-ficha-fondo img, html[data-sala="noir"] .cp-perfil-telon img { filter: grayscale(1) contrast(1.15); }
+html[data-sala="noir"] .cp-seccion-titulo h2 { font-size: 14px; letter-spacing: .06em; }
+html[data-sala="noir"] .cp-seccion-titulo h2::before { content: '> '; }
+html[data-sala="noir"] .cp-punto { display: none; }
+html[data-sala="noir"] .cp-linea { background: repeating-linear-gradient(90deg, #8A8A8A 0 8px, transparent 8px 14px); }
+html[data-sala="noir"] :is(.cp-cab-v2 h1, .cp-ficha-datos h1, .cp-hero-titulo, .cp-tile h3, .cp-sala h1) { text-transform: uppercase; letter-spacing: 0; }
+html[data-sala="noir"] :is(.cp-tile, .cp-tarjeta, .cp-colocar, .cp-desc-aldia, .cp-saga-v2, .cp-toca, .cp-afin-boton, .cp-afin-detalle, .rec-carta, .cp-sala-afin, .se-props, .se-solo, .se-reparto, .se-vs) { border-radius: 0; }
+html[data-sala="noir"] :is(.cp-tile, .cp-tarjeta, .cp-saga-v2, .cp-afin-boton, .cp-toca, .se-solo) { background: #242424; box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-tile { position: relative; margin-top: 12px; }
+html[data-sala="noir"] .cp-tile::before { content: ''; position: absolute; left: 0; top: -10px; width: 46%; height: 10px; background: #242424; border-radius: 4px 4px 0 0; }
+html[data-sala="noir"] .cp-tile.aviso { box-shadow: inset 0 0 0 1.5px #D9C9A3, 3px 3px 0 #000000; }
+html[data-sala="noir"] :is(.cp-poster, .portada-tier) { border-radius: 0 !important; border: 3px solid #F2EFE6; box-sizing: border-box; box-shadow: 1px 1px 3px rgba(0, 0, 0, .6); }
+html[data-sala="noir"] .cp-act-pila .cp-poster, html[data-sala="noir"] .cp-top-fila .cp-poster { border-width: 2px; }
+html[data-sala="noir"] :is(.cp-boton-acento, .cp-boton-linea, .cp-ficha-valorar, .cp-ver-mas, .cp-chip, .cp-lateral-valorar, .se-boton, .rec-boton, .cp-desc-aldia-texto > b, .cp-colocar > b, .cp-cuadrado, .cp-campana.cuadrada, .cp-volver, .cp-segmentado, .cp-segmentado button, .cp-buscador, .cp-barra-mas, .cp-aldia-quiero) { border-radius: 0 !important; font-family: var(--maq); }
+html[data-sala="noir"] :is(.cp-boton-acento, .cp-ficha-valorar, .cp-lateral-valorar) { text-transform: uppercase; box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-marquesina { border-radius: 0; background: #111111; box-shadow: inset 0 0 0 2px #EDEDED; }
+html[data-sala="noir"] .cp-marquesina b { text-shadow: none; }
+html[data-sala="noir"] .cp-barra { border-top: 2px dashed #8A8A8A; }
+/* Nota: sello */
+html[data-sala="noir"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz:not(.sin-nota)) { width: auto; flex-direction: row; gap: 6px; align-self: flex-end; padding: 4px 10px; border: 3px solid var(--nota); border-radius: 0; background: none; box-shadow: none; color: var(--nota); transform: rotate(-7deg); font-family: var(--maq); }
+html[data-sala="noir"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) b { font: 700 16px var(--maq); color: inherit; }
+html[data-sala="noir"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) .letra { background: none; color: inherit; padding: 0; font: 700 16px var(--maq); }
+html[data-sala="noir"] :is(.cp-hero-nota, .cp-matriz) .letra::before { content: '· '; }
+/* Reseña: ficha mecanografiada con clip */
+html[data-sala="noir"] .cp-hero, html[data-sala="noir"] .cp-entrada { position: relative; border-radius: 0; background: var(--folio), var(--cp-papel); color: var(--cp-tinta); font-family: var(--maq); box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-hero { margin-top: 10px; padding: 18px 14px 14px; }
+html[data-sala="noir"] .cp-entrada { margin-top: 10px; padding: 6px 12px 12px 0; }
+html[data-sala="noir"] .cp-hero::before, html[data-sala="noir"] .cp-entrada::before { content: ''; position: absolute; left: 22px; top: -10px; width: 12px; height: 30px; box-sizing: border-box; border: 3px solid #8A8A8A; border-radius: 7px; z-index: 2; }
+html[data-sala="noir"] .cp-hero-quien { padding-left: 34px; text-transform: uppercase; font-size: 11px; }
+html[data-sala="noir"] .cp-hero-quien::before { content: 'Testigo:'; }
+html[data-sala="noir"] .cp-hero-quien small { color: var(--cp-tinta-2); text-transform: none; font-size: 11px; }
+html[data-sala="noir"] .cp-hero-quien .avatar { filter: grayscale(1); }
+html[data-sala="noir"] .cp-hero-titulo { font-size: 16px; }
+html[data-sala="noir"] .cp-entrada-cuerpo { padding-left: 46px !important; }
+html[data-sala="noir"] .cp-matriz.sin-nota { background: none; border: 0; color: var(--cp-tinta); }
+/* Sala: carpeta de expediente */
+html[data-sala="noir"] .cp-perfil-telon:not(.arte) { background: repeating-linear-gradient(180deg, #0C0C0C 0 14px, #2E2E2E 14px 18px); }
+html[data-sala="noir"] .cp-sala-quien { position: relative; align-items: center; margin-top: 16px; padding: 14px; background: #D9C9A3; color: #111111; font-family: var(--maq); box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-sala-quien::before { content: 'EXPEDIENTE'; position: absolute; left: 0; top: -20px; height: 20px; padding: 0 14px; background: #D9C9A3; border-radius: 4px 4px 0 0; font: 700 11px/20px var(--maq); }
+html[data-sala="noir"] .cp-sala-quien > .avatar, html[data-sala="noir"] .cp-sala-quien > .avatar .avatar-foto { border-radius: 0; }
+html[data-sala="noir"] .cp-sala-quien > .avatar { --tam: 70px !important; margin: 0; filter: grayscale(1); box-shadow: 0 0 0 4px #F2EFE6; }
+html[data-sala="noir"] .cp-sala-quien > div > small { font: 700 12px var(--maq); letter-spacing: 0; color: #111111; }
+html[data-sala="noir"] .cp-sala-quien > div > small::before { content: 'SUJETO · '; }
+html[data-sala="noir"] .cp-sala-quien h1 { font-size: 24px; }
+html[data-sala="noir"] .cp-sala-quien :is(.cp-sala-datos small, .cp-sala-datos em) { color: #4A463C; }
+html[data-sala="noir"] .cp-sala-nota small { display: none !important; }
+/* Ficha: foto con marco y casillas */
+html[data-sala="noir"] .cp-poster-ficha { border: 5px solid #FFFFFF; transform: rotate(-2deg); }
+html[data-sala="noir"] .cp-ficha-acciones { grid-template-columns: 1fr 1fr 52px; padding: 12px; background: var(--cp-papel); box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-ficha-estado { justify-content: flex-start; height: 44px; border: 0; border-radius: 0; color: #111111; font: 700 13px var(--maq); text-transform: uppercase; background: none; }
+html[data-sala="noir"] .cp-ficha-estado svg { display: none; }
+html[data-sala="noir"] .cp-ficha-estado::before { content: '[ ]'; white-space: pre; }
+html[data-sala="noir"] .cp-ficha-estado.activo::before { content: '[X]'; }
+html[data-sala="noir"] .cp-ficha-fav-btn { border-radius: 0; border-color: #111111; }
+html[data-sala="noir"] .cp-ficha-fav-btn svg path { stroke: #111111; }
+html[data-sala="noir"] .cp-ficha-fav-btn.activo svg path { fill: #111111; }
+html[data-sala="noir"] .cp-ficha-grupo { border-radius: 0; background: #242424; box-shadow: 3px 3px 0 #000000; }
+html[data-sala="noir"] .cp-ficha-nota-num { padding: 2px 10px; border: 3px solid color-mix(in srgb, var(--acento-base) 70%, #FFFFFF); transform: rotate(-4deg); align-self: flex-start; }
+html[data-sala="noir"] .cp-ficha-nota-num b { font-size: 28px; color: color-mix(in srgb, var(--acento-base) 70%, #FFFFFF); }
+html[data-sala="noir"] .cp-ficha-nota-num .letra { background: none; color: color-mix(in srgb, var(--acento-base) 70%, #FFFFFF); }
+
+/* -----------------------------------------------------------------------------
+   05 · Filmoteca de autor: revista de cine, blanco, serifa y filetes finos
+   ----------------------------------------------------------------------------- */
+html[data-sala="filmoteca"] {
+  color-scheme: light;
+  --cp-terciopelo: #111111; --cp-dorado: #111111; --cp-bombilla: #111111; --cp-papel: #FFFFFF; --cp-papel-2: #EFEFEA;
+  --cp-crema: #111111; --cp-tinta: #111111; --cp-tinta-2: #55555A; --cp-texto-2: #5E5E64; --cp-tono: #111111;
+  --serifa: "Newsreader", Georgia, "Times New Roman", serif;
+}
+html[data-sala="filmoteca"] body { --fuente-titulos: "Newsreader", Georgia, "Times New Roman", serif; --acento-texto: var(--nota); }
+html[data-sala="filmoteca"] .cp { background: #FAFAF7; }
+html[data-sala="filmoteca"] .cp::before { display: none; }
+html[data-sala="filmoteca"] .cp-seccion-titulo { border-top: 2px solid #111111; padding-top: 8px; }
+html[data-sala="filmoteca"] .cp-seccion-titulo h2 { font: 400 22px/1.1 var(--serifa); letter-spacing: 0; text-transform: none; }
+html[data-sala="filmoteca"] .cp-punto, html[data-sala="filmoteca"] .cp-seccion-titulo > svg { display: none; }
+html[data-sala="filmoteca"] .cp-linea { background: none; }
+html[data-sala="filmoteca"] .cp-mas { text-decoration: underline; font-weight: 500; }
+html[data-sala="filmoteca"] :is(.cp-cab-v2 h1, .cp-sala h1, .cp-ficha-datos h1) { font-weight: 400; }
+html[data-sala="filmoteca"] .cp-cab-v2 h1 { font-size: 30px; }
+html[data-sala="filmoteca"] :is(.cp-tile, .cp-tarjeta, .cp-colocar, .cp-desc-aldia, .cp-saga-v2, .cp-toca, .cp-afin-boton, .cp-afin-detalle, .rec-carta, .cp-sala-afin, .se-props, .se-solo, .cp-ficha-grupo) { border-radius: 0; background: none; box-shadow: none; border: 0; border-top: 1px solid #111111; padding-left: 0; padding-right: 0; }
+html[data-sala="filmoteca"] :is(.cp-desc-aldia, .cp-pt-aldia) { background: none; }
+html[data-sala="filmoteca"] .cp-desc-aldia-texto { left: 0; }
+html[data-sala="filmoteca"] .cp-tile.aviso { border-top-width: 3px; }
+html[data-sala="filmoteca"] .cp-tile h3 { font: 400 19px var(--serifa); }
+html[data-sala="filmoteca"] :is(.cp-hero-titulo, .cp-act strong, .cp-top-fila > strong, .cp-parati strong) { font-weight: 600; }
+html[data-sala="filmoteca"] :is(.cp-poster, .portada-tier) { border-radius: 0 !important; box-shadow: none; }
+html[data-sala="filmoteca"] .cp-poster-titulo { color: #FFF1D6; }
+html[data-sala="filmoteca"] .cp-act-pila .cp-poster { box-shadow: -2px 0 0 #FAFAF7; }
+/* Botones: enlaces subrayados (el principal, con el acento) */
+html[data-sala="filmoteca"] :is(.cp-boton-acento, .cp-ficha-valorar, .cp-lateral-valorar, .cp-desc-aldia-texto > b, .cp-colocar > b) { border-radius: 0; background: none; color: var(--cp-crema) !important; border: 0; border-bottom: 3px solid var(--acento-base); font: 600 15px var(--fuente-texto); padding-left: 2px; padding-right: 2px; justify-content: center; }
+html[data-sala="filmoteca"] :is(.cp-boton-linea, .cp-ver-mas, .se-boton, .rec-boton) { border-radius: 0 !important; background: none; border: 0; text-decoration: underline; color: var(--cp-crema); }
+html[data-sala="filmoteca"] :is(.se-boton.acento, .rec-boton.si) { border-bottom: 3px solid var(--acento-base) !important; text-decoration: none; font-weight: 700; }
+html[data-sala="filmoteca"] .cp-chip, html[data-sala="filmoteca"] .cp-sw a { border: 0; border-radius: 0; background: none; padding: 0 4px; margin-right: 8px; font-weight: 500; color: var(--cp-texto-2); }
+html[data-sala="filmoteca"] .cp-chip.activo, html[data-sala="filmoteca"] .cp-sw a.activa { background: none; color: #111111; border-bottom: 2px solid #111111; }
+html[data-sala="filmoteca"] :is(.cp-segmentado, .cp-segmentado button, .cp-buscador, .cp-cuadrado, .cp-campana.cuadrada, .cp-volver) { border-radius: 0; }
+html[data-sala="filmoteca"] .cp-segmentado button.activo { background: #111111; color: #FFFFFF; }
+html[data-sala="filmoteca"] .cp-marquesina { background: none; box-shadow: none; padding: 0; border-radius: 0; }
+html[data-sala="filmoteca"] .cp-marquesina b { color: #111111; text-shadow: none; font: 600 30px/1 var(--serifa); letter-spacing: -.02em; }
+html[data-sala="filmoteca"] .cp-barra { border-top: 1px solid #111111; }
+html[data-sala="filmoteca"] .cp-barra-mas { border-radius: 50%; box-shadow: 0 0 0 3px #FAFAF7; }
+html[data-sala="filmoteca"] :is(.cp-barra-tab.activa, .cp-lateral-tab.activa, .cp-sala-afin > b, .cp-afin-cab b) { color: var(--nota); }
+html[data-sala="filmoteca"] .cp-gente-v2 a.nuevo .avatar { box-shadow: 0 0 0 2px #FAFAF7, 0 0 0 4px var(--acento-base); }
+html[data-sala="filmoteca"] .cp-poster img, html[data-sala="filmoteca"] .avatar { filter: none; }
+/* Reseña: cita destacada */
+html[data-sala="filmoteca"] .cp-hero, html[data-sala="filmoteca"] .cp-entrada { border-top: 2px solid #111111; border-bottom: 1px solid #111111; border-radius: 0; background: none; padding: 14px 0; color: #111111; }
+html[data-sala="filmoteca"] .cp-hero-cuerpo { flex-direction: row-reverse; align-items: flex-start; gap: 16px; }
+html[data-sala="filmoteca"] .cp-hero-resena { order: 1; font: italic 400 18px/1.3 var(--serifa); -webkit-line-clamp: 5; }
+html[data-sala="filmoteca"] .cp-hero-quien { order: 2; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+html[data-sala="filmoteca"] .cp-hero-quien .avatar { display: none; }
+html[data-sala="filmoteca"] .cp-hero-titulo { order: 3; font: italic 400 14px var(--serifa); }
+html[data-sala="filmoteca"] .cp-hero-titulo::before { content: 'Sobre '; font-style: normal; }
+html[data-sala="filmoteca"] .cp-hero-texto:not(:has(.cp-hero-resena)) .cp-hero-titulo { order: 1; font-size: 22px; }
+html[data-sala="filmoteca"] .cp-hero-texto:not(:has(.cp-hero-resena)) .cp-hero-titulo::before { content: none; }
+html[data-sala="filmoteca"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz:not(.sin-nota)) { width: auto; flex-direction: row; align-items: flex-start; gap: 2px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: #111111; }
+html[data-sala="filmoteca"] :is(.cp-hero-nota, .cp-matriz) b { font: 400 44px/.9 var(--serifa); color: #111111; }
+html[data-sala="filmoteca"] .cp-sala-nota b { font: 400 34px/.9 var(--serifa); }
+html[data-sala="filmoteca"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) .letra { background: none; color: var(--nota); padding: 0; font: 700 14px var(--fuente-texto); }
+html[data-sala="filmoteca"] .cp-entrada { flex-direction: row-reverse; gap: 14px; align-items: flex-start; }
+html[data-sala="filmoteca"] .cp-entrada-cuerpo { padding: 0 !important; }
+html[data-sala="filmoteca"] .cp-entrada-resena { order: -1; font: italic 400 17px/1.35 var(--serifa) !important; }
+html[data-sala="filmoteca"] .cp-matriz.sin-nota { background: none; border: 0; color: #111111; width: 60px; }
+/* Sala: cabecera de revista */
+html[data-sala="filmoteca"] .cp-perfil-telon { display: none; }
+html[data-sala="filmoteca"] .cp-sala-cab { margin-top: 12px; }
+html[data-sala="filmoteca"] .cp-revista { display: flex; justify-content: space-between; gap: 10px; padding-bottom: 4px; border-bottom: 1px solid #111111; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+html[data-sala="filmoteca"] .cp-sala-quien { padding-bottom: 8px; border-bottom: 2px solid #111111; }
+html[data-sala="filmoteca"] .cp-sala-quien h1 { font-size: clamp(40px, 14vw, 58px); letter-spacing: -.02em; }
+html[data-sala="filmoteca"] .cp-sala-quien > .avatar { --tam: 44px !important; order: 3; box-shadow: none; margin: 0; }
+html[data-sala="filmoteca"] .cp-sala-cab > .cp-sala-datos, html[data-sala="filmoteca"] .cp-sala-viendo { font-family: var(--serifa); font-style: italic; }
+html[data-sala="filmoteca"] .cp-sala .cp-ficha-barra .cp-volver, html[data-sala="filmoteca"] .cp-ficha-barra .cp-cuadrado, html[data-sala="filmoteca"] .cp-ficha-atras { background: none; color: #111111; }
+/* Ficha */
+html[data-sala="filmoteca"] .cp-ficha-fondo { display: none; }
+html[data-sala="filmoteca"] .cp-ficha-cab { margin-top: 12px; align-items: flex-start; }
+html[data-sala="filmoteca"] .cp-ficha-datos::before { content: 'Crítica del grupo'; font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--nota); }
+html[data-sala="filmoteca"] .cp-ficha-datos h1 { font-size: 32px; }
+html[data-sala="filmoteca"] .cp-ficha-datos .cp-chip-tipo { order: 5; background: none; color: var(--cp-texto-2); padding: 0; }
+html[data-sala="filmoteca"] .cp-ficha-meta { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+html[data-sala="filmoteca"] .cp-ficha-nota-num b { font: 400 48px/.9 var(--serifa); }
+html[data-sala="filmoteca"] .cp-ficha-nota-num .letra { background: none; color: var(--nota); align-self: flex-start; padding: 0; }
+html[data-sala="filmoteca"] .cp-ficha-estado { border: 0; border-radius: 0; text-decoration: underline; font-weight: 500; }
+html[data-sala="filmoteca"] .cp-ficha-estado.activo { background: none; color: #111111; font-weight: 700; border-bottom: 3px solid var(--acento-base); text-decoration: none; }
+html[data-sala="filmoteca"] .cp-ficha-estado svg { display: none; }
+html[data-sala="filmoteca"] .cp-ficha-fav-btn { border: 0; }
+html[data-sala="filmoteca"] .cp-ficha-sinopsis { font: 400 17px/1.6 var(--serifa); color: #111111; }
+html[data-sala="filmoteca"] .cp-ficha-generos span { border-radius: 0; background: none; padding: 0; font-style: italic; }
+/* Lo que va sobre una imagen u oscuro sigue en claro */
+html[data-sala="filmoteca"] .cp.es-aldia { --cp-crema: #F6EBDD; --cp-texto-2: #CFC4B6; --cp-tono: #FFECD2; --cp-bombilla: #FFD27A; color: #F6EBDD; background: #0E0807; }
+html[data-sala="filmoteca"] .cp-aldia-cuenta, html[data-sala="filmoteca"] .cp-aldia-que { color: #F6EBDD; }
+html[data-sala="filmoteca"] .cp-desc-grupo, html[data-sala="filmoteca"] .cp-marca { color: #FFFFFF; background: rgba(17, 17, 17, .75); }
+html[data-sala="filmoteca"] .cp-desc-grupo b { background: none; color: #FFFFFF; }
+html[data-sala="filmoteca"] .cp-marca.activa { background: var(--acento-base); color: var(--sobre-acento); }
+html[data-sala="filmoteca"] .se-hero .se-atras { background: rgba(12, 10, 12, .55); color: #FFFFFF; }
+html[data-sala="filmoteca"] .cp-bib-fav path { fill: #FFD27A !important; }
+
+/* -----------------------------------------------------------------------------
+   06 · Festival y alfombra roja: laureles, acreditaciones y oro sobre negro
+   ----------------------------------------------------------------------------- */
+html[data-sala="festival"] {
+  --cp-terciopelo: #8B0000; --cp-dorado: #D4AF37; --cp-bombilla: #D4AF37; --cp-papel: #F5EBD3; --cp-papel-2: #E3D3A8;
+  --cp-crema: #F5EBD3; --cp-tinta: #111111; --cp-tinta-2: #5E5238; --cp-texto-2: #CFC4A8; --cp-tono: #F5EBD3;
+  --serifa: "Newsreader", Georgia, "Times New Roman", serif;
+  --laurel: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 92 80'><g fill='%23D4AF37'><ellipse cx='18' cy='14' rx='4' ry='9' transform='rotate(35 18 14)'/><ellipse cx='10' cy='30' rx='4' ry='9' transform='rotate(12 10 30)'/><ellipse cx='11' cy='48' rx='4' ry='9' transform='rotate(-14 11 48)'/><ellipse cx='20' cy='64' rx='4' ry='9' transform='rotate(-38 20 64)'/><ellipse cx='74' cy='14' rx='4' ry='9' transform='rotate(-35 74 14)'/><ellipse cx='82' cy='30' rx='4' ry='9' transform='rotate(-12 82 30)'/><ellipse cx='81' cy='48' rx='4' ry='9' transform='rotate(14 81 48)'/><ellipse cx='72' cy='64' rx='4' ry='9' transform='rotate(38 72 64)'/></g></svg>");
+}
+html[data-sala="festival"] body { --fuente-titulos: "Newsreader", Georgia, "Times New Roman", serif; }
+html[data-sala="festival"] .cp { background: linear-gradient(#3A0606, #0D0D0D 260px); }
+html[data-sala="festival"] .cp-seccion-titulo { justify-content: center; }
+html[data-sala="festival"] .cp-seccion-titulo h2 { font: 700 12px var(--fuente-texto); letter-spacing: .2em; color: var(--cp-dorado); }
+html[data-sala="festival"] .cp-seccion-titulo > .cp-punto, html[data-sala="festival"] .cp-seccion-titulo > svg { display: none; }
+html[data-sala="festival"] .cp-seccion-titulo::before { content: ''; flex: 0 0 18px; height: 1px; background: var(--cp-dorado); }
+html[data-sala="festival"] .cp-linea { background: var(--cp-dorado); opacity: .6; }
+html[data-sala="festival"] :is(.cp-cab-v2 h1, .cp-sala h1, .cp-ficha-datos h1, .cp-hero-titulo) { font-weight: 400; }
+html[data-sala="festival"] .cp-cab-v2 h1 { font-size: 28px; }
+html[data-sala="festival"] :is(.cp-tile, .cp-tarjeta, .cp-colocar, .cp-desc-aldia, .cp-saga-v2, .cp-toca, .cp-afin-boton, .cp-afin-detalle, .rec-carta, .cp-sala-afin, .se-props, .se-solo, .cp-ficha-grupo, .se-vs) { border-radius: 2px; background: #141210; box-shadow: none; border: 1px solid rgba(212, 175, 55, .45); }
+html[data-sala="festival"] :is(.cp-tile.aviso, .cp-desc-aldia, .cp-colocar, .rec-carta, .cp-afin-detalle, .cp-sala-afin) { border-color: var(--cp-dorado); outline: 1px solid rgba(212, 175, 55, .4); outline-offset: 3px; }
+html[data-sala="festival"] .cp-tile h3 { font: 400 18px var(--serifa); }
+html[data-sala="festival"] :is(.cp-poster, .portada-tier) { border-radius: 0 !important; box-shadow: 0 0 0 1px var(--cp-dorado); }
+html[data-sala="festival"] :is(.cp-boton-acento, .cp-ficha-valorar, .cp-lateral-valorar, .cp-desc-aldia-texto > b, .cp-colocar > b, .se-boton.acento, .rec-boton.si) { border-radius: 0; text-transform: uppercase; letter-spacing: .1em; font-size: 13px; }
+html[data-sala="festival"] :is(.cp-boton-linea, .cp-ficha-estado, .cp-ficha-fav-btn, .cp-ver-mas, .se-boton:not(.acento), .rec-boton:not(.si)) { border-radius: 0; background: none; border: 1px solid var(--cp-dorado); color: var(--cp-dorado); text-transform: uppercase; letter-spacing: .06em; font-size: 12px; }
+html[data-sala="festival"] .cp-ficha-estado.activo { background: var(--cp-dorado); color: #111111; }
+html[data-sala="festival"] .cp-chip { border-radius: 0; border-color: rgba(212, 175, 55, .5); color: var(--cp-dorado); }
+html[data-sala="festival"] .cp-chip.activo { background: var(--cp-dorado); color: #111111; }
+html[data-sala="festival"] .cp-sw a, html[data-sala="festival"] :is(.cp-segmentado, .cp-segmentado button, .cp-buscador, .cp-cuadrado, .cp-campana.cuadrada, .cp-volver) { border-radius: 0; }
+html[data-sala="festival"] .cp-sw a.activa, html[data-sala="festival"] .cp-segmentado button.activo { background: var(--cp-dorado); color: #111111; }
+html[data-sala="festival"] .cp-marquesina { border-radius: 0; background: #8B0000; box-shadow: inset 0 0 0 1px #D4AF37, 0 0 0 3px #0D0D0D, 0 0 0 4px rgba(212, 175, 55, .5); }
+html[data-sala="festival"] .cp-marquesina b { color: #D4AF37; text-shadow: none; font-weight: 600; letter-spacing: .12em; }
+html[data-sala="festival"] .cp-barra { border-top: 1px solid var(--cp-dorado); background: #0D0D0D; }
+html[data-sala="festival"] .cp-barra-mas { border-radius: 50%; box-shadow: 0 0 0 3px #0D0D0D, 0 0 0 4px var(--cp-dorado); }
+/* Reseña: selección del grupo, con la nota entre laureles */
+html[data-sala="festival"] .cp-hero, html[data-sala="festival"] .cp-entrada { margin: 4px; padding: 14px; border: 1px solid var(--cp-dorado); outline: 1px solid rgba(212, 175, 55, .4); outline-offset: 3px; border-radius: 0; background: #0D0D0D; color: var(--cp-crema); }
+html[data-sala="festival"] .cp-hero-cuerpo { flex-direction: row-reverse; align-items: center; }
+html[data-sala="festival"] .cp-hero-texto::before { content: 'Selección del grupo'; font: 700 10px var(--fuente-texto); letter-spacing: .18em; text-transform: uppercase; color: var(--cp-dorado); }
+html[data-sala="festival"] .cp-hero-quien { order: 3; }
+html[data-sala="festival"] .cp-hero-resena { color: #CFC4A8; }
+html[data-sala="festival"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz:not(.sin-nota)) { width: 92px; height: 80px; box-sizing: border-box; justify-content: center; gap: 2px; padding: 0; border: 0; border-radius: 0; background: var(--laurel) center / contain no-repeat; box-shadow: none; align-self: center; }
+html[data-sala="festival"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) b { font: 400 22px/1 var(--serifa); color: var(--cp-crema); }
+html[data-sala="festival"] :is(.cp-hero-nota, .cp-sala-nota, .cp-matriz) .letra { font: 700 10px var(--fuente-texto); padding: 2px 6px; border-radius: 0; }
+html[data-sala="festival"] .cp-sala-nota small { display: none !important; }
+html[data-sala="festival"] .cp-entrada { flex-direction: row-reverse; align-items: center; }
+html[data-sala="festival"] .cp-entrada, html[data-sala="festival"] .cp-entrada strong { color: var(--cp-crema) !important; }
+html[data-sala="festival"] .cp-entrada small, html[data-sala="festival"] .cp-entrada-quien { color: var(--cp-texto-2) !important; }
+html[data-sala="festival"] .cp-matriz.sin-nota { background: none; border: 0; }
+/* Sala: acreditación colgada */
+html[data-sala="festival"] .cp-perfil-telon:not(.arte) { background: linear-gradient(90deg, #8B0000, #C0392B, #8B0000) 50% 0 / 18px 100% no-repeat, radial-gradient(90% 100% at 50% 0, #4A0808, #0D0D0D); height: 120px; }
+html[data-sala="festival"] .cp-perfil-telon:not(.arte)::after { display: none; }
+html[data-sala="festival"] .cp-sala-cab { margin-top: 46px; }
+html[data-sala="festival"] .cp-sala-quien { position: relative; align-items: center; padding: 44px 14px 40px; border-radius: 12px; background: linear-gradient(#8B0000, #8B0000) 0 0 / 100% 30px no-repeat, #F5EBD3; color: #111111; overflow: hidden; box-shadow: 0 10px 24px rgba(0, 0, 0, .5); }
+html[data-sala="festival"] .cp-sala-quien::before { content: 'ACREDITACIÓN · JURADO'; position: absolute; left: 0; right: 0; top: 0; text-align: center; font: 700 10px/30px var(--fuente-texto); letter-spacing: .2em; color: #D4AF37; }
+html[data-sala="festival"] .cp-sala-quien::after { content: ''; position: absolute; left: 14px; right: 14px; bottom: 10px; height: 20px; background: repeating-linear-gradient(90deg, #111111 0 2px, transparent 2px 4px, #111111 4px 5px, transparent 5px 8px); }
+html[data-sala="festival"] .cp-sala-quien > .avatar, html[data-sala="festival"] .cp-sala-quien > .avatar .avatar-foto { border-radius: 0; }
+html[data-sala="festival"] .cp-sala-quien > .avatar { --tam: 68px !important; box-shadow: none; margin: 0; }
+html[data-sala="festival"] .cp-sala-quien h1 { font-size: 28px; }
+html[data-sala="festival"] .cp-sala-quien > div > small { color: #5E5238; }
+html[data-sala="festival"] .cp-sala-quien .cp-sala-nota b { color: #111111; }
+html[data-sala="festival"] .cp-sala-quien :is(.cp-sala-datos small, .cp-sala-datos em) { color: #5E5238; }
+/* Ficha: distintivo de premio */
+html[data-sala="festival"] .cp-poster-ficha::after { content: 'Selección del grupo'; position: absolute; left: 6px; top: 6px; right: 6px; z-index: 3; padding: 3px 6px; background: rgba(13, 13, 13, .85); border: 1px solid var(--cp-dorado); font: 700 9px/1.2 var(--fuente-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--cp-dorado); }
+html[data-sala="festival"] .cp-ficha-datos h1 { font-size: 30px; }
+html[data-sala="festival"] .cp-ficha-meta { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; }
+html[data-sala="festival"] .cp-ficha-nota-num b { font: 400 44px/1 var(--serifa); color: var(--cp-dorado); }
+
+/* Escritorio: las piezas de sala no ocupan todo el ancho */
+@media (min-width: 1024px) {
+  html[data-sala]:is([data-sala="videoclub"], [data-sala="noir"], [data-sala="festival"]) .cp-sala-quien .cp-boton-acento { margin-left: auto; }
+  html[data-sala="autocine"] .cp-sala-quien > div { flex: 0 1 460px; }
+  html[data-sala="autocine"] .cp-sala-quien .cp-boton-acento { margin-left: auto; }
+  html[data-sala="autocine"] .cp-ficha-fondo { left: 64px; right: auto; width: min(760px, calc(100% - 128px)); height: 320px; }
+  html[data-sala="autocine"] .cp-ficha-cuerpo { padding-top: 320px; }
+  html[data-sala="autocine"] .cp-poster-ficha { width: 220px; }
+  html[data-sala="filmoteca"] .cp-ficha-cuerpo { padding-top: 40px; }
+  html[data-sala]:not([data-sala="clasica"]) .cp-hero-titulo { font-size: 24px; }
+}
+
+/* Títulos en mayúsculas: más pequeños para que no se partan */
+html[data-sala="videoclub"] .cp-cab-v2 h1, html[data-sala="noir"] .cp-cab-v2 h1 { font-size: clamp(18px, 5.6vw, 26px); overflow-wrap: normal; }
+html[data-sala="videoclub"] .cp-desc-aldia strong { font-size: 17px; line-height: 1.15; }
+html[data-sala="autocine"] .cp-sala-quien h1 { font-size: clamp(17px, 5vw, 26px); letter-spacing: .04em; overflow-wrap: normal; }
+html[data-sala="autocine"] .cp-sala-quien > div { padding-right: 34px; }
+@media (max-width: 1023px) {
+  html[data-sala="autocine"] .cp-cab-v2 h1, html[data-sala="filmoteca"] .cp-cab-v2 h1, html[data-sala="festival"] .cp-cab-v2 h1 { font-size: clamp(18px, 5.6vw, 24px); }
+  html[data-sala]:not([data-sala="clasica"]) .cp-cab-v2:not(.raiz) h1 { font-size: 17px; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+html[data-sala="noir"] .cp-hero-quien { flex-wrap: wrap; }
+html[data-sala="noir"] .cp-hero-quien small { white-space: nowrap; }

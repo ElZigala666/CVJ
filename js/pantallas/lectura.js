@@ -13,13 +13,28 @@ import { esc, portada, avatar, avatarPerfil, nombrePerfil, esperaDatos } from '.
 import { abrirHoja } from '../hoja.js';
 import * as social from '../social.js';
 import { volver } from '../navegacion.js';
-import { markdown, textoLectura, logoColumna, minutosLectura, nombreColumna, esLegado, filaEntrada } from '../columnas-ui.js';
+import { markdown, textoLectura, logoColumna, minutosLectura, nombreColumna, esLegado, filaEntrada, destaparLinea } from '../columnas-ui.js';
 import { aviso } from '../ui.js';
+import { htmlBanda } from '../banda-sonora.js';
 
 // ---- Tamaño de letra (se recuerda) y posición de lectura (por entrada) --------------
 const TAMANOS = ['peq', 'normal', 'grande'];
 export const tamLetra = () => { try { const t = localStorage.getItem('cvj.lectura.letra'); return TAMANOS.includes(t) ? t : 'normal'; } catch { return 'normal'; } };
 const guardarTam = (t) => { try { localStorage.setItem('cvj.lectura.letra', t); } catch { /* nada */ } };
+// Lectura fácil (dislexia): Atkinson Hyperlegible (se pide a Google Fonts solo al activarla), más
+// espacio entre letras, palabras y líneas, y alineado a la izquierda. Se recuerda.
+export const modoDislexia = () => { try { return localStorage.getItem('cvj.lectura.dislexia') === '1'; } catch { return false; } };
+const guardarDislexia = (si) => { try { localStorage.setItem('cvj.lectura.dislexia', si ? '1' : '0'); } catch { /* nada */ } };
+export function cargarFuenteDislexia() {
+  if (document.getElementById('fuente-dislexia')) return;
+  const l = document.createElement('link');
+  l.id = 'fuente-dislexia';
+  l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400;1,700&display=swap';
+  document.head.appendChild(l);
+}
+/** Clases de la lectura (tamaño y lectura fácil): las mismas en la vista previa del editor. */
+export const clasesLectura = () => { const d = modoDislexia(); if (d) cargarFuenteDislexia(); return `tam-${tamLetra()}${d ? ' dislexia' : ''}`; };
 const CLAVE_POS = 'cvj.lectura.pos';
 const leerPosiciones = () => { try { return JSON.parse(localStorage.getItem(CLAVE_POS) || '{}') || {}; } catch { return {}; } };
 /** Por dónde va alguien en una entrada (0-1), o null. */
@@ -52,7 +67,8 @@ export function cabeceraEntrada(e) {
         <strong>${esc(autor?.nombre ?? '')}</strong>
         <span>${e.publicada_en || e.estado === 'publicada' ? `${esc(FECHA.format(new Date(e.publicada_en ?? e.actualizado_en)))} · ` : ''}${esc(textoLectura(e.palabras))}</span>
       </div>
-    </div>`;
+    </div>
+    ${htmlBanda(e.banda_sonora)}`;
 }
 
 /**
@@ -60,6 +76,12 @@ export function cabeceraEntrada(e) {
  * del índice. Devuelve true si era suyo.
  */
 export function clicContenido(ev, cont, { spoilers }) {
+  const sl = ev.target.closest('[data-spoiler-linea]');
+  if (sl && cont?.contains(sl) && !sl.classList.contains('visto')) {
+    sl.classList.add('visto');
+    destaparLinea(sl.dataset.spoilerLinea);
+    return true;
+  }
   const sp = ev.target.closest('[data-spoiler-ver]');
   if (sp && cont?.contains(sp)) {
     const n = Number(sp.dataset.spoilerVer);
@@ -156,6 +178,8 @@ export function render(el, { params }) {
     const puedoReplicar = !mia && miCol && !esLegado(miCol) && e.estado === 'publicada';
     const replicas = datos.replicasDe(e.id);
     document.title = `CVJ · ${e.titulo || nombreColumna(col)}`;
+    // La banda sonora sobrevive al repintado (si suena el reproductor, no se corta).
+    const bandaAntes = el.querySelector('.banda');
     el.innerHTML = `
       <div class="lectura-progreso" aria-hidden="true"><span data-ref="progreso"></span></div>
       <section class="lectura" style="${col.color ? `--col:${esc(col.color)}` : ''}">
@@ -163,11 +187,11 @@ export function render(el, { params }) {
           <button type="button" class="boton-cuadrado" data-accion="atras" aria-label="Volver">${icono('atras', { tam: 20, color: 'var(--texto)' })}</button>
           <a class="lectura-cabecera-col" href="#columna/${esc(col.id)}">${logoColumna(col, 32)}<span>${esc(nombreColumna(col))}</span></a>
           <span class="lectura-barra-der">
-            <button type="button" class="boton-cuadrado lectura-letra" data-accion="letra" aria-label="Tamaño de letra: ${tam === 'peq' ? 'pequeña' : tam === 'grande' ? 'grande' : 'normal'}"><span class="aa-${tam}">Aa</span></button>
+            <button type="button" class="boton-cuadrado lectura-letra${modoDislexia() ? ' activo' : ''}" data-accion="letra" aria-label="Texto: tamaño y lectura fácil"><span class="aa-${tam}">Aa</span></button>
             ${mia ? `<a class="boton-secundario boton-pequeno" href="#escribir/${esc(e.id)}">Editar</a>` : ''}
           </span>
         </header>
-        <article class="lectura-articulo tam-${tam}">
+        <article class="lectura-articulo ${clasesLectura()}">
           ${e.estado !== 'publicada' ? '<p class="lectura-borrador">Borrador: solo lo ves tú</p>' : ''}
           ${cabeceraEntrada(e)}
           <div class="lectura-cuerpo" data-ref="cuerpo">${cuerpo != null ? markdown(cuerpo, { autorId: e.usuario_id, entradaId: e.id, yoId: yo?.id, spoilers, cambiarVoto }) : fallo
@@ -194,6 +218,8 @@ export function render(el, { params }) {
             ${puedoReplicar ? `<a class="boton-secundario neutro con-icono lectura-replicar" href="#escribir/nueva/replica/${esc(e.id)}">${logoColumna(miCol, 22)}<span>Escribir una réplica</span></a>` : ''}` : ''}
         </article>
       </section>`;
+    const bandaNueva = el.querySelector('.banda');
+    if (bandaAntes && bandaNueva && bandaAntes.querySelector('[data-banda-src]')?.dataset.bandaSrc === bandaNueva.querySelector('[data-banda-src]')?.dataset.bandaSrc) bandaNueva.replaceWith(bandaAntes);
     progreso();
     ofrecerSeguir();
   };
@@ -289,14 +315,42 @@ export function render(el, { params }) {
     }
     if (e.target.closest('[data-votar-cambiar]')) { cambiarVoto = true; pintar(); return; }
     if (e.target.closest('[data-accion="letra"]')) {
-      // Mantener el sitio: lo que se leía sigue a la vista al cambiar de tamaño.
-      const art = el.querySelector('.lectura-articulo');
-      const f = art ? -art.getBoundingClientRect().top / total() : 0;
-      tam = TAMANOS[(TAMANOS.indexOf(tam) + 1) % TAMANOS.length];
-      guardarTam(tam);
-      pintar();
-      const art2 = el.querySelector('.lectura-articulo');
-      if (art2 && f > 0) window.scrollTo(0, art2.getBoundingClientRect().top + window.scrollY + f * total());
+      // Hoja "Texto": tamaño (3) y lectura fácil. Se aplica al momento, manteniendo el sitio.
+      const aplicar = (cambio) => {
+        const art = el.querySelector('.lectura-articulo');
+        const f = art ? -art.getBoundingClientRect().top / total() : 0;
+        cambio();
+        pintar();
+        const art2 = el.querySelector('.lectura-articulo');
+        if (art2 && f > 0) window.scrollTo(0, art2.getBoundingClientRect().top + window.scrollY + f * total());
+      };
+      const opciones = () => `
+        <div class="texto-opciones">
+          <span class="texto-etq">Tamaño</span>
+          <div class="segmentado" role="radiogroup" aria-label="Tamaño de letra">${TAMANOS.map((t) => `<button type="button" role="radio" class="${tam === t ? 'activo' : ''}" aria-checked="${tam === t}" data-tam="${t}"><span class="aa-${t}">Aa</span></button>`).join('')}</div>
+          <label class="interruptor texto-dislexia">
+            <input type="checkbox" data-dislexia${modoDislexia() ? ' checked' : ''}>
+            <span class="interruptor-texto"><strong>Lectura fácil</strong><small>Para dislexia: letra Atkinson Hyperlegible, más espacio entre letras, palabras y líneas, y alineado a la izquierda.</small></span>
+          </label>
+        </div>`;
+      abrirHoja({
+        titulo: 'Texto',
+        html: '<div data-ref="texto"></div>',
+        alMontar(c) {
+          const caja = c.querySelector('[data-ref="texto"]');
+          caja.innerHTML = opciones();
+          caja.addEventListener('click', (ev) => {
+            const b = ev.target.closest('[data-tam]');
+            if (!b) return;
+            aplicar(() => { tam = b.dataset.tam; guardarTam(tam); });
+            caja.innerHTML = opciones();
+          });
+          caja.addEventListener('change', (ev) => {
+            if (!ev.target.matches('[data-dislexia]')) return;
+            aplicar(() => guardarDislexia(ev.target.checked));
+          });
+        },
+      });
       return;
     }
     if (e.target.closest('[data-accion="leidos"]')) {

@@ -19,7 +19,8 @@ import { esc, portada, aviso, avatar, esperaDatos, pintarHtml } from '../ui.js';
 import { volver, corregirRuta, reemplazarRuta } from '../navegacion.js';
 import { markdown, palabras, textoLectura, imagenRedimensionada, logoColumna, limpiarTexto, MAX_LINEAS_EN_BLANCO, nombreColumna } from '../columnas-ui.js';
 import * as ins from '../columnas-insertar.js';
-import { tamLetra, cabeceraEntrada, clicContenido } from './lectura.js';
+import { abrirEditarBanda } from '../banda-sonora.js';
+import { clasesLectura, cabeceraEntrada, clicContenido } from './lectura.js';
 
 const MAX = 100000;
 const CADA_BD_MS = 4000;
@@ -104,6 +105,7 @@ function editor(el, { params }) {
   const s = {
     titulo: previa?.titulo ?? '', subtitulo: previa?.subtitulo ?? '', cuerpo: '',
     portada: previa?.portada ?? (soloLocal ? loc.portada : null) ?? null,
+    banda: previa?.banda_sonora ?? (soloLocal ? loc.banda : null) ?? null,
     estado: previa?.estado ?? 'borrador', vista: false, guardado: 'nuevo', cargando: !!previa, fallo: false,
   };
   const spoilersPrevia = new Set();
@@ -136,10 +138,11 @@ function editor(el, { params }) {
       <div class="editor-tema">${temaHtml()}</div>
       ${replicaDe ? `<div class="editor-tema editor-replica">${icono('comentario', { tam: 18, color: 'var(--acento)', trazo: 'var(--fondo)' })}<span>${textoReplica(replicaDe)}</span></div>` : ''}
       <div class="editor-portada" data-ref="portada"></div>
+      <div class="editor-banda" data-ref="banda"></div>
       <div data-ref="escribir">
         <textarea class="editor-titulo" data-ref="titulo" rows="1" maxlength="200" placeholder="Título" enterkeyhint="next"></textarea>
         <textarea class="editor-subtitulo" data-ref="subtitulo" rows="1" maxlength="300" placeholder="Subtítulo (opcional)" enterkeyhint="next"></textarea>
-        <textarea class="editor-cuerpo" data-ref="cuerpo" maxlength="${MAX}" autocapitalize="sentences" spellcheck="true" placeholder="Escribe aquí. Sin prisa: se guarda solo.&#10;&#10;**negrita**, *cursiva*, ## intertítulo, > cita, - lista"></textarea>
+        <textarea class="editor-cuerpo" data-ref="cuerpo" maxlength="${MAX}" autocapitalize="sentences" spellcheck="true" placeholder="Escribe aquí. Sin prisa: se guarda solo.&#10;&#10;**negrita**, *cursiva*, ||spoiler||, ## intertítulo, > cita, - lista"></textarea>
       </div>
       <div class="editor-previa" data-ref="vista-previa" style="${col.color ? `--col:${esc(col.color)}` : ''}" hidden></div>
       <div data-ref="oferta"></div>
@@ -163,6 +166,12 @@ function editor(el, { params }) {
         <button type="button" data-f="numerada" aria-label="Lista numerada">1.</button>
         <label aria-label="Imagen">${icono('imagen', { tam: 20, trazo: 'var(--superficie)' })}<input type="file" accept="image/*" data-ref="imagen" hidden></label>
         <div class="editor-sug" data-ref="sug" role="listbox" aria-label="Sugerencias" hidden></div>
+      </div>
+      <div class="editor-flotante" data-ref="flotante" role="toolbar" aria-label="Formato de la selección" hidden>
+        <button type="button" data-f="negrita" aria-label="Negrita"><b>B</b></button>
+        <button type="button" data-f="cursiva" aria-label="Cursiva"><i>I</i></button>
+        <button type="button" data-f="spoiler" aria-label="Spoiler">${icono('ocultar', { tam: 18, color: 'currentColor' })}<span>Spoiler</span></button>
+        <button type="button" data-f="cita" aria-label="Cita">“ ”</button>
       </div>
     </section>`;
   const $ = (r) => el.querySelector(`[data-ref="${r}"]`);
@@ -207,7 +216,7 @@ function editor(el, { params }) {
   const guardarYa = () => {
     clearTimeout(relojLocal);
     if (cambios !== enLocal && !terminado) {
-      guardarLocal(id, { titulo: s.titulo, subtitulo: s.subtitulo, cuerpo: s.cuerpo, portada: s.portada, replica_de: replicaDe, ts: Date.now(), tema, usuario_id: yo.id });
+      guardarLocal(id, { titulo: s.titulo, subtitulo: s.subtitulo, cuerpo: s.cuerpo, portada: s.portada, banda: s.banda, replica_de: replicaDe, ts: Date.now(), tema, usuario_id: yo.id });
       enLocal = cambios;
     }
     pintarEstado();
@@ -218,7 +227,7 @@ function editor(el, { params }) {
     const version = cambios;
     s.guardado = 'guardando'; pintarEstado();
     guardandoP = datos.guardarEntrada({
-      id, columna_id: col.id, usuario_id: yo.id, ...tema, replica_de: replicaDe, portada: s.portada,
+      id, columna_id: col.id, usuario_id: yo.id, ...tema, replica_de: replicaDe, portada: s.portada, banda_sonora: s.banda,
       titulo: limpiarTexto(s.titulo, { unaLinea: true }), subtitulo: limpiarTexto(s.subtitulo, { unaLinea: true }),
       cuerpo: limpiarTexto(s.cuerpo), palabras: palabras(s.cuerpo),
       estado: estadoNuevo ?? s.estado,
@@ -308,7 +317,62 @@ function editor(el, { params }) {
     altoAntes = alto;
     if (encoge) { verCursor(); clearTimeout(relojVer); relojVer = setTimeout(verCursor, 350); }
   };
-  const alSeleccionar = () => { if (campos.includes(document.activeElement)) verCursor(); };
+  // ---- Barra flotante al seleccionar texto del cuerpo (Negrita, Cursiva, Spoiler, Cita) ----
+  // Nuestra, sin depender del menú del sistema. Con ratón, encima de la selección; en táctil,
+  // debajo (encima sale el menú del sistema).
+  const flotante = $('flotante');
+  const tactil = window.matchMedia?.('(pointer: coarse)').matches;
+  const puntoEn = (t, i) => {
+    const cs = getComputedStyle(t);
+    for (const k of ESTILOS_ESPEJO) espejo.style[k] = cs[k];
+    Object.assign(espejo.style, { position: 'absolute', top: '0', left: '-9999px', visibility: 'hidden', whiteSpace: 'pre-wrap', height: 'auto', overflow: 'hidden' });
+    espejo.textContent = t.value.slice(0, i);
+    const m = document.createElement('span');
+    m.textContent = '​';
+    espejo.appendChild(m);
+    document.body.appendChild(espejo);
+    const r = t.getBoundingClientRect();
+    const p = { x: r.left + t.clientLeft + m.offsetLeft - t.scrollLeft, y: r.top + t.clientTop + m.offsetTop - t.scrollTop, alto: m.offsetHeight || parseFloat(cs.lineHeight) || 30 };
+    espejo.remove();
+    return p;
+  };
+  const colocarFlotante = () => {
+    const a = cuerpo.selectionStart;
+    const b = cuerpo.selectionEnd;
+    const ver = !s.vista && !cuerpo.readOnly && document.activeElement === cuerpo && a !== b;
+    flotante.hidden = !ver;
+    if (!ver) return;
+    const ini = puntoEn(cuerpo, a);
+    const fin = puntoEn(cuerpo, b);
+    const ancho = flotante.offsetWidth;
+    const izq = vv ? vv.offsetLeft : 0;
+    const arriba0 = vv ? vv.offsetTop : 0;
+    const altoV = vv ? vv.height : window.innerHeight;
+    let x = (ini.y === fin.y ? (ini.x + fin.x) / 2 : cuerpo.getBoundingClientRect().left + cuerpo.clientWidth / 2) - ancho / 2;
+    x = Math.max(izq + 8, Math.min(x, izq + (vv ? vv.width : window.innerWidth) - ancho - 8));
+    let y = tactil ? fin.y + fin.alto + 30 : ini.y - flotante.offsetHeight - 10;
+    if (!tactil && y < arriba0 + 64) y = fin.y + fin.alto + 10;
+    y = Math.max(arriba0 + 8, Math.min(y, arriba0 + altoV - flotante.offsetHeight - 60));
+    flotante.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+  };
+  let pedidoFlotante = 0;
+  const flotanteLuego = () => { cancelAnimationFrame(pedidoFlotante); pedidoFlotante = requestAnimationFrame(colocarFlotante); };
+  flotante.addEventListener('pointerdown', (e) => e.preventDefault()); // no perder la selección
+  flotante.addEventListener('mousedown', (e) => e.preventDefault());
+  flotante.addEventListener('click', (e) => {
+    const f = e.target.closest('[data-f]')?.dataset.f;
+    if (!f || cuerpo.readOnly) return;
+    if (document.activeElement !== cuerpo) cuerpo.focus({ preventScroll: true });
+    if (f === 'negrita') envolver('**');
+    else if (f === 'cursiva') envolver('*');
+    else if (f === 'spoiler') envolver('||');
+    else prefijo('cita');
+    flotanteLuego();
+  });
+  cuerpo.addEventListener('blur', () => { flotante.hidden = true; });
+  window.addEventListener('scroll', flotanteLuego, { passive: true });
+
+  const alSeleccionar = () => { if (campos.includes(document.activeElement)) verCursor(); flotanteLuego(); };
   vv?.addEventListener('resize', alCambiarVista);
   vv?.addEventListener('scroll', colocarBarra);
   document.addEventListener('selectionchange', alSeleccionar);
@@ -479,6 +543,7 @@ function editor(el, { params }) {
         if (/^:::encuesta\s*$/m.test(cuerpo.value)) { aviso('Ya hay una encuesta: solo se vota una por entrada'); return; }
         ins.hojaEncuesta({ alHecho: alFinal });
       } else if (tipo === 'portada') abrirPortada();
+      else if (tipo === 'banda') abrirBanda();
     });
   };
 
@@ -488,6 +553,14 @@ function editor(el, { params }) {
       ? `<button type="button" class="editor-portada-img" data-accion="portada"><img src="${esc(s.portada)}" alt=""><span>Cambiar portada</span></button>`
       : `<button type="button" class="enlace-discreto editor-portada-poner" data-accion="portada">${icono('cabecera', { tam: 18, color: 'currentColor', trazo: 'var(--fondo)' })}<span>Añadir portada</span></button>`;
   };
+  // ---- Banda sonora (js/banda-sonora.js) ---------------------------------------------
+  const pintarBanda = () => {
+    const b = s.banda;
+    $('banda').innerHTML = b
+      ? `<button type="button" class="editor-banda-hay" data-accion="banda">${icono('columnas', { tam: 18, color: 'currentColor' })}<span><strong>${esc(b.titulo || 'Banda sonora')}</strong><small>${esc([b.artista, b.texto].filter(Boolean).join(' · '))}</small></span><em>Cambiar</em></button>`
+      : `<button type="button" class="enlace-discreto editor-portada-poner" data-accion="banda">${icono('columnas', { tam: 18, color: 'currentColor' })}<span>Añadir banda sonora</span></button>`;
+  };
+  const abrirBanda = () => abrirEditarBanda({ actual: s.banda, alGuardar: (b) => { s.banda = b; pintarBanda(); alEscribir(); } });
   const abrirPortada = () => ins.hojaPortada({
     juegoId: tema.juego_id, entradaId: id, actual: s.portada,
     alElegir: (url) => { s.portada = url; pintarPortada(); alEscribir(); },
@@ -593,12 +666,12 @@ function editor(el, { params }) {
   let scrollEscribiendo = 0;
   const htmlPrevia = () => {
     const e = {
-      id, usuario_id: yo.id, ...tema, replica_de: replicaDe, portada: s.portada, estado: 'previa',
+      id, usuario_id: yo.id, ...tema, replica_de: replicaDe, portada: s.portada, banda_sonora: s.banda, estado: 'previa',
       titulo: limpiarTexto(s.titulo, { unaLinea: true }), subtitulo: limpiarTexto(s.subtitulo.trim(), { unaLinea: true }) || null,
       palabras: palabras(s.cuerpo), publicada_en: null, actualizado_en: new Date().toISOString(),
     };
     return `
-      <article class="lectura-articulo tam-${tamLetra()}">
+      <article class="lectura-articulo ${clasesLectura()}">
         <p class="lectura-borrador">Vista previa</p>
         ${cabeceraEntrada(e)}
         <div class="lectura-cuerpo">${markdown(limpiarTexto(s.cuerpo), { autorId: yo.id, previa: true, spoilers: spoilersPrevia })}</div>
@@ -635,6 +708,7 @@ function editor(el, { params }) {
     if (!b) return;
     const a = b.dataset.accion;
     if (a === 'portada') { recordar(); abrirPortada(); return; }
+    if (a === 'banda') { abrirBanda(); return; }
     if (a === 'veredicto') { abrirVeredicto(); return; }
     if (a === 'cerrar') salir();
     else if (a === 'vista') cambiarVista(!s.vista);
@@ -695,12 +769,14 @@ function editor(el, { params }) {
   const poner = () => {
     titulo.value = s.titulo; subtitulo.value = s.subtitulo; cuerpo.value = s.cuerpo;
     pintarPortada();
+    pintarBanda();
     for (const t of campos) { t.readOnly = s.cargando || s.fallo; crecer(t); }
     pintarEstado();
   };
   const usarLocal = (l) => {
     Object.assign(s, { titulo: l.titulo ?? '', subtitulo: l.subtitulo ?? '', cuerpo: l.cuerpo ?? '' });
     if ('portada' in l) s.portada = l.portada ?? null;
+    if ('banda' in l) s.banda = l.banda ?? null;
     cambios = enLocal = 1; // pendiente de llegar a la base
     s.guardado = 'escribiendo';
   };
@@ -750,6 +826,8 @@ function editor(el, { params }) {
     vv?.removeEventListener('resize', alCambiarVista);
     vv?.removeEventListener('scroll', colocarBarra);
     document.removeEventListener('selectionchange', alSeleccionar);
+    window.removeEventListener('scroll', flotanteLuego);
+    cancelAnimationFrame(pedidoFlotante);
     document.removeEventListener('visibilitychange', alOcultar);
     window.removeEventListener('pagehide', guardarYa);
     espejo.remove();

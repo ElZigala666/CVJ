@@ -21,6 +21,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import * as fandom from "./fandom.ts";
 import * as wikidata from "./wikidata.ts";
+import { datosEnlace } from "./musica.ts";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -1849,6 +1850,12 @@ Deno.serve(async (req) => {
         return json(await seFicha(cuerpo.id));
       case "personajes":
         return json(await personajesDe(cuerpo.grupo));
+      case "enlace": {
+        // Banda sonora de las columnas: datos de un enlace de Spotify o YouTube.
+        const m = await datosEnlace(String(cuerpo.url ?? ""));
+        if (!m) throw new ErrorPublico("Pega un enlace de Spotify o de YouTube");
+        return json(m);
+      }
       case "fusionar_versiones":
         return json(await fusionarVersiones());
       case "juego": {

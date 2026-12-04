@@ -53,3 +53,9 @@ export async function artesDeJuego(igdbId, signal) {
   const r = await llamar({ accion: 'artes', igdb_id: Number(igdbId) }, signal);
   return Array.isArray(r?.artes) ? r.artes : [];
 }
+
+/** Banda sonora de las columnas: datos de un enlace de Spotify o YouTube
+ * ({ tipo, clase, id, titulo, artista, portada }). Lanza un error con el motivo si no vale. */
+export async function datosEnlace(url, signal) {
+  return llamar({ accion: 'enlace', url }, signal);
+}

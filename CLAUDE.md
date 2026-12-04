@@ -154,6 +154,14 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   listas "Vas por el 40 %"), "Leída", réplicas ("Escribir una réplica" →
   `#escribir/nueva/replica/{id}`) y, para el autor, "Tus números"; `cabeceraEntrada`,
   `clicContenido` y `tamLetra` los comparte con la vista previa del editor.
+  "Aa" abre la hoja Texto: tamaño y "Lectura fácil" (dislexia: Atkinson Hyperlegible de Google Fonts, solo
+  al activarla; más espacio, a la izquierda; "cvj.lectura.dislexia"; `clasesLectura()`). Spoiler en línea
+  `||texto||` (`.col-spoiler-linea`, se destapa al tocar). En el editor, barra flotante al seleccionar
+  (Negrita, Cursiva, Spoiler, Cita; `.editor-flotante`). Banda sonora (migración 073,
+  `entradas.banda_sonora` jsonb {tipo spotify|youtube, clase, id, titulo, artista, portada, texto}):
+  `js/banda-sonora.js` (tarjeta arriba de la entrada con "Escuchar en Spotify / YouTube" y reproductor
+  oficial plegado, que se crea al abrirlo; hoja para pegar el enlace); los datos, acción `enlace` de la
+  función igdb (`musica.ts`: oEmbed + og de la página).
 - Perfil en pestañas (`js/pantallas/perfil.js`): bajo la cabecera (foto, nombre, bio, estado,
   datos, top 3, insignias compactas y "Columnista de …"), una barra fija al bajar: Historial ·
   Tier list · Estadísticas · Biblioteca · Columna (si tiene). Cambia ahí mismo, sin navegar; la

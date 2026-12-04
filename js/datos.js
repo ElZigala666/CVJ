@@ -39,7 +39,7 @@ let refrescoAplazado = false;
 // ---------------------------------------------------------------------------
 const firma = (s) => JSON.stringify([s.usuarios, s.valoraciones, s.juegos, s.actividad, s.biblioteca, s.psnIgdb, s.alias, s.rechazadas, s.sugRechazadas, s.servicios, s.cuentas, s.horasExtra, s.avisos, s.coleccionesG, s.coleccionesJuegos, s.valColecciones, s.sagas, s.sagasJuegos, s.columnas, s.entradas, s.lecturas, s.horasAjustes, s.horasEstimadas, s.celebracionesVistas, s.reacciones, s.comentarios, s.insignias, s.insigniasGrupo, s.vidas, s.reanimaciones, s.velas, s.propuestas, s.propuestasVotos]);
 const COLUMNAS_USUARIO = 'id, nombre, inicial, color, acento, creado_en';
-const COLUMNAS_ENTRADA = 'id, columna_id, usuario_id, juego_id, coleccion_id, saga_id, titulo, subtitulo, palabras, estado, publicada_en, creado_en, actualizado_en, replica_de, portada';
+const COLUMNAS_ENTRADA = 'id, columna_id, usuario_id, juego_id, coleccion_id, saga_id, titulo, subtitulo, palabras, estado, publicada_en, creado_en, actualizado_en, replica_de, portada, banda_sonora';
 const PAGINA = 1000;
 const SIN_USUARIO = '00000000-0000-0000-0000-000000000000';
 const COLUMNAS_JUEGO = 'igdb_id, nombre, slug, cover_id, anio, plataformas, desarrolladora, generos, actualizado_en, color_dominante, es_online, es_online_manual, relaciones, ttb_historia, ttb_extras, ttb_completo, mostrar_como, arte_id, temas, modos, perspectivas, desarrolladoras, franquicia';
@@ -900,6 +900,7 @@ export async function guardarEntrada(e) {
     juego_id: e.juego_id ?? null, coleccion_id: e.coleccion_id ?? null, saga_id: e.saga_id ?? null,
     replica_de: e.replica_de ?? antes?.replica_de ?? null,
     portada: e.portada === undefined ? (antes?.portada ?? null) : (e.portada || null),
+    banda_sonora: e.banda_sonora === undefined ? (antes?.banda_sonora ?? null) : (e.banda_sonora || null),
     titulo: String(e.titulo ?? '').slice(0, 200), subtitulo: String(e.subtitulo ?? '').trim().slice(0, 300) || null,
     palabras: e.palabras ?? 0, estado: e.estado ?? antes?.estado ?? 'borrador',
     publicada_en: e.estado === 'publicada' ? (antes?.publicada_en ?? ahora) : (e.estado === 'borrador' ? null : antes?.publicada_en ?? null),

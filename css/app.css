@@ -4697,3 +4697,77 @@ html[data-cp] .se-titulo i { background: var(--cp-bombilla); box-shadow: 0 0 8px
 .hist-falta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--esp-4) var(--esp-3); }
 .hist-falta .chip small { opacity: .7; margin-left: 2px; }
 .hist-falta .boton-principal { margin-left: auto; width: auto; padding: 0 var(--esp-4); }
+
+/* Lectura: hoja "Texto" (tamaño y lectura fácil) */
+.texto-opciones { display: flex; flex-direction: column; gap: var(--esp-3); }
+.texto-etq { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--texto-2); }
+.texto-opciones .segmentado button { flex: 1; height: 44px; }
+.texto-opciones .segmentado span { font-family: var(--fuente-lectura); font-weight: 700; }
+.texto-opciones .aa-peq { font-size: 13px; } .texto-opciones .aa-normal { font-size: 16px; } .texto-opciones .aa-grande { font-size: 20px; }
+.texto-dislexia { margin-top: var(--esp-2); }
+.lectura-letra.activo { box-shadow: inset 0 0 0 2px var(--acento); }
+/* Lectura fácil (dislexia): Atkinson Hyperlegible, más espacio y a la izquierda (también la cita, la lista y el veredicto) */
+.lectura-articulo.dislexia { --fuente-lectura: "Atkinson Hyperlegible", Verdana, Tahoma, sans-serif; }
+.lectura-articulo.dislexia .lectura-cuerpo { font-family: var(--fuente-lectura); font-size: 19px; line-height: 1.9; letter-spacing: .035em; word-spacing: .16em; text-align: left; hyphens: none; -webkit-hyphens: none; }
+.lectura-articulo.dislexia.tam-peq .lectura-cuerpo { font-size: 16px; }
+.lectura-articulo.dislexia.tam-grande .lectura-cuerpo { font-size: 22px; }
+.lectura-articulo.dislexia .lectura-cuerpo p { margin-bottom: 1.4em; }
+.lectura-articulo.dislexia .lectura-cuerpo em { font-style: normal; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.lectura-articulo.dislexia :is(.lectura-titulo, .lectura-subtitulo) { font-family: var(--fuente-lectura); letter-spacing: .01em; text-align: left; }
+
+/* Spoiler en línea (||así||): tapado hasta que se toca */
+.col-spoiler-linea {
+  border-radius: 4px; padding: 0 2px; background: var(--texto); color: transparent; cursor: pointer;
+  transition: background 160ms, color 160ms; -webkit-box-decoration-break: clone; box-decoration-break: clone;
+}
+.col-spoiler-linea :is(a, strong, em) { color: transparent; pointer-events: none; }
+.col-spoiler-linea.visto { background: var(--superficie-2, var(--superficie)); color: inherit; cursor: auto; }
+.col-spoiler-linea.visto :is(a, strong, em) { color: inherit; pointer-events: auto; }
+
+/* Editor: barra flotante al seleccionar texto (Negrita, Cursiva, Spoiler, Cita) */
+.editor-flotante {
+  position: fixed; top: 0; left: 0; z-index: 70; display: flex; align-items: center; gap: 2px; padding: 4px;
+  border-radius: 14px; background: var(--texto); color: var(--fondo); box-shadow: 0 10px 30px rgba(0, 0, 0, .28);
+  animation: flotante-entra 140ms var(--curva);
+}
+.editor-flotante[hidden] { display: none; }
+.editor-flotante button {
+  min-width: 44px; height: 40px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: inherit;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; font: 600 15px var(--fuente-texto); cursor: pointer;
+}
+.editor-flotante button:active, .editor-flotante button:hover { background: color-mix(in srgb, var(--fondo) 16%, transparent); }
+.editor-flotante b { font-size: 17px; } .editor-flotante i { font: italic 600 17px var(--fuente-lectura); }
+@keyframes flotante-entra { from { opacity: 0; } }
+
+/* Banda sonora de una entrada (js/banda-sonora.js): tarjeta compacta, botón grande y el reproductor plegado */
+.banda { display: flex; flex-direction: column; gap: 10px; margin: 18px 0 26px; padding: 14px; border-radius: 18px; background: var(--superficie); font-family: var(--fuente-texto); }
+.banda-etq { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--texto-2); }
+.banda-etq span { text-transform: none; letter-spacing: 0; font-weight: 600; color: var(--texto); }
+.banda-tarjeta { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.banda-portada { flex: 0 0 56px; width: 56px; height: 56px; border-radius: 8px; object-fit: cover; background: var(--superficie-2, var(--borde)); }
+.banda-youtube .banda-portada { flex-basis: 88px; width: 88px; height: 50px; }
+.banda-portada.vacia { display: flex; align-items: center; justify-content: center; color: var(--texto-2); }
+.banda-info { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.banda-info strong { font-size: 16px; line-height: 1.25; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.banda-info small { font-size: 13px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.banda-boton { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+.banda-spotify .banda-boton { background: #1DB954; color: #0B0B0B; }
+.banda-youtube .banda-boton { background: #FF0033; color: #FFFFFF; }
+.banda-reproductor summary { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px; font-size: 13px; font-weight: 600; color: var(--texto-2); cursor: pointer; list-style: none; }
+.banda-reproductor summary::-webkit-details-marker { display: none; }
+.banda-reproductor summary::before { content: '▸ '; }
+.banda-reproductor[open] summary::before { content: '▾ '; }
+.banda-reproductor summary small { font-size: 11px; font-weight: 400; }
+.banda-iframe { display: block; width: 100%; margin-top: 6px; border: 0; border-radius: 12px; }
+.banda-iframe.video { aspect-ratio: 16 / 9; height: auto; }
+/* Editor: el acceso bajo la portada y la hoja */
+.editor-banda-hay { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--superficie); color: var(--texto); text-align: left; cursor: pointer; }
+.editor-banda-hay span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.editor-banda-hay strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-banda-hay small { font-size: 12px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-banda-hay em { font-style: normal; font-size: 13px; font-weight: 600; color: var(--acento-texto); }
+.banda-editar { display: flex; flex-direction: column; gap: 14px; }
+.banda-editar .campo { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; color: var(--texto-2); }
+.banda-editar .campo input { height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); font: 15px var(--fuente-texto); }
+.banda-previa .banda { margin: 0; }
+.editor-banda { padding: 6px 22px 0; }

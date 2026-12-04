@@ -65,9 +65,18 @@ function menciones(t) {
   });
 }
 
+// Spoilers en línea (||así||, como en Discord): tapados hasta que se tocan. Los destapados se
+// recuerdan mientras la app está abierta (por su texto), para que un repintado no los tape.
+const spoilersLinea = new Set();
+export const destaparLinea = (texto) => spoilersLinea.add(texto);
+
 function enLinea(t) {
-  // t ya viene escapado. Menciones, imágenes, enlaces, negrita y cursiva.
+  // t ya viene escapado. Spoilers en línea, menciones, imágenes, enlaces, negrita y cursiva.
   return menciones(t)
+    .replace(/\|\|([^|\n]+?)\|\|/g, (m, x) => {
+      const k = x.replace(/<[^>]*>|[*_[\]!()]/g, '');
+      return `<span class="col-spoiler-linea${spoilersLinea.has(k) ? ' visto' : ''}" role="button" tabindex="0" aria-label="Spoiler: toca para verlo" data-spoiler-linea="${k}">${x}</span>`;
+    })
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, url) => (URL_SEGURA.test(url) ? `<img src="${url}" alt="${alt}" loading="lazy" decoding="async">` : m))
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, txt, url) => (URL_SEGURA.test(url) ? `<a href="${url}" target="_blank" rel="noopener noreferrer">${txt}</a>` : m))
     .replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>')
@@ -99,6 +108,7 @@ export function limpiarTexto(texto, { unaLinea = false } = {}) {
  * incluidos. El mismo HTML en la lectura y en la vista previa del editor.
  * Además del Markdown de siempre, los bloques de las columnas (cada uno en sus líneas):
  *   :::spoiler … :::          tapado hasta que se toca ("Spoiler · toca para ver")
+ *   ||texto||                 spoiler en línea (dentro de un párrafo), tapado hasta que se toca
  *   [[juego:1942]]            tarjeta del juego (nota del autor y del grupo; abre la ficha)
  *   >> frase                  cita destacada (grande, de revista)
  *   :::veredicto … :::        nota: 8.5 (o una letra) · + lo bueno · - lo malo · = frase final

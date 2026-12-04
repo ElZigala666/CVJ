@@ -51,12 +51,13 @@ export async function asegurarJuego(j) {
 const OPCIONES = [
   { id: 'juego', ic: 'ficha', nombre: 'Juego', texto: 'Su tarjeta, con tu nota y la del grupo. Atajo: # y el nombre.' },
   { id: 'capturas', ic: 'imagen', nombre: 'Capturas del juego', texto: 'El arte y las capturas de IGDB, sin subir nada.' },
-  { id: 'spoiler', ic: 'candado', nombre: 'Spoiler', texto: 'Sale tapado hasta que el lector lo toca.' },
+  { id: 'spoiler', ic: 'candado', nombre: 'Spoiler', texto: 'Un bloque tapado hasta que el lector lo toca. Para unas palabras sueltas: ||entre dos barras||.' },
   { id: 'destacada', ic: 'comentario', nombre: 'Cita destacada', texto: 'Una frase grande, de revista.' },
   { id: 'mencion', ic: 'perfil', nombre: 'Mención', texto: 'Le llega un aviso al publicar. Atajo: @ y el nombre.' },
   { id: 'veredicto', ic: 'trofeo', nombre: 'Veredicto final', texto: 'Nota, lo bueno, lo malo y una frase final.' },
   { id: 'encuesta', ic: 'urna', nombre: 'Encuesta', texto: 'Una pregunta y de 2 a 4 opciones, al final.' },
   { id: 'portada', ic: 'cabecera', nombre: 'Portada de la entrada', texto: 'Una imagen arriba del todo.' },
+  { id: 'banda', ic: 'columnas', nombre: 'Banda sonora', texto: 'Una canción, disco o lista de Spotify (o un vídeo de YouTube) para leerla.' },
 ];
 export function menuInsertar(alElegir) {
   abrirHoja({

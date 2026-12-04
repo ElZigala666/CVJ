@@ -10,6 +10,7 @@ import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
 import { aplicarIcono } from './icono-app.js';
 import './menu-secciones.js';
+import './lateral.js';
 
 // CP, solo al entrar: su telón, sus ajustes y su barra.
 let telon = null;
@@ -84,14 +85,6 @@ function cargarSegundoPlano() {
     import('./hoja-valorar.js').catch(() => {});
   }), 1200);
 }
-// Barra lateral de escritorio: siempre la misma. La del móvil sale de js/barra.js.
-const PESTANAS = [
-  ['inicio', 'Inicio'],
-  ['buscar', 'Buscar'],
-  ['valorar', null],
-  ['rankings', 'Rankings'],
-  ['perfil', 'Perfil'],
-];
 // Rutas que se ven a pantalla completa, sin la barra inferior (la ficha tiene la suya).
 const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'soyese', 'evento', 'cp']);
 const REFRESCO_MS = 60_000;
@@ -208,22 +201,22 @@ function barraMovil() {
 }
 function pintarBarra() {
   // En escritorio (css/escritorio.css) esta barra es la lateral: con logo, buscador y
-  // "Valorar" con texto. En móvil esas piezas no se ven (display: none).
+  // "Valorar" con texto, y las secciones en grupos (Principal · Portales · Tu perfil · El grupo).
+  // Entre 768 y 1180 px va plegada (solo iconos) y se despliega con el botón de arriba.
+  // En móvil esas piezas no se ven (display: none).
+  const tab = (ruta, texto, ic, extra = '') => `<a class="barra-tab barra-solo-escritorio" href="#${ruta}" data-ruta="${ruta}" title="${texto}">${icono(ic, { tam: 22 })}<span>${texto}</span>${extra}</a>`;
+  const grupo = (titulo, items) => `<p class="barra-grupo barra-solo-escritorio">${titulo}</p>${items.join('')}`;
   barra.innerHTML = `
     <a class="barra-logo" href="#inicio" aria-label="CVJ, ir a Inicio">${icono('logo', { tam: 30, color: 'var(--acento)' })}<span>CVJ</span></a>
+    <button type="button" class="barra-plegar barra-solo-escritorio" data-lateral-plegar aria-label="Desplegar la barra">${icono('menu', { tam: 22 })}</button>
     <label class="barra-buscar">${icono('buscar', { tam: 18, color: 'var(--texto-2)' })}<input type="search" data-buscar-global placeholder="Buscar un juego" autocomplete="off" aria-label="Buscar un juego"><kbd>/</kbd></label>
-  ` + barraMovil() + PESTANAS.map(([ruta, texto]) => {
-    if (!texto) {
-      return `<a class="barra-fab barra-escritorio" href="#${ruta}" data-ruta="${ruta}" aria-label="Valorar un juego">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}<span class="barra-fab-texto">Valorar</span></a>`;
-    }
-    const tab = `<a class="barra-tab barra-escritorio" href="#${ruta}" data-ruta="${ruta}">${icono(ruta, { tam: 24 })}<span>${texto}</span></a>`;
-    // Columnas: solo en la barra lateral de escritorio (en el móvil, desde Inicio).
-    return ruta === 'rankings' ? `${tab}<a class="barra-tab barra-solo-escritorio" href="#columnas" data-ruta="columnas">${icono('columnas', { tam: 24 })}<span>Columnas</span></a>` : tab;
-  }).join('') + [['tierlist', 'Tier list', 'trofeo'], ['cifras', 'Estadísticas', 'diana'], ['biblioteca', 'Biblioteca', 'monitor'], ['avisos', 'Avisos', 'aviso']].map(([r, t, ic]) => `<a class="barra-tab barra-solo-escritorio" href="#${r}" data-ruta="${r}">${icono(ic, { tam: 24 })}<span>${t}</span></a>`).join('')
-    + `<a class="barra-tab barra-solo-escritorio barra-propuestas barra-soyese" href="#soyese" data-ruta="soyese">${icono('pacto', { tam: 20 })}<span>Soy ese</span></a><a class="barra-tab barra-solo-escritorio barra-propuestas" href="#propuestas" data-ruta="propuestas">${icono('urna', { tam: 20 })}<span>Propuestas</span></a><a class="barra-tab barra-solo-escritorio barra-cementerio" href="#cementerio" data-ruta="cementerio">${icono('lapida', { tam: 20 })}<span>Cementerio</span></a>`
-    // CP: en escritorio, discreto, con Propuestas y Cementerio (solo con CP activado).
-    + (cfgBarra.conCp() ? `<a class="barra-tab barra-solo-escritorio barra-cp-lateral" href="#cp" data-ruta="cp" aria-label="CP">${icono('cp', { tam: 20 })}<span>CP</span><i class="cp-punto-nuevo" data-cp-nuevo hidden></i></a>` : '')
-    + `<button type="button" class="barra-tab barra-solo-escritorio barra-ajustes" data-abrir-ajustes="ajustes">${icono('ajustes', { tam: 20 })}<span>Ajustes</span></button>`;
+    <a class="barra-fab barra-escritorio" href="#valorar" data-ruta="valorar" aria-label="Valorar un juego" title="Valorar">${icono('mas', { tam: 26, color: 'var(--sobre-acento)' })}<span class="barra-fab-texto">Valorar</span></a>
+  ` + barraMovil()
+    + grupo('Principal', [tab('inicio', 'Inicio', 'inicio'), tab('buscar', 'Buscar', 'buscar'), tab('rankings', 'Rankings', 'rankings'), tab('columnas', 'Columnas', 'columnas'), tab('avisos', 'Avisos', 'aviso')])
+    + (cfgBarra.conCp() ? grupo('Portales', [tab('cp', 'CP', 'cp', '<i class="cp-punto-nuevo" data-cp-nuevo hidden></i>').replace('barra-tab ', 'barra-tab barra-cp-lateral ')]) : '')
+    + grupo('Tu perfil', [tab('perfil', 'Perfil', 'perfil'), tab('tierlist', 'Tier list', 'trofeo'), tab('cifras', 'Estadísticas', 'diana'), tab('biblioteca', 'Biblioteca', 'monitor')])
+    + grupo('El grupo', [tab('soyese', 'Soy ese', 'pacto'), tab('propuestas', 'Propuestas', 'urna'), tab('cementerio', 'Cementerio', 'lapida')])
+    + `<button type="button" class="barra-tab barra-solo-escritorio barra-ajustes" data-abrir-ajustes="ajustes" title="Ajustes">${icono('ajustes', { tam: 22 })}<span>Ajustes</span></button>`;
 }
 
 // Buscador de la barra lateral (escritorio): lo que se escribe va al buscador de la app.

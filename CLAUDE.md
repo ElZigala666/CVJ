@@ -47,6 +47,12 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   laterales. Una sección nueva se añade ahí. Lupa a la izquierda de los avisos (CVJ y CP).
   Deslizar entre pestañas vale también en CP (`movido` = `.cp-contenido`, `pestanaCp()` de app.js). Deslizar
   entre fichas: `[data-galeria]` (ids enteros: tier lists), `[data-lista]` o el grupo más cercano.
+- Barras laterales (CVJ `#barra` y CP `.cp-lateral`): entre 768 y 1180 px, plegadas (solo iconos) y se
+  despliegan por encima con `[data-lateral-plegar]`; desde 1181 px, anchas. Estado en `<html>`: `.lat-ancha`
+  / `.lat-abierta` (`js/lateral.js`). La de CVJ, en grupos (Principal · Portales (CP) · Tu perfil · El grupo
+  · Ajustes); la de CP: "Volver a CVJ" (enlace de salida), buscador (`data-cp-buscar-global` → `#cp/buscar`),
+  Valorar y todas sus secciones con icono. Mi sala (≥ 768 px): tier list y favoritas grandes arriba
+  (`tierSala`), bloques debajo y "Quiero ver" a lo ancho.
 - Repintar: `pintarHtml(el, html)` (`js/ui.js`) en vez de `innerHTML` en lo que se actualiza
   con los datos: si el HTML es igual no toca nada; si cambia, solo los nodos afectados
   (clave: `data-k`, `href`, `id` o `src`; las imágenes no se recrean). `data-propio`: su

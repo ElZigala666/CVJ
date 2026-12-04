@@ -2,9 +2,10 @@
    CVJ · Escritorio y tableta
    Esta hoja solo se carga con media="(min-width: 768px)" (index.html): por debajo
    de 768 px no se aplica nada de aquí y el móvil queda exactamente igual.
-     · 768-1023 px: barra lateral estrecha (solo iconos) y contenido a todo el ancho.
-     · ≥1024 px: barra lateral con texto, buscador y "Valorar"; contenido centrado
-       (máx. ~1320 px) con rejillas y dos columnas.
+     · 768-1180 px (tableta): barra lateral plegada (solo iconos); se despliega por encima
+       con el botón de arriba (js/lateral.js: html.lat-abierta).
+     · ≥1181 px: barra lateral con texto, buscador y "Valorar" (html.lat-ancha).
+     · ≥1024 px: contenido centrado (máx. ~1320 px) con rejillas y dos columnas.
    ============================================================================= */
 
 :root {
@@ -73,30 +74,50 @@ a, button, label[for], summary, [role="button"], .chip, .pestana { cursor: point
 .hoja.arrastrando { transform: translate(-50%, -50%) !important; }
 
 /* ===========================================================================
-   ≥1024 px: escritorio
+   Barra lateral: plegada (768-1180 px) o ancha (≥1181 px o desplegada)
    =========================================================================== */
-@media (min-width: 1024px) {
-  :root { --ancho-lateral: 248px; }
-  #barra, #barra[hidden] { padding: 22px 16px; gap: 4px; }
-  .barra-logo { justify-content: flex-start; padding: 2px 8px 18px; }
-  .barra-logo span { display: inline; }
-  .barra-buscar {
-    display: flex; align-items: center; gap: 8px; height: 44px; margin: 0 0 14px; padding: 0 12px;
-    border-radius: 12px; background: var(--superficie); border: 1px solid var(--borde); cursor: text;
-  }
-  .barra-buscar:focus-within { border-color: var(--acento); }
-  .barra-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font-size: 14px; }
-  .barra-buscar input::-webkit-search-cancel-button { display: none; }
-  .barra-buscar kbd { font: 600 11px var(--fuente-texto); color: var(--texto-2); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--borde); }
-  .barra-fab {
-    width: 100%; height: 48px; margin: 0 0 18px; border-radius: 14px; gap: 8px;
-    color: var(--sobre-acento); text-decoration: none;
-  }
-  .barra-fab svg { width: 22px; height: 22px; }
-  .barra-fab-texto { display: inline; font-weight: 700; font-size: 15px; }
-  .barra-tab { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 11px 14px; font-size: 15px; }
-  .barra-tab.activa { background: var(--acento-suave); }
+@media (min-width: 1181px) { :root { --ancho-lateral: 248px; } }
+/* Plegada (tableta): solo iconos, el nombre en el título al pasar el ratón. */
+html:not(.lat-ancha) #barra .barra-tab > span { display: none; }
+html:not(.lat-ancha) #barra .barra-tab { padding: 11px 4px; }
+.barra-plegar {
+  order: -4; align-self: center; width: 44px; height: 44px; margin: 0 0 6px; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center; border: 0; border-radius: 12px;
+  background: none; color: var(--texto-2);
 }
+.barra-plegar:hover { background: var(--superficie); color: var(--texto); }
+html.lat-ancha:not(.lat-abierta) .barra-plegar { display: none; }
+/* Grupos: plegada, una raya; ancha, un título discreto. */
+.barra-grupo { margin: 8px 14px; height: 1px; flex: 0 0 1px; background: var(--borde); font-size: 0; overflow: hidden; }
+/* Desplegada en tableta: por encima del contenido. */
+html.lat-abierta #barra { width: 248px; z-index: 80; box-shadow: 0 24px 70px rgba(0, 0, 0, .35); background: var(--fondo); }
+html.lat-abierta .barra-plegar { align-self: flex-start; margin-left: 4px; }
+html.lat-ancha #barra, html.lat-ancha #barra[hidden] { padding: 22px 16px; gap: 4px; }
+html.lat-ancha .barra-logo { justify-content: flex-start; padding: 2px 8px 18px; }
+html.lat-ancha .barra-logo span { display: inline; }
+html.lat-ancha .barra-grupo {
+  height: auto; flex: 0 0 auto; margin: 14px 0 2px; padding: 0 14px; background: none; overflow: visible;
+  font: 700 11px var(--fuente-texto); letter-spacing: .1em; text-transform: uppercase; color: var(--texto-2);
+}
+html.lat-ancha .barra-grupo:first-of-type { margin-top: 0; }
+html.lat-ancha .barra-tab[data-ruta="buscar"].barra-solo-escritorio { display: none; } /* ya está el buscador */
+html.lat-ancha .barra-buscar {
+  display: flex; align-items: center; gap: 8px; height: 44px; margin: 0 0 14px; padding: 0 12px;
+  border-radius: 12px; background: var(--superficie); border: 1px solid var(--borde); cursor: text;
+}
+html.lat-ancha .barra-buscar:focus-within { border-color: var(--acento); }
+html.lat-ancha .barra-buscar input { flex: 1; min-width: 0; height: 100%; border: 0; outline: none; background: none; font-size: 14px; }
+html.lat-ancha .barra-buscar input::-webkit-search-cancel-button { display: none; }
+html.lat-ancha .barra-buscar kbd { font: 600 11px var(--fuente-texto); color: var(--texto-2); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--borde); }
+html.lat-ancha .barra-fab {
+  width: 100%; height: 48px; margin: 0 0 18px; border-radius: 14px; gap: 8px;
+  color: var(--sobre-acento); text-decoration: none;
+}
+html.lat-ancha .barra-fab svg { width: 22px; height: 22px; }
+html.lat-ancha .barra-fab-texto { display: inline; font-weight: 700; font-size: 15px; }
+html.lat-ancha .barra-tab { flex-direction: row; justify-content: flex-start; gap: 14px; padding: 11px 14px; font-size: 15px; }
+html.lat-ancha .barra-tab.activa { background: var(--acento-suave); }
+html.lat-ancha #barra .barra-tab { padding-top: 8px; padding-bottom: 8px; }
 
 /* ---------------------------------------------------------------------------
    Contenido centrado (tableta y escritorio)
@@ -311,8 +332,6 @@ body.seleccionando #barra { visibility: visible; }
 /* ---------------------------------------------------------------------------
    El cementerio: discreto al pie de la barra lateral; lápidas en rejilla
    --------------------------------------------------------------------------- */
-.barra-cementerio { margin-top: auto; opacity: .62; }
-.barra-cementerio:hover, .barra-cementerio.activa { opacity: 1; }
 .cementerio { max-width: 1100px; margin: 0 auto; padding-top: 32px; }
 .cem-records { max-width: 640px; }
 .cem-lapidas { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 30px 24px; align-items: start; }
@@ -327,9 +346,6 @@ body.seleccionando #barra { visibility: visible; }
 /* ---------------------------------------------------------------------------
    Propuestas: en la barra lateral, discreto, junto al cementerio; tarjetas en rejilla
    --------------------------------------------------------------------------- */
-.barra-propuestas { margin-top: auto; opacity: .62; }
-.barra-propuestas:hover, .barra-propuestas.activa { opacity: 1; }
-.barra-propuestas + .barra-cementerio, .barra-soyese + .barra-propuestas { margin-top: 0; }
 .propuestas { max-width: 1100px; margin: 0 auto; padding-top: 32px; }
 .aviso-propuesta { margin-left: 0; margin-right: 0; }
 .prop-proponer { max-width: 420px; }
@@ -443,10 +459,8 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
 @media (min-width: 768px) {
   #barra { overflow-y: auto; scrollbar-width: thin; }
   #barra > * { flex-shrink: 0; }
-  .barra-ajustes { border: 0; background: none; opacity: .62; cursor: pointer; }
-  .barra-ajustes:hover { opacity: 1; }
+  .barra-ajustes { margin-top: auto; border: 0; background: none; cursor: pointer; }
 }
-@media (min-width: 1024px) { #barra .barra-tab { padding-top: 8px; padding-bottom: 8px; } }
 /* Perfil: la esquina (Buscar · Avisos · Ajustes o avatar) hace de grupo; la barra le deja sitio. */
 .cab-grupo { display: none; }
 .cab-barra { right: 180px; }

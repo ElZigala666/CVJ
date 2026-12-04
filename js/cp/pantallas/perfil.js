@@ -21,7 +21,9 @@ import { esc, poster, rutaMedio, tituloSeccion, visto } from '../ui.js';
 import { marcas } from '../marcar.js';
 
 let favTipo = 'pelicula';
-const ancha = () => !!window.matchMedia?.('(min-width: 1024px)').matches;
+// Escritorio e iPad (≥ 768 px): la sala en varias columnas, con la tier list y las favoritas grandes.
+const MQ = '(min-width: 768px)';
+const ancha = () => !!window.matchMedia?.(MQ).matches;
 const mas = (ruta, t) => `<a class="cp-mas" href="${ruta}">${t} ›</a>`;
 const MES = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' });
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -50,7 +52,7 @@ const tile = ({ ruta, titulo, movil, der = '', texto = '', fotos = '', cuenta = 
     <p class="solo-esc">${esc(texto)}</p>${fotos ? `<div class="solo-esc">${fotos}</div>` : ''}
   </a>`;
 
-function tiles(uid, esMio, mias) {
+function tiles(uid, esMio, mias, sinTier = false) {
   const r = (x) => (esMio ? `#cp/${x}` : `#cp/perfil/${esc(uid)}/${x}`);
   const n = (e) => mias.filter((v) => v.estado === e).length;
   const recientes = [...mias].filter(visto).sort((a, b) => String(b.estado_en).localeCompare(String(a.estado_en))).map((v) => datos.medio(v.medio_id));
@@ -70,7 +72,7 @@ function tiles(uid, esMio, mias) {
       texto: `${n('vista')} vistas · ${n('viendo')} viendo · ${n('quiero')} quiero ver · ${n('dejada')} dejadas`,
       movil: `<dl class="cp-tile-datos"><dt>Vistas</dt><dd>${n('vista')}</dd><dt>Viendo</dt><dd>${n('viendo')}</dd><dt>Quiero ver</dt><dd>${n('quiero')}</dd><dt>${esMio ? 'La dejé' : 'La dejó'}</dt><dd>${n('dejada')}</dd></dl>`,
     }),
-    tile({
+    sinTier ? '' : tile({
       ruta: r('tiers'), titulo: 'Tier list', der: sin ? `${sin} sin colocar` : '',
       texto: LETRAS.slice(0, 3).map((l) => `${rangos[l].length} en ${l}`).join(' · '), fotos: minis(LETRAS.flatMap((l) => rangos[l]).map((x) => x.medio)),
       movil: `<span class="cp-tile-barras">${LETRAS.map((l) => `<span><i data-tier="${l}" style="height:${Math.max(2, Math.round((rangos[l].length / max) * 42))}px"></i>${l}</span>`).join('')}</span>${sin ? `<em>${sin} sin colocar</em>` : ''}`,
@@ -103,6 +105,25 @@ function tiles(uid, esMio, mias) {
     }));
   }
   return `<section class="cp-tiles${esMio ? '' : ' de-otro'}">${salida.join('')}</section>`;
+}
+
+/** Escritorio e iPad: la tier list a la vista (cada rango con sus pósters; "+N" si no caben). */
+function tierSala(uid, esMio) {
+  const r = esMio ? '#cp/tiers' : `#cp/perfil/${esc(uid)}/tiers`;
+  const rangos = rangosDe(uid);
+  const llenos = LETRAS.filter((l) => rangos[l]?.length);
+  const sin = esMio ? sinNota(uid).length : 0;
+  const MAX = 9;
+  const filas = llenos.map((l) => {
+    const xs = rangos[l];
+    const resto = xs.length - MAX;
+    return `<div class="cp-st-fila"><b class="cp-st-letra" data-tier="${l}">${l}</b><span class="cp-st-posters">${xs.slice(0, resto > 0 ? MAX - 1 : MAX).map((x) => `<a href="${rutaMedio(x.medio)}" data-k="st-${esc(x.medio.id)}" aria-label="${esc(x.medio.titulo)}" title="${esc(x.medio.titulo)}">${poster(x.medio, { ancho: 56, franja: true })}</a>`).join('')}${resto > 0 ? `<a class="cp-st-mas" href="${r}">+${resto + 1}</a>` : ''}</span></div>`;
+  }).join('');
+  return `
+    <section class="cp-seccion cp-sala-tier" data-k="tier">
+      ${tituloSeccion('Tier list', { extra: mas(r, sin ? `${sin} sin colocar` : 'Entera') })}
+      ${filas ? `<div class="cp-st">${filas}</div>` : `<p class="cp-pista">${esMio ? 'Ponle nota a lo que veas y se colocará aquí.' : 'Nada puntuado todavía.'}</p>`}
+    </section>`;
 }
 
 const carrusel = (ms, clave, ancho, conMarcas) => `<div class="cp-carrusel cp-sala-fila" data-scroll="${clave}" data-lista style="--w:${ancho}px">${ms.map((m) => `
@@ -144,14 +165,14 @@ export function render(el, { params }) {
       ? `<section class="cp-seccion">${tituloSeccion('Favoritas')}<p class="cp-pista">${esMio ? 'Marca la estrella en una película o serie para tenerla aquí.' : 'Ninguna todavía.'}</p></section>` : `
       <section class="cp-seccion" data-k="favs">
         ${tituloSeccion('Favoritas', { extra: mas(rutaBib('favoritas'), 'Todas') })}
-        ${ancha() ? [['pelicula', 'Películas'], ['serie', 'Series']].filter(([t]) => favs[t].length).map(([t, n]) => `<span class="cp-sala-sub">${n}</span>${carrusel(favs[t].slice(0, 5), `fav-${t}`, 66, false)}`).join('') : `
+        ${ancha() ? `<div class="cp-sala-favs">${[['pelicula', 'Películas'], ['serie', 'Series']].filter(([t]) => favs[t].length).map(([t, n]) => `<div><span class="cp-sala-sub">${n}</span>${carrusel(favs[t].slice(0, 8), `fav-${t}`, 130, false)}</div>`).join('')}</div>` : `
           <div class="cp-chips" role="tablist" aria-label="Favoritas">${[['pelicula', 'Películas'], ['serie', 'Series']].map(([t, n]) => `<button type="button" role="tab" class="cp-chip${favTipo === t ? ' activo' : ''}" aria-selected="${favTipo === t}" data-fav="${t}"${favs[t].length ? '' : ' disabled'}>${n}</button>`).join('')}</div>
           ${carrusel(favs[favTipo], `fav-${favTipo}`, 96, !esMio)}`}
       </section>`;
     const querer = `
       <section class="cp-seccion" data-k="quiere">
         ${tituloSeccion(esMio ? 'Quiero ver' : comunes.size ? 'Queréis ver' : 'Quiere ver', { extra: quiere.length ? (comunes.size ? mas(`#cp/perfil/${esc(id)}/comparar`, `${comunes.size} en común`) : mas(rutaBib('quiero'), String(quiere.length))) : '' })}
-        ${quiere.length ? carrusel(ancha() ? quiere.slice(0, 5) : quiere.slice(0, 20), 'quiere', ancha() ? 66 : 80, !esMio && !ancha()) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
+        ${quiere.length ? carrusel(ancha() ? quiere.slice(0, 16) : quiere.slice(0, 20), 'quiere', ancha() ? 100 : 80, !esMio) : `<p class="cp-pista">${esMio ? 'Lo que guardes con «Quiero verla» sale aquí.' : 'Nada por ahora.'}</p>`}
       </section>`;
 
     conservarScroll(el, () => pintarHtml(el, `
@@ -177,10 +198,17 @@ export function render(el, { params }) {
             </a>
             <div class="cp-sala-botones"><a class="cp-boton-acento" href="#cp/perfil/${esc(id)}/comparar">Comparar</a><button type="button" class="cp-boton-linea" data-cp-recomendarle>Recomendarle</button></div>`}
         </section>
+        ${ancha() ? `
+        <div class="cp-sala-cuerpo ancho">
+          ${tierSala(id, esMio)}
+          <div class="cp-sala-col">${favoritas}</div>
+          ${tiles(id, esMio, mias, true)}
+          <div class="cp-sala-ancho">${querer}${esMio ? '' : htmlMisRecomendaciones('cp', id, (t) => tituloSeccion(t))}</div>
+        </div>` : `
         <div class="cp-sala-cuerpo">
           ${tiles(id, esMio, mias)}
           <div class="cp-sala-lado">${favoritas}${querer}${esMio ? '' : htmlMisRecomendaciones('cp', id, (t) => tituloSeccion(t))}</div>
-        </div>
+        </div>`}
       </div>`));
   };
 
@@ -192,7 +220,7 @@ export function render(el, { params }) {
   };
   el.addEventListener('click', clic);
   pintar();
-  const mq = window.matchMedia('(min-width: 1024px)');
+  const mq = window.matchMedia(MQ);
   mq.addEventListener('change', pintar);
   const quitar = [datos.suscribir(pintar), soyese.suscribir(pintar), cvj.suscribir(pintar)];
   return () => { for (const q of quitar) q(); mq.removeEventListener('change', pintar); el.removeEventListener('click', clic); };

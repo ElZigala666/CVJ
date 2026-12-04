@@ -73,26 +73,53 @@ function barra(activa) {
     + `<span class="cp-barra-lado${densa}">${celdas.slice(centro).join('')}</span>`;
 }
 
-/** En escritorio, la barra lateral de CP (cp-diseno-v2, 16). */
+/** En escritorio, la barra lateral de CP (cp-diseno-v2, 16); en tableta, plegada (js/lateral.js). */
 function lateral(activa) {
   const n = datos.avisosSinLeer();
   const recs = pendientes('cp', usuarioActual()?.id).length;
-  const fila = (id, t, clase = '', cuenta = 0) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${clase}${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}"${id === activa ? ' aria-current="page"' : ''}>${clase ? '' : icono(o.icono, { tam: 20, color: 'currentColor' })}<span>${t}</span>${contador(cuenta)}</a>`; };
+  const fila = (id, t, cuenta = 0) => { const o = cfgBarra.opcion(id); return `<a class="cp-lateral-tab${id === activa ? ' activa' : ''}" href="${cfgBarra.ruta(id)}" title="${t}"${id === activa ? ' aria-current="page"' : ''}>${icono(o.icono, { tam: 20, color: 'currentColor' })}<span>${t}</span>${contador(cuenta)}</a>`; };
   return `
-    <button type="button" class="cp-lateral-volver" data-cp-salir>${icono('logo', { tam: 18, color: 'var(--acento-base)', trazo: 'transparent' })}<span>Volver a CVJ</span></button>
-    <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('sm')}</a>
+    <button type="button" class="cp-lateral-volver" data-cp-salir title="Volver a CVJ">${icono('volver-cvj', { tam: 22, color: 'currentColor', trazo: 'transparent' })}<span><small>Salir de CP</small>Volver a CVJ</span></button>
+    <div class="cp-lateral-cab">
+      <button type="button" class="cp-lateral-plegar" data-lateral-plegar aria-label="Desplegar la barra">${icono('menu', { tam: 20, color: 'currentColor' })}</button>
+      <a class="cp-lateral-logo" href="#cp" aria-label="CP, cartelera">${marquesina('sm')}</a>
+    </div>
+    <label class="cp-lateral-buscar">${icono('buscar', { tam: 18, color: 'currentColor' })}<input type="search" data-cp-buscar-global placeholder="Película o serie" autocomplete="off" aria-label="Buscar película o serie"></label>
+    <a class="cp-lateral-lupa${activa === 'buscar' ? ' activa' : ''}" href="#cp/buscar" title="Buscar" aria-label="Buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}</a>
+    <a class="cp-lateral-valorar" href="#cp/valorar" title="Valorar" aria-label="Valorar una película o serie">${icono('mas', { tam: 22, color: 'currentColor' })}<span>Valorar</span></a>
     <nav class="cp-lateral-nav" aria-label="CP">
       ${fila('cartelera', 'Cartelera')}${fila('descubrir', 'Descubrir')}${fila('biblioteca', 'Biblioteca')}${fila('perfil', 'Mi sala')}
-      ${fila('tiers', 'Tier list', ' sub')}${fila('sagas', 'Sagas', ' sub')}${fila('soyese', 'Soy ese', ' sub')}${fila('afinidad', 'Afinidad', ' sub')}${fila('recomendaciones', 'Recomendaciones', ' sub', recs)}
+      <i class="cp-lateral-raya" aria-hidden="true"></i>
+      ${fila('tiers', 'Tier list')}${fila('sagas', 'Sagas')}${fila('soyese', 'Soy ese')}${fila('afinidad', 'Afinidad')}${fila('recomendaciones', 'Recomendaciones', recs)}
     </nav>
     <nav class="cp-lateral-nav pie" aria-label="Más">
-      <a class="cp-lateral-tab${activa === 'buscar' ? ' activa' : ''}" href="#cp/buscar">${icono('buscar', { tam: 20, color: 'currentColor' })}<span>Buscar</span></a>
-      <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos">${icono('campana', { tam: 20, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
-      <button type="button" class="cp-lateral-tab" data-abrir-ajustes="ajustes-cp">${icono('ajustes', { tam: 20, color: 'currentColor' })}<span>Ajustes de CP</span></button>
+      <a class="cp-lateral-tab${activa === 'avisos' ? ' activa' : ''}" href="#cp/avisos" title="Avisos">${icono('campana', { tam: 20, color: 'currentColor' })}<span>Avisos</span>${contador(n)}</a>
+      <button type="button" class="cp-lateral-tab" data-abrir-ajustes="ajustes-cp" title="Ajustes de CP">${icono('ajustes', { tam: 20, color: 'currentColor' })}<span>Ajustes de CP</span></button>
     </nav>
-    <a class="cp-lateral-valorar" href="#cp/valorar">Valorar</a>
     <p class="cp-lateral-tmdb"><a href="https://www.themoviedb.org/" target="_blank" rel="noopener">Datos de TMDB</a></p>`;
 }
+
+// Buscador de la barra lateral: lo que se escribe pasa al de #cp/buscar (y se sigue escribiendo ahí).
+let textoCp = null;
+function pasarACpBuscar(n = 0) {
+  const q = document.getElementById('cp-q');
+  if (!q) { if (n < 60) requestAnimationFrame(() => pasarACpBuscar(n + 1)); return; }
+  if (textoCp == null) return;
+  q.value = textoCp;
+  textoCp = null;
+  q.dispatchEvent(new Event('input', { bubbles: true }));
+  q.focus();
+  q.setSelectionRange(q.value.length, q.value.length);
+  for (const g of document.querySelectorAll('[data-cp-buscar-global]')) g.value = '';
+}
+document.addEventListener('input', (e) => {
+  if (!e.target.matches?.('[data-cp-buscar-global]')) return;
+  const esperando = textoCp != null;
+  textoCp = e.target.value;
+  if (esperando) return;
+  if (!/^#cp\/(buscar|valorar)/.test(location.hash)) location.hash = '#cp/buscar';
+  requestAnimationFrame(() => pasarACpBuscar());
+});
 
 export function render(el, { params = [] } = {}) {
   const yo = usuarioActual();

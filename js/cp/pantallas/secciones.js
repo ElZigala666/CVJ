@@ -37,7 +37,7 @@ export function render(el, { sub, params, yo, uid = null }) {
   const salaDe = () => `Sala de ${datos.usuario(de)?.nombre ?? ''}`;
 
   if (sub in BIB) {
-    const pedido = esMio ? (['vista', 'viendo', 'quiero', 'dejada', 'favoritas'].includes(params[1]) ? params[1] : null) : BIB[sub];
+    const pedido = esMio ? (['vista', 'viendo', 'quiero', 'dejada', 'favoritas', 'revisitar'].includes(params[1]) ? params[1] : null) : BIB[sub];
     const cab = () => (esMio ? cabeceraRaiz('Biblioteca').replace(/<a class="cp-campana[\s\S]*?<\/a>/, lupa) : cabeceraDentro('Biblioteca', salaDe(), lupa));
     el.innerHTML = `${cab()}<div class="cp-biblioteca" data-propio></div>`;
     const bib = montarBiblioteca(el.querySelector('.cp-biblioteca'), de, pedido);
@@ -55,8 +55,8 @@ export function render(el, { sub, params, yo, uid = null }) {
           ${sin.length && !orden ? `
             <button type="button" class="cp-colocar" data-colocar>
               <span class="cp-colocar-pila" aria-hidden="true">${sin.slice(0, 3).reverse().map((v, i) => `<i class="p${i}">${poster(datos.medio(v.medio_id), { ancho: 36 })}</i>`).join('')}</span>
-              <span><strong>${sin.length === 1 ? '1 vista sin colocar' : `${sin.length} vistas sin colocar`}</strong><small>Una a una, en ${sin.length < 30 ? 'un minuto' : `unos ${Math.ceil(sin.length / 30)} minutos`}</small></span>
-              <b>Colocar</b>
+              <span><strong>${sin.length === 1 ? '1 vista sin nota' : `${sin.length} vistas sin nota`}</strong><small>Una tarjeta por título: nota, reseña o «la vi hace mucho»</small></span>
+              <b>Valorar</b>
             </button>` : ''}
           <div class="cp-chips cp-tiers-chips" role="tablist" aria-label="Qué enseñar">
             ${[['todo', 'Todo'], ['pelicula', 'Películas'], ['serie', 'Series']].map(([v, t]) => `<button type="button" role="tab" class="cp-chip${filtroTiers === v ? ' activo' : ''}" aria-selected="${filtroTiers === v}" data-cp-tfiltro="${v}">${t}</button>`).join('')}

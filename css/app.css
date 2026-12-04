@@ -4220,9 +4220,11 @@ html.seleccion-propia :is(.texto-seleccionable, .grupo-resena, .perfil-resena-te
 .tiers-opciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 10px 12px 0; }
 .tiers-solos { font-size: 13px; }
 button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
-.tiers.compacta .tier-fila { min-height: 112px; }
-.tiers.compacta .portada-tier { width: 72px; }
-.tiers.compacta .portada-tier .portada-titulo { font-size: 8px; }
+.tiers.compacta .tier-fila { min-height: 140px; }
+/* Compacta: portadas bastante más grandes que en la completa; cada rango se desliza y "+N" abre el resto. */
+.tiers.compacta .portada-tier { width: 92px; }
+.tiers.compacta .portada-tier .portada-titulo { font-size: 9px; }
+.tiers.compacta .tier-mas { min-width: 64px; }
 .tier-fila.compacta:not(.abierta) .tier-juegos {
   flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
 }
@@ -4637,3 +4639,61 @@ html[data-cp] .se-titulo i { background: var(--cp-bombilla); box-shadow: 0 0 8px
 .cp-ratos li button { min-height: 38px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--texto-2); font-size: 13px; font-weight: 600; }
 .cp-ratos li button.activo { background: var(--acento-base); color: var(--sobre-acento); }
 .cp-ratos .boton-principal { width: 100%; flex: none; }
+
+/* ---------------------------------------------------------------------------
+   Valoración rápida (js/valorar-rapido.js): una tarjeta por título, CVJ y CP
+   --------------------------------------------------------------------------- */
+.vr { display: flex; flex-direction: column; gap: var(--esp-3); }
+.vr-cab { display: flex; align-items: center; gap: var(--esp-3); font-size: 12px; color: var(--texto-2); }
+.vr-cab small { flex: 0 0 auto; font-weight: 700; }
+.vr-progreso { flex: 1; height: 4px; border-radius: 2px; background: var(--superficie-2, var(--borde)); overflow: hidden; }
+.vr-progreso i { display: block; height: 100%; background: var(--acento); transition: width 240ms var(--curva); }
+.vr-mesa { position: relative; overflow: hidden; margin: 0 -8px; padding: 4px 8px 8px; }
+.vr-carta {
+  position: relative; display: flex; flex-direction: column; gap: var(--esp-3); padding: var(--esp-4);
+  border-radius: 20px; background: var(--superficie); box-shadow: 0 10px 28px rgba(0, 0, 0, .14);
+  transition: transform 240ms var(--curva), opacity 240ms var(--curva); touch-action: pan-y; user-select: none;
+}
+.vr-carta.arrastrando { transition: none; cursor: grabbing; }
+.vr-carta.entra-der { animation: vr-entra-der 260ms var(--curva); }
+.vr-carta.entra-izq { animation: vr-entra-izq 260ms var(--curva); }
+.vr-carta.sale-izq { transform: translateX(-115%) rotate(-8deg); opacity: 0; }
+.vr-carta.sale-der { transform: translateX(115%) rotate(8deg); opacity: 0; }
+@keyframes vr-entra-der { from { transform: translateX(40%) scale(.96); opacity: 0; } }
+@keyframes vr-entra-izq { from { transform: translateX(-40%) scale(.96); opacity: 0; } }
+.vr-arriba { display: flex; gap: var(--esp-3); align-items: flex-end; }
+.vr-arte { flex: 0 0 96px; }
+.vr-arte > * { width: 96px !important; border-radius: 10px; }
+.vr-info { min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.vr-info strong { font: 700 19px/1.2 var(--fuente-titulos); overflow-wrap: anywhere; }
+.vr-info small { font-size: 13px; color: var(--texto-2); }
+.vr-hace-aviso { margin: 2px 0 0; font-size: 12px; color: var(--texto-2); }
+.vr-letras { display: flex; gap: 6px; }
+.vr-letras .letra { flex: 1; min-width: 0; width: auto; height: 46px; border: 0; border-radius: 12px; font: 700 18px var(--fuente-titulos); cursor: pointer; opacity: .55; transition: opacity 120ms, transform 120ms; }
+.vr-letras .letra.activo { opacity: 1; transform: translateY(-2px); box-shadow: 0 0 0 2px var(--texto); }
+.vr-deslizador { display: flex; align-items: center; gap: var(--esp-3); }
+.vr-deslizador input { flex: 1; accent-color: var(--acento); height: 32px; }
+.vr-deslizador.vacio input { opacity: .4; }
+.vr-deslizador output { flex: 0 0 78px; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font: 700 18px var(--fuente-titulos); }
+.vr-deslizador.vacio output { font: 600 13px var(--fuente-texto); color: var(--texto-2); }
+.vr-resena { width: 100%; box-sizing: border-box; min-height: 64px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); font: 15px/1.4 var(--fuente-texto); resize: vertical; user-select: text; }
+.vr-hace { align-self: flex-start; font-size: 13px; }
+/* Al guardar, la tarjeta "se sella" */
+.vr-sello {
+  position: absolute; top: 18px; right: 14px; padding: 6px 12px; border: 3px solid var(--acento); border-radius: 8px;
+  color: var(--acento); font: 800 15px var(--fuente-titulos); letter-spacing: .08em; text-transform: uppercase;
+  transform: rotate(-12deg) scale(1.8); opacity: 0; pointer-events: none;
+}
+.vr-carta.sellada { box-shadow: 0 0 0 2px var(--acento), 0 10px 28px rgba(0, 0, 0, .14); }
+.vr-carta.sellada .vr-sello { animation: vr-sello 300ms cubic-bezier(.2, 1.6, .4, 1) forwards; }
+@keyframes vr-sello { to { transform: rotate(-12deg) scale(1); opacity: 1; } }
+.vr-botones .boton-principal { flex: 1.4; }
+.vr-fin { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); padding: var(--esp-5) 0; text-align: center; }
+.vr-fin strong { font: 700 20px var(--fuente-titulos); }
+.vr-fin .fila-botones { align-self: stretch; }
+@media (prefers-reduced-motion: reduce) { .vr-carta, .vr-carta.entra-der, .vr-carta.entra-izq { animation: none; transition: opacity 120ms; } .vr-carta.sale-izq, .vr-carta.sale-der { transform: none; } }
+
+/* Historial: "Sin nota" / "Sin reseña" y acceso a la valoración rápida */
+.hist-falta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 var(--esp-4) var(--esp-3); }
+.hist-falta .chip small { opacity: .7; margin-left: 2px; }
+.hist-falta .boton-principal { margin-left: auto; width: auto; padding: 0 var(--esp-4); }

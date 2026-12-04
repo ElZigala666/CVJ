@@ -53,6 +53,13 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   · Ajustes); la de CP: "Volver a CVJ" (enlace de salida), buscador (`data-cp-buscar-global` → `#cp/buscar`),
   Valorar y todas sus secciones con icono. Mi sala (≥ 768 px): tier list y favoritas grandes arriba
   (`tierSala`), bloques debajo y "Quiero ver" a lo ancho.
+- Valoración rápida (`js/valorar-rapido.js`, común): una tarjeta por título (letras S-F, deslizador, reseña
+  corta, "hace mucho"); siguiente con botón, deslizando o flechas (la tarjeta "se sella" al guardar); cada
+  tarjeta se pinta con lo guardado (`op.leer`). CP: `abrirColocar(tipo, ids?, titulo?)` de `js/cp/tiers.js`
+  (Tier list y Biblioteca → "Sin nota" / "Sin reseña"); CVJ: `js/valorar-rapido-cvj.js` (claves 'j:ID' /
+  'c:UUID'), desde el Historial del perfil ("Sin nota" / "Sin reseña"). "Hace mucho" (migración 072): CP
+  `matiz = 'hace'` (no cuenta en la tier list por defecto, fuera de `sinNota`, pestaña "Para revisitar" de la
+  Biblioteca); CVJ `valoraciones(_coleccion).hace_mucho` (fuera de "Sin nota"; ponerle nota lo quita).
 - Repintar: `pintarHtml(el, html)` (`js/ui.js`) en vez de `innerHTML` en lo que se actualiza
   con los datos: si el HTML es igual no toca nada; si cambia, solo los nodos afectados
   (clave: `data-k`, `href`, `id` o `src`; las imágenes no se recrean). `data-propio`: su

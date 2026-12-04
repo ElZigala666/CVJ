@@ -18,6 +18,7 @@ import { normalizarBusqueda } from '../psn-nombres.js';
 import { iconoFuente, plataformaParaValorar } from '../plataformas-ui.js';
 import { cuentasDe } from '../cuentas-ui.js';
 import { abrirValorar } from '../hoja-valorar.js';
+import { abrirValorarRapidoCvj, FALTA, claveDe } from '../valorar-rapido-cvj.js';
 import { textoHoras } from '../metricas.js';
 import { volver } from '../navegacion.js';
 const abrirAjustes = (...a) => import('../ajustes.js').then((m) => m.abrirAjustes(...a));
@@ -337,9 +338,16 @@ function renderPerfil(el, id, alSalir, pedida = null) {
     fecha: v.actualizado_en ?? v.creado_en,
   });
 
+  /** "Sin nota" / "Sin reseña" (solo en el mío y fuera de Pendientes). */
+  const faltaActiva = (activa) => (esMio && activa !== 'pendiente' ? FALTA[fHist.falta] : null);
+  const listaHistorial = (p, activa) => {
+    const falta = faltaActiva(activa);
+    return filtrar(falta ? p.historial[activa].filter(falta) : p.historial[activa], fHist, datosValoracion);
+  };
   const rejillaHistorial = (u, p) => {
     const activa = pestanaRecordada.get(id);
-    const lista = filtrar(p.historial[activa], fHist, datosValoracion);
+    const lista = listaHistorial(p, activa);
+    if (!lista.length && faltaActiva(activa)) return `<p class="historial-tab-vacia">${fHist.falta === 'nota' ? 'Todo lo de aquí tiene nota.' : 'Todo lo de aquí tiene reseña.'}</p>`;
     if (!lista.length) {
       return `<p class="historial-tab-vacia">${fHist.texto ? 'Ningún juego con ese nombre.' : textoVacio(activa, esMio, u.nombre)}</p>`;
     }
@@ -380,6 +388,14 @@ function renderPerfil(el, id, alSalir, pedida = null) {
           </button>`).join('')}
       </div>
       ${barraFiltro('hist', fHist)}
+      ${esMio && activa !== 'pendiente' ? (() => {
+        const n = Object.fromEntries(Object.entries(FALTA).map(([k, f]) => [k, p.historial[activa].filter(f).length]));
+        const total = faltaActiva(activa) ? listaHistorial(p, activa).length : 0;
+        return `<div class="hist-falta" data-k="hist-falta">
+          ${[['nota', 'Sin nota'], ['resena', 'Sin reseña']].map(([k, t]) => `<button type="button" class="chip${fHist.falta === k ? ' activo' : ''}" aria-pressed="${fHist.falta === k}" data-accion="falta" data-falta="${k}">${t} <small>${n[k]}</small></button>`).join('')}
+          ${total ? `<button type="button" class="boton-principal boton-pequeno" data-accion="rapido">Valorar rápido · ${total}</button>` : ''}
+        </div>`;
+      })() : ''}
       <div data-ref="rejilla-hist">${rejillaHistorial(u, p)}</div>`);
   };
 
@@ -605,6 +621,16 @@ function renderPerfil(el, id, alSalir, pedida = null) {
       return;
     }
     if (b.dataset.accion === 'vincular-psn') { abrirAjustes(alSalir, { psn: true }); return; }
+    if (b.dataset.accion === 'falta') {
+      fHist.falta = fHist.falta === b.dataset.falta ? null : b.dataset.falta;
+      pintarHistorial(datos.usuario(id) ?? yo, metricas.perfil(id));
+      return;
+    }
+    if (b.dataset.accion === 'rapido') {
+      const p = metricas.perfil(id);
+      abrirValorarRapidoCvj(listaHistorial(p, pestanaRecordada.get(id)).map(claveDe), fHist.falta === 'resena' ? 'Reseñas rápidas' : 'Valoración rápida');
+      return;
+    }
     if (b.dataset.accion === 'sin-valorar') {
       soloSinValorar = !soloSinValorar;
       try { localStorage.setItem(CLAVE_SIN_VALORAR, soloSinValorar ? '1' : '0'); } catch { /* nada */ }

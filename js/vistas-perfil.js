@@ -184,7 +184,7 @@ export function htmlTiersFuente(lista) {
     ${f.sub ? `<p class="tiers-sub">${f.sub(t)}</p>` : ''}
     ${barraTiers(lista, t)}
     <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : galeriaDe(t)}>
-      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 72 : 51 })), f.vacioRango, true)).join('')}
+      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 120 : 51 })), f.vacioRango, true)).join('')}
     </div>
     ${orden ? '' : botonImagen(lista)}`;
 }
@@ -249,7 +249,7 @@ export function cambioTiers(e) {
 function item(j, esColeccion, nota, pie, prioridad, seleccionable = true, clave = null) {
   return `
     <a class="tier-item${esColeccion ? ' es-coleccion' : ''}"${esColeccion || !seleccionable ? '' : ` data-sel="${j.igdb_id}"`}${clave ? ` data-orden="${esc(clave)}"` : ''} href="${metricas.rutaDe(j)}" data-precarga="${esc(j.cover_id ?? '')}" aria-label="${esc(j.nombre)}${esColeccion ? ' (colección)' : ''}, ${nota}" draggable="false">
-      ${portada(j, { clase: 'portada-tier', titulo: 'arriba', prioridad, ancho: modoTiers() === 'compacta' && !clave ? 72 : undefined })}
+      ${portada(j, { clase: 'portada-tier', titulo: 'arriba', prioridad, ancho: modoTiers() === 'compacta' && !clave ? 120 : undefined })}
       ${esColeccion ? '<span class="sello-coleccion mini">Colección</span>' : ''}
       <span class="tier-nota">${nota}${pie ? `<small class="tier-horas">${esc(pie)}</small>` : ''}</span>
     </a>`;

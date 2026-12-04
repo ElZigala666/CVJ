@@ -480,7 +480,7 @@ html[data-cp] #aviso { bottom: calc(100px + env(safe-area-inset-bottom)); }
 .cp-arrastrado .portada-tier { width: 100%; }
 body.cp-arrastrando { cursor: grabbing; }
 .cp-hueco { display: block; flex: 0 0 auto; width: 51px; aspect-ratio: 264 / 374; border-radius: 7px; border: 2px dashed var(--acento-base); background: color-mix(in srgb, var(--acento-base) 14%, transparent); }
-.tiers.compacta .cp-hueco { width: 72px; }
+.tiers.compacta .cp-hueco { width: 84px; }
 .tier-juegos:has(.tier-item, .cp-hueco) > .tier-vacio { display: none; }
 .cp-val-cuenta { margin-top: -4px; }
 
@@ -1481,9 +1481,9 @@ button.cp-cabecera-logo { padding: 0; border: 0; background: none; color: inheri
 .cp-tiers-v2 .tier-letra-l { font-size: 22px; }
 .cp-tiers-v2 .tier-rango { font-size: 10px; font-weight: 700; }
 .cp-tiers-v2 .tier-juegos { border-radius: 10px; background: color-mix(in srgb, var(--cp-tono) 5%, transparent); padding: 6px; gap: 5px; align-items: center; }
-.cp-tiers-v2 .tiers.compacta .portada-tier { width: 40px; border-radius: 5px; }
-.cp-tiers-v2 .tiers.compacta .tier-item .tier-nota { display: none; }
-.cp-tiers-v2 .tiers.compacta .tier-mas { width: 40px; height: 60px; min-width: 40px; border-radius: 5px; font-size: 12px; }
+.cp-tiers-v2 .tiers.compacta .tier-fila { min-height: 132px; }
+.cp-tiers-v2 .tiers.compacta .portada-tier { width: 84px; border-radius: 7px; }
+.cp-tiers-v2 .tiers.compacta .tier-mas { width: 64px; min-width: 64px; height: auto; align-self: stretch; border-radius: 7px; font-size: 16px; }
 .cp-colocar-hoja { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .cp-colocar-hoja > strong { font: 700 18px var(--fuente-titulos); }
 .cp-colocar-hoja .fila-botones, .cp-colocar-hoja > .boton-principal { align-self: stretch; }
@@ -1567,7 +1567,7 @@ button.cp-cabecera-logo { padding: 0; border: 0; background: none; color: inheri
   .cp-bib-fila .cp-bib-orden { margin-left: 8px; }
   .cp-biblioteca .cp-bib-rejilla { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px 14px; }
   .cp-tiers-v2 { padding: 0; max-width: 1000px; }
-  .cp-tiers-v2 .tiers.compacta .portada-tier { width: 56px; }
+  .cp-tiers-v2 .tiers.compacta .portada-tier { width: 104px; }
   .cp-colocar { max-width: 560px; }
   .cp-sagas { max-width: 1000px; }
   .cp-sagas .cp-seccion, .cp-sagas-lista { padding-left: 0; padding-right: 0; }
@@ -1666,3 +1666,16 @@ button.cp-cabecera-logo { padding: 0; border: 0; background: none; color: inheri
 .cpe-estilo small { font-size: 12px; color: var(--texto-2); }
 .cpe-mini { position: relative; width: 40px; height: 40px; flex: none; border-radius: 10px; box-shadow: inset 0 0 0 1px rgba(128, 128, 128, .3); }
 .cpe-mini b { position: absolute; left: 6px; bottom: 7px; width: 22px; height: 8px; border-radius: 2px; }
+
+/* Biblioteca: "Sin nota" / "Sin reseña" y la valoración rápida con esa lista */
+.cp-bib-falta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 16px 0; }
+.cp-bib-falta .cp-chip { height: 34px; padding: 0 12px; font-size: 12px; }
+.cp-bib-falta .cp-chip small { opacity: .7; }
+.cp-bib-rapido { margin-left: auto; height: 36px; padding: 0 14px; border-radius: 18px; font-size: 13px; }
+@media (min-width: 768px) { .cp-bib-falta { padding: 10px 0 0; max-width: 760px; } }
+/* Valoración rápida en CP: las piezas de la sala */
+.cp-vr .vr-carta { background: color-mix(in srgb, var(--cp-tono, #FFFFFF) 7%, var(--cp-butaca, var(--superficie))); color: var(--cp-crema, var(--texto)); }
+.cp-vr .vr-arte .cp-poster { width: 96px; }
+.cp-vr .vr-resena { background: color-mix(in srgb, var(--cp-sala, var(--fondo)) 70%, transparent); color: inherit; border-color: color-mix(in srgb, var(--cp-crema, var(--texto)) 18%, transparent); }
+.cp-vr .vr-sello { border-color: var(--acento-base); color: var(--acento-base); }
+.cp-vr .vr-carta.sellada { box-shadow: 0 0 0 2px var(--acento-base), 0 10px 28px rgba(0, 0, 0, .3); }

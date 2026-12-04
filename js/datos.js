@@ -1569,6 +1569,8 @@ export function guardarValoracion(v, onError) {
     // ¿Cuenta en mi tier list y los rankings? Por defecto sí, salvo en juegos sin final.
     cuenta_ranking: typeof v.cuentaRanking === 'boolean' ? v.cuentaRanking
       : typeof antes?.cuenta_ranking === 'boolean' ? antes.cuenta_ranking : !esOnline(id),
+    // "Lo jugué hace mucho": fuera de lo que falta por valorar. Ponerle nota lo quita.
+    hace_mucho: typeof v.haceMucho === 'boolean' ? v.haceMucho : (v.nota != null && !pendiente ? false : antes?.hace_mucho === true),
     creado_en: antes?.creado_en ?? ahora,
     actualizado_en: ahora,
   };
@@ -2100,6 +2102,7 @@ export function guardarValoracionColeccion(v, onError) {
     horas_extra: v.horasExtra !== undefined ? (v.horasExtra > 0 ? Math.round(v.horasExtra * 10) / 10 : null) : (antes?.horas_extra ?? null),
     cuenta_ranking: typeof v.cuentaRanking === 'boolean' ? v.cuentaRanking
       : typeof antes?.cuenta_ranking === 'boolean' ? antes.cuenta_ranking : !coleccion(v.coleccionId)?.es_online,
+    hace_mucho: typeof v.haceMucho === 'boolean' ? v.haceMucho : (v.nota != null && !pendiente ? false : antes?.hace_mucho === true),
     creado_en: antes?.creado_en ?? ahora,
     actualizado_en: ahora,
   };

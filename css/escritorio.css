@@ -453,7 +453,7 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
 .barra-escritorio { display: flex; }
 
 /* Tier list compacta en escritorio: portadas algo más grandes. */
-.tiers.compacta .portada-tier { width: 84px; }
+.tiers.compacta .portada-tier { width: 112px; }
 
 /* Todas las secciones en la barra lateral: si no caben, se desplaza. */
 @media (min-width: 768px) {

@@ -3,7 +3,7 @@
 export const MATICES = [
   { id: null, texto: 'Entera', nota: '' },
   { id: 'ratos', texto: 'A ratos', nota: 'Capítulos sueltos o alguna temporada. La nota es opcional.', soloSeries: true },
-  { id: 'hace', texto: 'Hace mucho', nota: 'No la recuerdas bien. La nota es opcional.' },
+  { id: 'hace', texto: 'Hace mucho', nota: 'No la recuerdas bien: no pide nota ni cuenta en tu tier list (salvo que la metas tú).' },
 ];
 /** Las series de más de 100 episodios (según TMDB) se marcan "A ratos" por defecto. */
 export const serieLarga = (m) => m?.tipo === 'serie' && Number(m.episodios) > 100;
@@ -11,8 +11,9 @@ export const serieLarga = (m) => m?.tipo === 'serie' && Number(m.episodios) > 10
 export const textoVista = (v, m) => (v.matiz === 'ratos' ? 'La ha visto (a ratos)' : v.matiz === 'hace' ? 'La vio hace tiempo' : m?.tipo === 'serie' ? 'Completa' : '');
 export const textoMatiz = (id) => MATICES.find((x) => x.id === (id || null))?.texto ?? '';
 
-/** Sin decir nada, ¿cuenta en la tier list? Con nota, siempre; sin ella, solo lo visto entero. */
-export const cuentaPorDefecto = (v) => !v?.matiz || v.nota != null;
+/** Sin decir nada, ¿cuenta en la tier list? Lo visto hace mucho, nunca (se trata casi como no
+ * vista); lo demás, con nota siempre y sin ella solo lo visto entero. */
+export const cuentaPorDefecto = (v) => v?.matiz !== 'hace' && (!v?.matiz || v.nota != null);
 
 /** Lo que cambia en la valoración al elegirlo (si cuenta o no, lo ajusta js/cp/datos.js). */
 export const cambiosMatiz = (id) => ({ matiz: id || null });

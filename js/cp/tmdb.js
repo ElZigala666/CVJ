@@ -2,6 +2,7 @@
 import { SUPABASE_BASE, SUPABASE_KEY } from '../config.js';
 import { senalConLimite } from '../datos.js';
 import * as datos from './datos.js';
+import { vestir } from './titulos.js';
 
 const URL_FUNCION = `${SUPABASE_BASE}/functions/v1/tmdb`;
 
@@ -15,6 +16,8 @@ async function llamar(cuerpo, signal) {
   let d = null;
   try { d = await r.json(); } catch { /* sin JSON */ }
   if (!r.ok) throw Object.assign(new Error(d?.error || `Error ${r.status}`), { estado: r.status });
+  // Cada película o serie, con el título que haya elegido (js/cp/titulos.js).
+  for (const m of [d?.medio, ...(d?.resultados ?? []), ...(d?.medios ?? []), ...(d?.saga?.partes ?? [])]) vestir(m);
   return d;
 }
 

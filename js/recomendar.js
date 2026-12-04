@@ -3,7 +3,8 @@
 //  · "Recomendar a…" en la ficha; "X te recomienda…" con las respuestas en la ficha y en los avisos;
 //  · "Te recomiendan" (pendientes de responder y aceptadas) y "Mis recomendaciones" en el perfil;
 //  · "Mejor recomendador" del grupo.
-// Estado de una recomendación: hecha (la ha visto o jugado) | si | no | pendiente.
+// Estado de una recomendación: ya (ya la había visto o jugado: no cuenta como acertada) | hecha (la ha
+// visto o jugado) | si | no | pendiente.
 import { icono } from './icons.js';
 import { esc, avatar, aviso, tiempoRelativo } from './ui.js';
 import { abrirHoja } from './hoja.js';
@@ -20,25 +21,28 @@ const fuentes = new Map();
 /**
  * Fuente: { lista(), cosa(r) → id, titulo(id), imagen(id, ancho) html, ruta(id), usuario(id),
  *   personas() (a quién se puede), hecha(uid, id) → valoración | null, crear(filas), responder(r, resp),
- *   marca?(u) → texto discreto junto a esa persona ('Sin CP'), aceptar, aceptada, yaHecha, hizo, verbo, unidad } (textos)
+ *   marca?(u) → texto discreto junto a esa persona ('Sin CP'), marcarYa(r, rect) (tras "Ya la había
+ *   visto": marcarla y ofrecer la nota), aceptar, aceptada, yaVi, yaAntes, yaHecha, hizo, verbo } (textos)
  */
 export function registrarFuente(id, f) { fuentes.set(id, { id, ...f }); }
 const fuente = (id) => fuentes.get(id);
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
-const estadoDe = (f, r) => (f.hecha(r.para, f.cosa(r)) ? 'hecha' : r.respuesta ?? 'pendiente');
+const estadoDe = (f, r) => (r.respuesta === 'ya' ? 'ya' : f.hecha(r.para, f.cosa(r)) ? 'hecha' : r.respuesta ?? 'pendiente');
 const validas = (f) => f.lista().filter((r) => f.usuario(r.de) && f.usuario(r.para) && f.titulo(f.cosa(r)));
 const recientes = (a, b) => String(b.creado_en).localeCompare(String(a.creado_en));
 /** Las que alguien tiene sin responder (y aún no ha visto o jugado). */
 export const pendientes = (id, uid) => { const f = fuente(id); return validas(f).filter((r) => r.para === uid && estadoDe(f, r) === 'pendiente').sort(recientes); };
 
-/** Cuántas ha hecho, cuántas le han aceptado y la nota media que les ponen. */
+/** Cuántas ha hecho, cuántas le han aceptado y la nota media que les ponen (sin las que ya
+ * conocían: ni a favor ni en contra). */
 function numeros(f, uid) {
   const suyas = validas(f).filter((r) => r.de === uid);
-  const notas = suyas.map((r) => f.hecha(r.para, f.cosa(r))?.nota).filter((n) => n != null).map(Number);
+  const cuentan = suyas.filter((r) => r.respuesta !== 'ya');
+  const notas = cuentan.map((r) => f.hecha(r.para, f.cosa(r))?.nota).filter((n) => n != null).map(Number);
   return {
-    suyas, total: suyas.length, notas: notas.length,
-    aceptadas: suyas.filter((r) => ['si', 'hecha'].includes(estadoDe(f, r))).length,
+    suyas, total: cuentan.length, notas: notas.length,
+    aceptadas: cuentan.filter((r) => ['si', 'hecha'].includes(estadoDe(f, r))).length,
     media: notas.length ? notas.reduce((a, b) => a + b, 0) / notas.length : null,
   };
 }
@@ -49,7 +53,7 @@ function numeros(f, uid) {
 /** Las respuestas. Van dentro de enlaces (avisos): son <span role="button"> con su delegado. */
 function botones(f, r) {
   const b = (resp, texto, clase) => `<span role="button" tabindex="0" class="rec-boton ${clase}" data-rec-resp="${resp}" data-rec="${esc(r.id)}" data-rec-fuente="${f.id}">${texto}</span>`;
-  return `<span class="rec-botones">${b('si', f.aceptar, 'si')}${f.yaVi ? b('ya', f.yaVi, 'no') : ''}${b('no', 'Ni de coña', 'no')}</span>`;
+  return `<span class="rec-botones">${b('si', f.aceptar, 'si')}${b('ya', f.yaVi, 'no')}${b('no', 'Ni de coña', 'no')}</span>`;
 }
 
 /** En un aviso: las respuestas si sigue pendiente, o qué respondí. */
@@ -59,7 +63,7 @@ export function respuestaEnAviso(id, recId) {
   if (!r || r.para !== usuarioActual()?.id) return '';
   const e = estadoDe(f, r);
   if (e === 'pendiente') return botones(f, r);
-  return `<span class="rec-dicho">${e === 'si' ? `Respondiste: ${f.aceptar}` : e === 'no' ? 'Respondiste: Ni de coña' : f.yaHecha}</span>`;
+  return `<span class="rec-dicho">${e === 'si' ? `Respondiste: ${f.aceptar}` : e === 'no' ? 'Respondiste: Ni de coña' : e === 'ya' ? `Respondiste: ${f.yaVi}` : f.yaHecha}</span>`;
 }
 
 const mensaje = (r) => (r.mensaje ? `<span class="rec-mensaje">«${esc(r.mensaje)}»</span>` : '');
@@ -80,6 +84,7 @@ function filaRecibida(f, r) {
 const TEXTO_ESTADO = (f, r) => {
   const e = estadoDe(f, r);
   if (e === 'hecha') { const n = f.hecha(r.para, f.cosa(r)).nota; return n != null ? `le puso ${formatearNota(n)}` : f.hizo; }
+  if (e === 'ya') return f.yaAntes;
   return e === 'si' ? `dijo «${f.aceptar}»` : e === 'no' ? 'dijo «Ni de coña»' : 'sin responder';
 };
 const filaEnviada = (f, r) => `
@@ -118,7 +123,7 @@ export function htmlResponder(id) {
       </article>`;
   }).join('');
 }
-const MIO = (f, r) => ({ hecha: f.yaHecha.replace(/^Ya l[ao] ha /, (t) => t.replace('ha', 'has')), si: `Dijiste «${f.aceptar}»`, no: 'Dijiste «Ni de coña»', pendiente: 'Sin responder' }[estadoDe(f, r)]);
+const MIO = (f, r) => ({ hecha: f.yaHecha.replace(/^Ya l[ao] ha /, (t) => t.replace('ha', 'has')), si: `Dijiste «${f.aceptar}»`, ya: `Dijiste «${f.yaVi}»`, no: 'Dijiste «Ni de coña»', pendiente: 'Sin responder' }[estadoDe(f, r)]);
 export function htmlRecibidas(id) {
   const f = fuente(id);
   return validas(f).filter((r) => r.para === usuarioActual()?.id).sort(recientes).map((r) => {
@@ -257,11 +262,15 @@ function alPulsar(e) {
   const r = f.lista().find((x) => x.id === b.dataset.rec);
   if (!r || r.respuesta) return;
   b.closest('.hoja [data-rec-fila]')?.remove();
-  if (b.dataset.recResp === 'ya') { f.marcarYa(r, b); return; }
-  const si = b.dataset.recResp === 'si';
-  Promise.resolve(f.responder(r, si ? 'si' : 'no')).then((ok) => {
+  const resp = b.dataset.recResp;
+  // "Ya la había visto": primero la respuesta (así la nota que ponga no cuenta como acertada) y
+  // luego, si quiere, la valoración.
+  const sitio = b.getBoundingClientRect();
+  Promise.resolve(f.responder(r, resp)).then((ok) => {
     if (ok) { datosCvj.refrescar(); window.dispatchEvent(new Event('cvj:soyese')); } // sus avisos, al día
-    if (ok) aviso(si ? f.alAceptar : `Se lo decimos a ${f.usuario(r.de)?.nombre ?? 'quien te la recomendó'}`);
+    if (!ok) return;
+    if (resp === 'ya') { f.marcarYa(r, sitio); return; }
+    aviso(resp === 'si' ? f.alAceptar : `Se lo decimos a ${f.usuario(r.de)?.nombre ?? 'quien te la recomendó'}`);
   });
 }
 document.addEventListener('click', alPulsar, true);

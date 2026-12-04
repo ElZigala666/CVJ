@@ -127,6 +127,25 @@ const paisesDe = (d: Obj): string[] => (d.origin_country?.length ? d.origin_coun
 /** "Rocky - Colección", "Colección Alien", "Rocky Collection" → el nombre a secas. */
 const nombreSaga = (t?: string | null) => limpio(t?.replace(/\s*[-–:]?\s*[([]?\s*(colecci[oó]n|collection)\s*[)\]]?\s*$/i, "").replace(/^colecci[oó]n\s+(de\s+)?/i, ""));
 
+/** El título en inglés y los alternativos (de append_to_response translations,alternative_titles). */
+function titulosDe(d: Obj, peli: boolean): { titulo_en: string | null; titulos_alt: string[] | null } {
+  const original = limpio(peli ? d.original_title : d.original_name);
+  const trad = (d.translations?.translations ?? []).filter((t: Obj) => t.iso_639_1 === "en");
+  const enUs = trad.find((t: Obj) => t.iso_3166_1 === "US") ?? trad[0];
+  const titulo_en = limpio(peli ? enUs?.data?.title : enUs?.data?.name) ?? (d.original_language === "en" ? original : null);
+  const clave = (t: string) => t.toLowerCase().replace(/\s+/g, " ").trim();
+  const ya = new Set([limpio(peli ? d.title : d.name), original, titulo_en].filter(Boolean).map((t) => clave(t as string)));
+  const alt: string[] = [];
+  for (const t of d.alternative_titles?.titles ?? d.alternative_titles?.results ?? []) {
+    const x = limpio(t.title);
+    if (!x || x.length > 120 || ya.has(clave(x))) continue;
+    ya.add(clave(x));
+    alt.push(x);
+    if (alt.length >= 20) break;
+  }
+  return { titulo_en, titulos_alt: d.alternative_titles ? alt : null };
+}
+
 function filaPelicula(d: Obj, en?: Obj | null): Obj {
   const directores = (d.credits?.crew ?? []).filter((c: Obj) => c.job === "Director").map((c: Obj) => c.name);
   return {
@@ -135,6 +154,7 @@ function filaPelicula(d: Obj, en?: Obj | null): Obj {
     tmdb_id: d.id,
     titulo: limpio(d.title) ?? limpio(d.original_title) ?? limpio(en?.title) ?? "Sin título",
     titulo_original: limpio(d.original_title),
+    ...titulosDe(d, true),
     anio: anioDe(d.release_date),
     poster: d.poster_path ?? en?.poster_path ?? null,
     fondo: d.backdrop_path ?? null,
@@ -162,6 +182,7 @@ function filaSerie(d: Obj, en?: Obj | null): Obj {
     tmdb_id: d.id,
     titulo: limpio(d.name) ?? limpio(d.original_name) ?? limpio(en?.name) ?? "Sin título",
     titulo_original: limpio(d.original_name),
+    ...titulosDe(d, false),
     anio: anioDe(d.first_air_date),
     poster: d.poster_path ?? en?.poster_path ?? null,
     fondo: d.backdrop_path ?? null,
@@ -187,7 +208,7 @@ function partirId(id: unknown): { tipo: "pelicula" | "serie"; tmdbId: number } {
 /** Ficha completa en español (y lo que falte, en inglés). */
 async function fichaTmdb(tipo: "pelicula" | "serie", tmdbId: number): Promise<Obj> {
   const ruta = tipo === "pelicula" ? `/movie/${tmdbId}` : `/tv/${tmdbId}`;
-  const d = await tmdb(ruta, { language: "es-ES", ...(tipo === "pelicula" ? { append_to_response: "credits" } : {}) });
+  const d = await tmdb(ruta, { language: "es-ES", append_to_response: tipo === "pelicula" ? "credits,translations,alternative_titles" : "translations,alternative_titles" });
   const falta = !limpio(d.overview) || !d.poster_path || !limpio(tipo === "pelicula" ? d.title : d.name);
   const en = falta ? await tmdb(ruta, { language: "en-US" }).catch(() => null) : null;
   return tipo === "pelicula" ? filaPelicula(d, en) : filaSerie(d, en);
@@ -204,8 +225,21 @@ async function guardar(fila: Obj) {
 async function buscar(texto: string, pagina = 1): Promise<Obj> {
   const q = texto.trim().slice(0, 100);
   if (q.length < 2) return { resultados: [] };
-  const r = await tmdb("/search/multi", { query: q, language: "es-ES", include_adult: "false", page: String(Math.min(500, Math.max(1, Math.trunc(pagina) || 1))) });
-  const base = (r.results ?? []).filter((x: Obj) => x.media_type === "movie" || x.media_type === "tv");
+  const pag = String(Math.min(500, Math.max(1, Math.trunc(pagina) || 1)));
+  // En español y, a la vez, en inglés: el título inglés también cuenta para ordenar ("spirited away").
+  const [r, ingles] = await Promise.all([
+    tmdb("/search/multi", { query: q, language: "es-ES", include_adult: "false", page: pag }),
+    tmdb("/search/multi", { query: q, language: "en-US", include_adult: "false", page: pag }).catch(() => ({ results: [] } as Obj)),
+  ]);
+  const enIngles = new Map<number, string>((ingles.results ?? []).map((x: Obj) => [x.id, x.title ?? x.name]));
+  const buscado = normal(q);
+  // Coincide con el título en español, el original o el inglés: entero (3), al principio (2) o dentro (1).
+  const parecido = (x: Obj) => Math.max(0, ...[x.title, x.name, x.original_title, x.original_name, enIngles.get(x.id)]
+    .filter(Boolean).map((t) => { const n = normal(t); return n === buscado ? 3 : n.startsWith(buscado) ? 2 : n.includes(buscado) ? 1 : 0; }));
+  const base = (r.results ?? []).filter((x: Obj) => x.media_type === "movie" || x.media_type === "tv")
+    .map((x: Obj, i: number) => ({ x, i, p: parecido(x) }))
+    .sort((a: Obj, b: Obj) => b.p - a.p || a.i - b.i)
+    .map((a: Obj) => a.x);
   // Las primeras, con su ficha (duración o temporadas y quién la dirige); el resto, lo básico.
   const conFicha = await Promise.all(base.map((x: Obj, i: number) => {
     const tipo = x.media_type === "movie" ? "pelicula" : "serie";

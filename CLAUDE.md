@@ -345,7 +345,13 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   idiomas y países (`js/cp/gustos.js`; `medios.idioma` y `medios.paises`); no se acaba nunca.
   Buscar: arriba "Quizá buscas" (≤ 3, `js/cp/parecidos.js`: parecido del título + popularidad + grupo;
   candidatos de `cp_parecidos()` sobre `cp_titulos`, migración 058: unos 8000 títulos que llena la
-  acción `catalogo`, cron `cp-catalogo` diario) y debajo todo lo de TMDB, sin repetir.
+  acción `catalogo`, cron `cp-catalogo` diario) y debajo todo lo de TMDB, sin repetir. La acción `buscar`
+  busca también en inglés y pone primero lo que coincide con el título español, original o inglés.
+  Títulos (migración 075): `medios.titulo_en` y `titulos_alt` (los guarda la ficha); "Títulos en: español /
+  original / inglés" (`cp_preferencias.titulos`, Ajustes de CP): `js/cp/titulos.js` viste cada medio
+  (`vestir`: `titulo` = el elegido, `titulo_es` = el español) al llegar de la función (`llamar` de tmdb.js)
+  y en `construir` de datos.js; al cambiarlo, evento `cvj:cp-titulos`. Buscar en local: `titulosDe(m)`.
+  En la ficha, debajo, el original (o el español si se ve el original: `otroTitulo`).
   Personas: fila de avatares arriba en la Cartelera. Salas con pestañas en la ruta (`rutaInterna()`):
   `#cp/perfil/{id}/comparar` (la de otro) y `#cp/perfil/{yo}/afinidad` (la mía), `js/cp/afinidad.js`.
   Selección múltiple (`js/cp/seleccion.js`: el componente de CVJ, `data-sel="p603"`, `data-lista`;
@@ -540,9 +546,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   solo lee las suyas y marca con `marcar_avisos()`. `usuarios.avisos_resumen` = grupos apagados
   en el resumen al entrar. Un tipo nuevo de aviso: disparador + texto en `js/avisos.js`.
 - `recomendaciones` (juego) y `cp_recomendaciones` (medio), migración 059: de, para, mensaje ≤ 200,
-  `respuesta` null/si/no (lo único que cambia la app), `hecha_en` y `nota` (disparadores al puntuar).
-  Lo ya jugado o visto por esa persona no se inserta. Avisos rec, rec_no y rec_hecha (notificaciones
-  o cp_avisos). Sin huella.
+  `respuesta` null/si/no/ya (lo único que cambia la app), `hecha_en` y `nota` (disparadores al puntuar).
+  Lo ya jugado o visto por esa persona no se inserta. 'ya' (migración 074) = "Ya la había visto / Ya lo
+  había jugado": abre la valoración (CP: Vista + letras; CVJ: Valorar), no cuenta en las cifras de quien
+  la mandó (ni hechas, ni aceptadas, ni nota media) y no da `hecha_en`. Avisos rec, rec_no, rec_ya y
+  rec_hecha (notificaciones o cp_avisos). Sin huella.
 - "Soy ese" (migración 060): `se_grupos`, `se_personajes` (los llenan las acciones `personajes` de las
   funciones igdb y tmdb, se repasan a los 14 días; `foto_auto` 'tmdb:/ruta' | 'igdb:id', primero lo
   etiquetado en TMDB de ese actor en esa obra; `foto` = la del admin), `se_asignaciones` (una por
@@ -568,6 +576,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - Fotos por cualquiera (migración 068): `se_cambiar_foto()` (solo URL de TMDB, IGDB o Fandom, y reencuadrar;
   `se_fotos_cambios`, PRIVADA); al admin, aviso `se_foto` (antes, ahora y Deshacer: `se_deshacer_foto`), sin capas.
 - Orden de personajes: `se.porImportancia` (protagonistas, `orden`, nombre); los hechos a mano, `orden` 5000.
+  En el perfil, el de cada uno (migración 076, `usuarios.se_orden` = {g: [sagas], p: [personajes]}):
+  "Ordenar" en la vitrina de mi perfil y en Soy ese (`data-se-ordenar`, hoja con tirador y ↑/↓);
+  `enSuOrden`, `misPersonajes`. Tocar un personaje en la vitrina = `rutaPersonaje(a)`
+  (`…/grupo/{g}/{personaje}`: la saga con su hoja abierta).
   Nombres repetidos en una obra (TMDB): el primero del reparto se lo queda y los demás, "Barbie (Issa Rae)".
 - Gestión (migración 065): `se_resolver(grupo)` tras cada cambio (propuesta cumplida = pacto; sin sentido =
   retirada). Admin: `se_eliminar` (los importados quedan `oculto`), `se_fusionar`, `se_recuperar`,

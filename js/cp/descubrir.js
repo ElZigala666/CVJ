@@ -9,6 +9,7 @@ import { usuarioActual } from '../sesion.js';
 import * as datos from './datos.js';
 import * as tmdb from './tmdb.js';
 import { marcas } from './marcar.js';
+import { vestir } from './titulos.js';
 import { esc, poster, rutaMedio, tituloSeccion, visto, ESTADOS } from './ui.js';
 
 const CLAVE = 'cvj.cp.filas.v1';
@@ -31,6 +32,9 @@ const filas = new Map();
 try {
   for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(CLAVE) || '{}'))) if (Date.now() - v.en < HORAS) filas.set(k, v);
 } catch { /* nada */ }
+const vestirFilas = () => { for (const f of filas.values()) for (const m of f.lista ?? []) vestir(m); };
+vestirFilas();
+window.addEventListener('cvj:cp-titulos', () => { vestirFilas(); avisar(); });
 function guardar() {
   try {
     // Solo la primera página de cada fila: lo justo para pintar al abrir.

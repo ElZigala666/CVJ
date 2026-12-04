@@ -5,7 +5,7 @@
 //  · un personaje con una asignación es de esa persona; con dos o más, está en disputa.
 import { SUPABASE_URL, SUPABASE_BASE, SUPABASE_KEY, URL_FUNCION_IGDB } from './config.js';
 import { icono } from './icons.js';
-import { esc, avatar, tiempoRelativo } from './ui.js';
+import { esc, avatar, tiempoRelativo, aviso } from './ui.js';
 import * as datos from './datos.js';
 import { usuarioActual } from './sesion.js';
 
@@ -211,6 +211,8 @@ export const gente = () => (datos.estado.usuarios ?? []).filter((u) => u.activo 
 export const base = (ambito) => (ambito === 'cp' ? '#cp/soyese' : '#soyese');
 /** portal: desde dónde se abre (desde CVJ se gestionan también los de CP, sin entrar en CP). */
 export const rutaGrupo = (g, portal = ambitoDe(g)) => `${base(portal)}/grupo/${g}`;
+/** La saga con la hoja de ese personaje abierta. */
+export const rutaPersonaje = (a, portal = ambitoDe(a.grupo)) => `${rutaGrupo(a.grupo, portal)}/${a.personaje_id}`;
 export const conCp = () => !!datos.usuario(usuarioActual()?.id)?.cp_activo;
 /** Lo que se ve en cada portal: en CP, lo suyo; en CVJ, los juegos y, con CP activado, también CP. */
 export const ambitosDe = (portal) => (portal === 'cp' ? ['cp'] : conCp() ? ['cvj', 'cp'] : ['cvj']);
@@ -357,10 +359,20 @@ export function htmlEnFicha(ids, titulo, nombres = {}) {
   }).join('');
 }
 
+// Su orden (modo "Ordenar", migración 076): usuarios.se_orden = { g: [grupos], p: [personajes] }.
+// Lo que no está, detrás y en el orden de siempre.
+const ordenDe = (uid) => datos.usuario(uid)?.se_orden ?? {};
+const puesto = (lista, id) => { const i = Array.isArray(lista) ? lista.indexOf(id) : -1; return i < 0 ? 1e9 : i; };
+/** Sus personajes en su orden (CP: la tarjeta de Mi sala). */
+export const enSuOrden = (uid, lista) => { const o = ordenDe(uid).p; return [...lista].sort((x, y) => puesto(o, x.personaje_id) - puesto(o, y.personaje_id) || porImportancia(x.personaje, y.personaje)); };
+
 /** Los personajes de alguien en un perfil: en el de CVJ, también los de CP (si lo tiene activado). */
-const suyos = (uid, portal) => [...asignaciones(portal), ...(portal === 'cvj' ? asignaciones('cp') : [])].filter((a) => a.usuario_id === uid).sort((x, y) => porImportancia(x.personaje, y.personaje));
+const suyos = (uid, portal) => enSuOrden(uid, [...asignaciones(portal), ...(portal === 'cvj' ? asignaciones('cp') : [])].filter((a) => a.usuario_id === uid));
+export const misPersonajes = suyos;
+/** Sus sagas en su orden: sin orden propio, primero las que comparte con más gente. */
+const sagasEnOrden = (uid, grupos) => { const o = ordenDe(uid).g; return [...grupos].sort((a, b) => puesto(o, a) - puesto(o, b) || deGrupo(b).length - deGrupo(a).length || nombreGrupo(a).localeCompare(nombreGrupo(b), 'es')); };
 const miniSuyo = (a, portal) => `
-  <a class="se-mini${enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${rutaGrupo(a.grupo, portal)}" data-k="${esc(a.id)}">
+  <a class="se-mini${enDisputa(a.personaje_id) ? ' disputa' : ''}" href="${rutaPersonaje(a, portal)}" data-k="${esc(a.id)}">
     ${foto(a.personaje, 72)}${marcaCp(a.ambito, portal)}<span><strong>${esc(a.personaje.nombre)}</strong></span><small>${enDisputa(a.personaje_id) ? 'En disputa' : esc(nombreGrupo(a.grupo))}</small>
   </a>`;
 
@@ -373,8 +385,7 @@ export function htmlVitrina(uid, portal, titulo) {
   const l = suyos(uid, portal);
   const pend = uid === yo ? ambitosDe(portal).flatMap((a) => pendientesPara(yo, a)).length : 0;
   if (!l.length && uid !== yo) return '';
-  const compartidas = [...new Set(l.map((a) => a.grupo))].map((g) => ({ g, as: deGrupo(g) })).filter((x) => x.as.length > 1)
-    .sort((a, b) => b.as.length - a.as.length);
+  const compartidas = sagasEnOrden(uid, new Set(l.map((a) => a.grupo))).map((g) => ({ g, as: deGrupo(g) })).filter((x) => x.as.length > 1);
   const bloques = compartidas.slice(0, 3);
   const enBloque = new Set(bloques.map((x) => x.g));
   const resto = l.filter((a) => !enBloque.has(a.grupo));
@@ -388,17 +399,18 @@ export function htmlVitrina(uid, portal, titulo) {
   };
   return `
     <section class="se-vitrina" data-k="se-vitrina">
-      <div class="se-vit-cab">${titulo('Soy ese')}${pend ? `<a class="se-vit-n" href="${base(portal)}">${pend === 1 ? '1 propuesta' : `${pend} propuestas`}</a>` : ''}<a class="se-vit-todo" href="${base(portal)}">Ver todo ›</a></div>
+      <div class="se-vit-cab">${titulo('Soy ese')}${pend ? `<a class="se-vit-n" href="${base(portal)}">${pend === 1 ? '1 propuesta' : `${pend} propuestas`}</a>` : ''}${uid === yo && l.length > 1 ? `<button type="button" class="se-vit-ordenar" data-se-ordenar data-portal="${portal}">Ordenar</button>` : ''}<a class="se-vit-todo" href="${base(portal)}">Ver todo ›</a></div>
       ${bloques.map(({ g, as }) => {
     const orden = [...as].sort((a, b) => (b.usuario_id === uid) - (a.usuario_id === uid) || porImportancia(a.personaje, b.personaje));
     return `
-        <a class="se-vit-bloque" href="${rutaGrupo(g, portal)}" data-k="vb-${esc(g)}">
+        <div class="se-vit-bloque" data-k="vb-${esc(g)}">
           ${fondoHtml(g, 780)}
+          <a class="se-vit-fondo" href="${rutaGrupo(g, portal)}" aria-label="${esc(nombreGrupo(g))}"></a>
           <span class="se-vit-texto"><strong>${esc(nombreGrupo(g))}${ambitoDe(g) !== portal ? '<i class="se-cp en-linea">CP</i>' : ''}</strong><small>${esc(frase(orden))}</small></span>
-          <span class="se-vit-caras">${orden.slice(0, 2).map((a) => `<span class="se-cara${a.usuario_id === uid ? ' mia' : ''}" style="--se-cara:62px"><span>${foto(a.personaje, 62, 'alta')}${avatar(datos.usuario(a.usuario_id), 24)}</span><strong>${esc(a.personaje.nombre)}</strong></span>`).join('')}</span>
-        </a>`;
+          <span class="se-vit-caras">${orden.slice(0, 2).map((a) => `<a class="se-cara${a.usuario_id === uid ? ' mia' : ''}" href="${rutaPersonaje(a, portal)}" style="--se-cara:62px"><span>${foto(a.personaje, 62, 'alta')}${avatar(datos.usuario(a.usuario_id), 24)}</span><strong>${esc(a.personaje.nombre)}</strong></a>`).join('')}</span>
+        </div>`;
   }).join('')}
-      ${resto.length ? `<div class="se-vit-fichas">${resto.slice(0, 6).map((a) => `<a href="${rutaGrupo(a.grupo, portal)}" data-k="vf-${esc(a.id)}">${foto(a.personaje, 28)}<strong>${esc(a.personaje.nombre)}</strong>${a.ambito !== portal ? '<i class="se-cp en-linea">CP</i>' : ''}</a>`).join('')}${resto.length > 6 ? `<button type="button" data-se-todos="${esc(uid)}" data-portal="${portal}">+${resto.length - 6}</button>` : ''}</div>` : ''}
+      ${resto.length ? `<div class="se-vit-fichas">${resto.slice(0, 6).map((a) => `<a href="${rutaPersonaje(a, portal)}" data-k="vf-${esc(a.id)}">${foto(a.personaje, 28)}<strong>${esc(a.personaje.nombre)}</strong>${a.ambito !== portal ? '<i class="se-cp en-linea">CP</i>' : ''}</a>`).join('')}${resto.length > 6 ? `<button type="button" data-se-todos="${esc(uid)}" data-portal="${portal}">+${resto.length - 6}</button>` : ''}</div>` : ''}
       ${!l.length ? '<p class="se-nota">Aún no eres nadie. Elige personaje en la ficha de un juego o en «Ver todo».</p>' : ''}
     </section>`;
 }
@@ -413,6 +425,86 @@ document.addEventListener('click', (e) => {
     html: `<div class="se-rejilla se-hoja-todos">${l.map((a) => miniSuyo(a, b.dataset.portal)).join('')}</div>`,
     alMontar(cuerpo, cerrar) { cuerpo.addEventListener('click', (ev) => { if (ev.target.closest('a[href]')) cerrar(true); }); },
   }));
+});
+
+// ---------------------------------------------------------------------------
+// Ordenar mis sagas y mis personajes (arrastrando por el tirador, o con ↑/↓)
+// ---------------------------------------------------------------------------
+function abrirOrdenar(portal) {
+  const yo = usuarioActual()?.id;
+  if (!yo) return;
+  const mios = suyos(yo, portal);
+  const sagas = sagasEnOrden(yo, new Set(mios.map((a) => a.grupo)));
+  const fila = (k, cara, nombre, sub) => `
+    <li class="se-ord-fila" data-id="${esc(k)}">
+      <span class="se-ord-tirador" aria-hidden="true">${icono('arrastrar', { tam: 18, color: 'currentColor' })}</span>
+      ${cara}<span class="se-ord-texto"><strong>${esc(nombre)}</strong>${sub ? `<small>${esc(sub)}</small>` : ''}</span>
+      <button type="button" class="se-ord-mover" data-mover="-1" aria-label="Subir">${icono('desplegable', { tam: 12, color: 'currentColor' })}</button>
+      <button type="button" class="se-ord-mover abajo" data-mover="1" aria-label="Bajar">${icono('desplegable', { tam: 12, color: 'currentColor' })}</button>
+    </li>`;
+  import('./hoja.js').then((m) => m.abrirHoja({
+    titulo: 'Ordenar',
+    antetitulo: 'Soy ese',
+    html: `
+      <div class="se-ordenar">
+        <p class="ajustes-nota">Así los verán todos en tu perfil. Arrastra o usa las flechas.</p>
+        ${sagas.length > 1 ? `<h3 class="se-ord-titulo">Sagas</h3><ol class="se-ord-lista" data-lista-orden="g">${sagas.map((g) => fila(g, fondoMini(g), nombreGrupo(g), ambitoDe(g) !== portal ? 'CP' : '')).join('')}</ol>` : ''}
+        <h3 class="se-ord-titulo">Personajes</h3>
+        <ol class="se-ord-lista" data-lista-orden="p">${mios.map((a) => fila(a.personaje_id, foto(a.personaje, 40), a.personaje.nombre, nombreGrupo(a.grupo))).join('')}</ol>
+      </div>`,
+    alMontar(cuerpo) {
+      const guardar = () => {
+        const leer = (k) => [...cuerpo.querySelectorAll(`[data-lista-orden="${k}"] > [data-id]`)].map((x) => x.dataset.id);
+        const antes = ordenDe(yo);
+        // Lo de otro portal que no sale aquí (CP sin activar) conserva su sitio, detrás.
+        const g = leer('g').length ? leer('g') : sagas;
+        const p = leer('p');
+        const nuevo = { g: [...g, ...(antes.g ?? []).filter((x) => !g.includes(x))].slice(0, 300), p: [...p, ...(antes.p ?? []).filter((x) => !p.includes(x))].slice(0, 300) };
+        datos.actualizarUsuario(yo, { se_orden: nuevo }, aviso, 'No se ha podido guardar el orden. Se ha deshecho el cambio.');
+      };
+      cuerpo.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-mover]');
+        if (!b) return;
+        const li = b.closest('[data-id]');
+        const otro = b.dataset.mover === '-1' ? li.previousElementSibling : li.nextElementSibling;
+        if (!otro) return;
+        if (b.dataset.mover === '-1') otro.before(li); else otro.after(li);
+        b.focus();
+        guardar();
+      });
+      // Arrastrar por el tirador (ratón y táctil): la fila sigue al dedo entre sus hermanas.
+      let arr = null;
+      cuerpo.addEventListener('pointerdown', (e) => {
+        const t = e.target.closest('.se-ord-tirador');
+        if (!t) return;
+        e.preventDefault();
+        const li = t.closest('[data-id]');
+        arr = { li, id: e.pointerId };
+        li.classList.add('arrastrando');
+        t.setPointerCapture?.(e.pointerId);
+      });
+      cuerpo.addEventListener('pointermove', (e) => {
+        if (!arr || e.pointerId !== arr.id) return;
+        const hermanas = [...arr.li.parentElement.children].filter((x) => x !== arr.li);
+        const debajo = hermanas.find((x) => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+        if (debajo) { if (debajo !== arr.li.nextElementSibling) debajo.before(arr.li); } else if (arr.li.nextElementSibling) arr.li.parentElement.append(arr.li);
+      });
+      const soltar = () => { if (!arr) return; arr.li.classList.remove('arrastrando'); arr = null; guardar(); };
+      cuerpo.addEventListener('pointerup', soltar);
+      cuerpo.addEventListener('pointercancel', soltar);
+    },
+  }));
+}
+/** La miniatura de una saga en "Ordenar": su arte o, sin él, un cuadro con la inicial. */
+function fondoMini(g) {
+  const u = arte(g, 300);
+  return u ? `<img class="se-ord-arte" src="${esc(u)}" alt="" loading="lazy">` : `<span class="se-ord-arte">${esc(nombreGrupo(g).slice(0, 1))}</span>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-se-ordenar]');
+  if (!b) return;
+  e.preventDefault();
+  abrirOrdenar(b.dataset.portal || 'cvj');
 });
 
 /** Acceso redondo (como "Proponer" en Inicio), con los pactos que me esperan. */

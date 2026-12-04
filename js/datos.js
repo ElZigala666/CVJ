@@ -51,8 +51,9 @@ const COLUMNAS_JUEGO = 'igdb_id, nombre, slug, cover_id, anio, plataformas, desa
  */
 const TABLAS = [
   // v5: con barra (migración 048), preferencias (049), tiers_orden (050) y CP (051, 053): la caché de antes se pide una vez.
-  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '5',
-    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden, cp_activo, cp_tiers_orden, cp_preferencias`,
+  // v6: con se_orden (076).
+  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '6',
+    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden, cp_activo, cp_tiers_orden, cp_preferencias, se_orden`,
     alt: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado` },
   { k: 'valoraciones', t: 'valoraciones', orden: ['id'], esencial: true },
   // v: con arte_id (cabecera del perfil): la caché de antes se vuelve a pedir una vez.

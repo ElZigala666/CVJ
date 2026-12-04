@@ -3,6 +3,7 @@
 //   cabecera: { tipo: 'telon' | 'arte' | 'liso', medio } (la de Mi sala)
 //   sagas: { si: [ids], no: [ids] } (las que sigo o no a mano: js/cp/pantallas/sagas.js)
 //   barra: { pestanas, inicio } (js/cp/barra.js) · cartelera: secciones visibles, en su orden.
+//   titulos: 'es' | 'original' | 'en' (js/cp/titulos.js).
 // La sala y el acento se aplican en <html data-cp> (variables en línea), y se quitan al salir.
 import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';

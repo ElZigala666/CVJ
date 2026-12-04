@@ -23,7 +23,8 @@ const FILTROS = [['todo', 'Todo'], ['cvj', 'Videojuegos'], ['cp', 'Cine y series
 /** ambito: el portal desde el que se abre. Desde CVJ se gestionan los dos. */
 export function montar(el, { ambito: portal, params = [], nav = '' }) {
   const yo = usuarioActual();
-  const [sub, id] = params;
+  const [sub, id, abrirAl] = params;
+  let porAbrir = sub === 'grupo' ? abrirAl ?? null : null; // /grupo/{id}/{personaje}: abre su hoja al llegar
   const ambito = sub === 'grupo' ? se.ambitoDe(id) : portal;
   const s = { texto: '', error: null, pidiendo: false, ocupado: false };
   let vivo = true;
@@ -188,6 +189,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     return `
       ${barra('Soy ese', 'Pacto de caballeros')}
       ${todos.length > 1 ? `<div class="segmentado" role="tablist" aria-label="Qué ver">${FILTROS.map(([v, t]) => `<button type="button" role="tab" class="${filtro === v ? 'activo' : ''}" aria-selected="${filtro === v}" data-se-filtro="${v}">${t}</button>`).join('')}</div>` : ''}
+      ${se.misPersonajes(yo.id, portal).length > 1 ? `<button type="button" class="enlace-discreto se-ordenar-enlace" data-se-ordenar data-portal="${portal}">Ordenar mis personajes</button>` : ''}
       ${peticiones ? `<a class="se-pendiente" href="${se.base(portal)}/solicitudes">${icono('imagen', { tam: 20, color: 'currentColor' })}<span>${peticiones === 1 ? '1 solicitud de personajes' : `${peticiones} solicitudes de personajes`}</span></a>` : ''}
       ${pend.length ? `
         <section class="se-props${s.abiertas ? ' abiertas' : ''}" data-k="props">
@@ -218,6 +220,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
 
   function pintar() {
     if (!vivo) return;
+    if (porAbrir && se.personaje(porAbrir)) { const x = se.personaje(porAbrir); porAbrir = null; setTimeout(() => { if (vivo) hojaPersonaje(x); }, 60); }
     if (sub === 'pacto' && !s.aptos && se.propuesta(id)) { s.aptos = true; se.cargarAptos(se.propuesta(id).grupo).catch(() => {}); } // si falla, lo comprueba el servidor
     // Sin foto: quién es y en qué juegos sale (una vez).
     const per = sub === 'pacto' ? se.propuesta(id)?.personaje : null;

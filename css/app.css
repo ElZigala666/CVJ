@@ -4614,6 +4614,10 @@ button.se-lado { cursor: pointer; }
 .se-vit-todo { margin-left: auto; padding: 10px 0; color: var(--acento); font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .se-vit-bloque { position: relative; display: flex; align-items: flex-end; gap: 12px; min-height: 122px; padding: 14px; border-radius: 18px; overflow: hidden; color: #F4F3F8; text-decoration: none; isolation: isolate; }
 .se-vit-bloque .se-arte { z-index: -1; }
+.se-vit-fondo { position: absolute; inset: 0; border-radius: inherit; }
+.se-vit-texto { pointer-events: none; }
+.se-vit-caras { position: relative; }
+.se-vit-caras .se-cara { color: inherit; text-decoration: none; }
 .se-vit-bloque .se-arte::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(20, 15, 31, .88), rgba(20, 15, 31, .35) 75%); }
 .se-vit-texto { flex: 1; min-width: 0; align-self: stretch; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; text-align: left; }
 .se-vit-texto strong { font: 700 18px/1.1 var(--fuente-titulos); text-transform: uppercase; letter-spacing: .03em; overflow-wrap: anywhere; }
@@ -4771,3 +4775,22 @@ html[data-cp] .se-titulo i { background: var(--cp-bombilla); box-shadow: 0 0 8px
 .banda-editar .campo input { height: 46px; padding: 0 12px; border-radius: 12px; border: 1px solid var(--borde); background: var(--fondo); color: var(--texto); font: 15px var(--fuente-texto); }
 .banda-previa .banda { margin: 0; }
 .editor-banda { padding: 6px 22px 0; }
+
+/* Soy ese: ordenar mis sagas y personajes (js/soyese.js) */
+.se-vit-ordenar { padding: 10px 0; border: 0; background: none; color: var(--texto-2); font: 600 13px var(--fuente-texto); cursor: pointer; }
+.se-vit-ordenar + .se-vit-todo { margin-left: 12px; }
+.se-vit-cab .se-vit-ordenar { margin-left: auto; }
+.se-ordenar-enlace { align-self: flex-start; }
+.se-ordenar { display: flex; flex-direction: column; gap: var(--esp-2); }
+.se-ord-titulo { margin: var(--esp-3) 0 0; font-size: 13px; font-weight: 700; color: var(--texto-2); text-transform: uppercase; letter-spacing: .04em; }
+.se-ord-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.se-ord-fila { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 6px 6px 6px 4px; border-radius: 12px; background: var(--superficie); transition: box-shadow .15s, transform .15s; }
+.se-ord-fila.arrastrando { position: relative; z-index: 1; box-shadow: 0 8px 22px rgba(0, 0, 0, .3); transform: scale(1.02); }
+.se-ord-tirador { display: grid; place-items: center; width: 32px; align-self: stretch; color: var(--texto-2); cursor: grab; touch-action: none; }
+.se-ord-arte { width: 56px; height: 40px; flex: none; border-radius: 8px; object-fit: cover; display: grid; place-items: center; background: var(--superficie-2, rgba(127, 127, 127, .2)); font-weight: 700; }
+.se-ord-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.se-ord-texto strong { font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-ord-texto small { font-size: 12px; color: var(--texto-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.se-ord-mover { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--texto-2); transform: rotate(180deg); cursor: pointer; }
+.se-ord-mover.abajo { transform: none; }
+.se-ord-fila:first-child .se-ord-mover:not(.abajo), .se-ord-fila:last-child .se-ord-mover.abajo { visibility: hidden; }

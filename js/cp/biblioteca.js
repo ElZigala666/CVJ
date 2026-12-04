@@ -13,6 +13,7 @@ import { esc, poster, rutaMedio } from './ui.js';
 import { marcas } from './marcar.js';
 import { MATICES, textoMatiz } from './matiz.js';
 import { abrirColocar } from './tiers.js';
+import { titulosDe } from './titulos.js';
 
 const ESTADOS = [
   ['vista', 'Vistas', (v) => v.estado === 'vista' && v.matiz !== 'hace'],
@@ -57,7 +58,7 @@ export function montarBiblioteca(cont, uid, inicial = null) {
     const falta = conFalta ? FALTA[s.falta] : null;
     const nFalta = conFalta ? Object.fromEntries(Object.entries(FALTA).map(([k, f]) => [k, todas.filter((x) => filtro(x.v) && f(x.v)).length])) : {};
     let lista = todas.filter((x) => filtro(x.v) && (!falta || falta(x.v)) && (como === 'todas' || (x.v.matiz ?? 'entera') === como) && (s.tipo === 'todo' || x.m.tipo === s.tipo)
-      && (!q || normal(x.m.titulo).includes(q) || normal(x.m.titulo_original).includes(q)));
+      && (!q || titulosDe(x.m).some((t) => normal(t).includes(q))));
     const porTitulo = (a, b) => a.m.titulo.localeCompare(b.m.titulo, 'es');
     lista.sort({
       fecha: (a, b) => String(b.v.estado_en).localeCompare(String(a.v.estado_en)),

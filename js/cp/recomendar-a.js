@@ -7,6 +7,7 @@ import { formatearNota, notaALetra } from '../notas.js';
 import { recomendarCosa } from '../recomendar.js';
 import * as datos from './datos.js';
 import { esc, poster, visto } from './ui.js';
+import { titulosDe } from './titulos.js';
 
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
@@ -27,7 +28,7 @@ export function elegirParaRecomendar(para = null) {
       const cont = cuerpo.querySelector('[data-ref="lista"]');
       if (!cont) return;
       const pintar = (q = '') => {
-        const l = lista.filter((v) => normal(datos.medio(v.medio_id).titulo).includes(normal(q).trim())).slice(0, 60);
+        const l = lista.filter((v) => titulosDe(datos.medio(v.medio_id)).some((t) => normal(t).includes(normal(q).trim()))).slice(0, 60);
         cont.innerHTML = l.map((v) => {
           const m = datos.medio(v.medio_id);
           return `<button type="button" class="cp-bib-item" data-ra-id="${esc(m.id)}">${poster(m, { ancho: 110, clase: 'cp-poster-bib', franja: true })}<span class="cp-bib-titulo">${esc(m.titulo)}</span>${v.nota != null ? `<span class="cp-bib-pie">${formatearNota(v.nota)}${chipLetra(notaALetra(v.nota), 'mini')}</span>` : ''}</button>`;

@@ -2,6 +2,7 @@
 import * as datos from './datos.js';
 import { aviso, portada } from './ui.js';
 import { registrarFuente } from './recomendar.js';
+import { abrirValorar } from './hoja-valorar.js';
 
 const canon = (id) => datos.canonico(Number(id));
 
@@ -33,6 +34,10 @@ registrarFuente('cvj', {
     }
     return ok;
   },
+  yaVi: 'Ya lo había jugado',
+  yaAntes: 'ya lo había jugado',
+  // La hoja de Valorar, por si quiere ponerle nota (no cuenta como acertada).
+  marcarYa(r) { if (!jugado(r.para, canon(r.juego_id))) abrirValorar(canon(r.juego_id)); },
   aceptar: 'Lo jugaré',
   alAceptar: 'En tus pendientes',
   aceptada: 'Dijiste que lo jugarías',

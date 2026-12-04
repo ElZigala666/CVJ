@@ -60,7 +60,7 @@ function tiles(uid, esMio, mias, sinTier = false) {
   const max = Math.max(1, ...LETRAS.map((l) => rangos[l].length));
   const sin = esMio ? sinNota(uid).length : 0;
   const sagas = tocan(uid);
-  const se = soyese.asignaciones('cp').filter((a) => a.usuario_id === uid).sort((a, b) => soyese.porImportancia(a.personaje, b.personaje));
+  const se = soyese.enSuOrden(uid, soyese.asignaciones('cp').filter((a) => a.usuario_id === uid));
   const yo = usuarioActual().id;
   const disputas = se.filter((a) => soyese.enDisputa(a.personaje_id) && (esMio || soyese.dePersonaje(a.personaje_id).some((x) => x.usuario_id === yo)));
   const props = esMio ? soyese.pendientesPara(uid, 'cp').length : 0;

@@ -16,6 +16,7 @@ import '../recomendaciones.js';
 import * as soyese from '../../soyese.js';
 import { htmlEnFicha } from '../../recomendar.js';
 import { sigo, seguir } from './sagas.js';
+import { otroTitulo } from '../titulos.js';
 import { botonVista } from '../marcar.js';
 import { htmlMatiz, cambiosMatiz } from '../matiz.js';
 import { htmlTemporadas, abrirTemporada } from '../temporadas.js';
@@ -74,7 +75,7 @@ export function render(el, { sub, params, yo }) {
               <div class="cp-ficha-datos">
                 ${chipTipo(m)}
                 <h1>${esc(m.titulo)}</h1>
-                ${m.titulo_original && m.titulo_original !== m.titulo ? `<span class="cp-ficha-original">${esc(m.titulo_original)}</span>` : ''}
+                ${otroTitulo(m) ? `<span class="cp-ficha-original">${esc(otroTitulo(m))}</span>` : ''}
                 <span class="cp-ficha-meta">${esc(metaMedio(m, { episodios: serie }))}</span>
                 ${m.direccion ? `<span class="cp-ficha-meta">${serie ? 'Creada por' : 'Dirección:'} <strong>${esc(m.direccion)}</strong></span>` : ''}
               </div>

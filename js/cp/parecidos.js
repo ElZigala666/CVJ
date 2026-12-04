@@ -5,6 +5,7 @@ import { SUPABASE_URL, SUPABASE_KEY } from '../config.js';
 import { senalConLimite } from '../datos.js';
 import * as datos from './datos.js';
 import { visto } from './ui.js';
+import { titulosDe, vestir } from './titulos.js';
 
 const MINIMO = 0.72; // por debajo, no se parece lo bastante
 const CUANTOS = 3;
@@ -71,12 +72,12 @@ export async function buscar(texto, signal) {
   const catalogo = await delCatalogo(q, signal).catch(() => []);
   const todos = new Map();
   for (const { votos, popularidad, busca, busca_original: o, ...x } of catalogo) {
-    const m = { ...x, tmdb_id: Number(x.id.slice(1)), fondo: null, duracion: null, temporadas: null, episodios: null, direccion: null, generos: [], sinopsis: null, parcial: true };
+    const m = vestir({ ...x, tmdb_id: Number(x.id.slice(1)), fondo: null, duracion: null, temporadas: null, episodios: null, direccion: null, generos: [], sinopsis: null, parcial: true });
     todos.set(m.id, { m, t: [busca, o], votos, popularidad });
   }
   for (const v of datos.todas()) {
     const m = datos.medio(v.medio_id);
-    if (m && !todos.has(m.id) && datos.cpActivo(v.usuario_id)) todos.set(m.id, { m, t: [normal(m.titulo), normal(m.titulo_original)], votos: 0, popularidad: 0 });
+    if (m && !todos.has(m.id) && datos.cpActivo(v.usuario_id)) todos.set(m.id, { m, t: titulosDe(m).map(normal), votos: 0, popularidad: 0 });
   }
   const salida = [];
   for (const x of todos.values()) {

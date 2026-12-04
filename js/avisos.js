@@ -30,7 +30,7 @@ const DIAS_RESUMEN = 14; // más antiguos ya no salen en el resumen (sí en el c
 export const GRUPOS = [
   { id: 'reaccion', nombre: 'Reacciones a lo tuyo', tipos: ['reaccion'] },
   { id: 'respuesta', nombre: 'Respuestas a lo tuyo', tipos: ['respuesta'] },
-  { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_hecha'] },
+  { id: 'rec', nombre: 'Recomendaciones', tipos: ['rec', 'rec_no', 'rec_ya', 'rec_hecha'] },
   { id: 'soyese', nombre: 'Soy ese (pactos y disputas)', tipos: ['se_propuesta', 'se_aceptada', 'se_rechazada', 'se_disputa', 'se_renuncia', 'se_resuelta', 'se_solicitud', 'se_solicitud_si', 'se_solicitud_no', 'se_eliminado', 'se_foto'] },
   { id: 'lectura', nombre: 'Lecturas de tu columna', tipos: ['lectura'] },
   { id: 'insignia', nombre: 'Insignias', tipos: ['insignia', 'insignia_perdida'] },
@@ -50,7 +50,7 @@ const ICONO = {
   entrada: 'columnas', mencion: 'columnas', replica: 'comentario', muerte: 'lapida', reanimacion: 'rayo', vuelta: 'rayo', reanimacion_pronto: 'rayo',
   reanimacion_respondida: 'rayo', reanimacion_sin_codigo: 'rayo', reanimacion_caducada: 'lapida', propuesta_lista: 'urna', propuesta_caducada: 'urna',
   propuesta: 'urna', propuesta_apoyo: 'urna', apelacion: 'sello', completo: 'completado',
-  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_ratos: 'viendo', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'completado',
+  evento_resultados: 'trofeo', evento_cierra: 'trofeo', cp: 'cartelera', cp_ratos: 'viendo', cp_invita: 'cp', rec: 'compartir', rec_no: 'abandonado', rec_ya: 'completado', rec_hecha: 'completado',
 };
 
 export { sinLeer, botonCabecera };
@@ -185,6 +185,7 @@ export function describir(n) {
       extra = d.que === 'pacto' ? esc(d.saga ?? '') : `${esc(d.titulo ?? '')}${d.texto ? `: «${esc(d.texto)}»` : ''}`;
       break;
     case 'rec_no': titulo = `${b(quienes(A))} ha rechazado tu recomendación`; extra = esc(juego?.nombre ?? ''); break;
+    case 'rec_ya': titulo = `${b(quienes(A))} ya lo había jugado`; extra = `${esc(juego?.nombre ?? '')} · tu recomendación`; break;
     case 'rec_hecha': titulo = `${b(quienes(A))} jugó por fin a ${b(juego?.nombre ?? 'un juego')} (tu recomendación) y le puso ${b(`${formatearNota(d.nota)} ${notaALetra(d.nota)}`)}`; break;
     case 'lectura': titulo = `${b(quienes(A))} ${ha(A)} leído ${cosa({ entrada_id: d.entrada_id })}`; break;
     case 'insignia':
@@ -310,7 +311,7 @@ document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 // Cómo ha quedado lo que se responde (datos.resuelto lo pone el servidor: migración 069).
 const RESUELTO = {
   se_propuesta: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste' },
-  cp_invita: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste', si: 'Dijiste que la verías', no: 'Dijiste que ni de coña', hecha: 'Ya la has visto' },
+  cp_invita: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste', si: 'Dijiste que la verías', no: 'Dijiste que ni de coña', ya: 'Ya la habías visto', hecha: 'Ya la has visto' },
   se_solicitud: { aprobada: 'Aprobada', rechazada: 'Rechazada' },
   apelacion: { aceptada: 'Aceptada', rechazada: 'Rechazada' },
   propuesta: { aceptada: 'Ya está dentro', rechazada: 'Rechazada', caducada: 'Caducada' },

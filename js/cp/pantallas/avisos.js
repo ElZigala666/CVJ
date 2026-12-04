@@ -15,7 +15,7 @@ import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
 const FILTROS = [['todo', 'Todo'], ['mi', 'Mi lista'], ['grupo', 'Grupo'], ['estreno', 'Estrenos']];
-const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', ratos: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
+const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', ratos: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_ya: 'vista', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
 let filtro = 'todo';
 
 const notaTexto = (n) => (n != null ? ` Le pone ${formatearNota(n)} ${notaALetra(n)}.` : '');
@@ -55,6 +55,7 @@ export function textoAviso(a, yoId) {
     case 'ratos': return `Hemos marcado como vistas a ratos estas series, porque tienen más de 100 episodios: <strong>${esc((d.series ?? []).map((s) => s.titulo).join(', '))}</strong>. Si alguna la viste entera, cámbiala aquí.`;
     case 'rec': return `${quien} te recomienda ${t}${d.texto ? `: «${esc(d.texto)}»` : '.'}`;
     case 'rec_no': return `${quien} ha rechazado tu recomendación: ${t}.`;
+    case 'rec_ya': return `${quien} ya había visto ${t} (tu recomendación).`;
     case 'rec_hecha': return `${quien} vio por fin ${t} (tu recomendación) y le puso <strong>${formatearNota(d.nota)} ${notaALetra(d.nota)}</strong>.`;
     case 'temporada': {
       const viendo = (d.viendo ?? []).filter((x) => x !== yoId);

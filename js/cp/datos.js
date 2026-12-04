@@ -9,6 +9,7 @@ import { cliente } from '../supabase.js';
 import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';
 import { cuentaPorDefecto, serieLarga } from './matiz.js';
+import { vestir, modo } from './titulos.js';
 
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
@@ -23,7 +24,8 @@ const oyentes = new Set();
 const parciales = new Map(); // medios vistos en Buscar que aún no están en la tabla
 
 function construir(s) {
-  const medios = new Map(s.medios.map((m) => [m.id, m]));
+  const t = modo();
+  const medios = new Map(s.medios.map((m) => [m.id, vestir(m, t)]));
   const porMedio = new Map();
   const porUsuario = new Map();
   for (const v of s.valoraciones) {
@@ -166,9 +168,13 @@ export const reaccionesDe = (valoracionId) => indices.reacciones.get(valoracionI
 export const avisos = () => estado.avisos;
 export const avisosSinLeer = () => estado.avisos.filter((a) => !a.leida).length;
 
+// Cambió "Títulos en" (Ajustes de CP): todos con el título nuevo.
+window.addEventListener('cvj:cp-titulos', () => { for (const m of parciales.values()) vestir(m); avisar(); });
+
 /** Medios de la búsqueda o de la función: se recuerdan para pintar la ficha al momento. */
 export function recordarMedio(m) {
   if (!m?.id) return;
+  vestir(m);
   if (indices.medios.has(m.id) && !m.parcial) {
     estado.medios = estado.medios.map((x) => (x.id === m.id ? { ...x, ...m } : x));
     indices.medios.set(m.id, { ...indices.medios.get(m.id), ...m });

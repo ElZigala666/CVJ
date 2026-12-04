@@ -12,6 +12,7 @@ import * as cfgBarra from './barra.js';
 import { esc, poster, visto } from './ui.js';
 import { urlFondo } from './tmdb.js';
 import { olvidarSaltadas } from './pantallas/aldia.js';
+import { MODOS, modo } from './titulos.js';
 
 const CABECERAS = [['telon', 'Telón'], ['arte', 'Película'], ['liso', 'Lisa']];
 
@@ -29,6 +30,13 @@ function html() {
         <span class="enlace-fila-texto">${esc(prefs.SALAS[p.sala].nombre)}<small>El estilo y el color de tu CP</small></span>
         ${icono('adelante', { tam: 18, color: 'var(--texto-2)' })}
       </button>
+    </section>
+    <section class="ajustes-bloque">
+      <span class="campo-titulo">Títulos en</span>
+      <div class="segmentado" role="radiogroup" aria-label="Títulos en">
+        ${MODOS.map(([id, t]) => `<button type="button" role="radio" class="${modo() === id ? 'activo' : ''}" aria-checked="${modo() === id}" data-cpa-titulos="${id}">${t}</button>`).join('')}
+      </div>
+      <p class="ajustes-nota">Si no tiene título en inglés, sale el español. En la ficha, debajo, el original.</p>
     </section>
     <section class="ajustes-bloque">
       <span class="campo-titulo">Cabecera de Mi sala</span>
@@ -134,6 +142,14 @@ export function abrirAjustesCp() {
           const tipo = c.dataset.cpaCabecera;
           prefs.guardar({ cabecera: { ...p.cabecera, tipo } }, aviso);
           if (tipo === 'arte' && !p.cabecera.medio) { cerrar(true); elegirArte(); }
+          return;
+        }
+        const ti = t.closest('[data-cpa-titulos]');
+        if (ti) {
+          if (ti.dataset.cpaTitulos !== modo()) {
+            prefs.guardar({ titulos: ti.dataset.cpaTitulos }, aviso).then(() => window.dispatchEvent(new Event('cvj:cp-titulos')));
+            window.dispatchEvent(new Event('cvj:cp-titulos'));
+          }
           return;
         }
         if (t.closest('[data-cpa-elegir]')) { cerrar(true); elegirArte(); return; }

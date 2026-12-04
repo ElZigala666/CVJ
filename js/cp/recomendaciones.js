@@ -24,10 +24,10 @@ registrarFuente('cp', {
     if (ok && respuesta === 'si' && !datos.miValoracion(r.para, r.medio_id)?.estado) return datos.guardarValoracion(r.para, r.medio_id, { estado: 'quiero' }, aviso);
     return ok;
   },
-  yaVi: 'Ya la vi',
+  yaVi: 'Ya la había visto',
+  yaAntes: 'ya la había visto',
   // Vista (con su Deshacer) y, si se quiere, la letra.
-  marcarYa(r, boton) {
-    const sitio = boton.getBoundingClientRect();
+  marcarYa(r, sitio) {
     if (visto(datos.miValoracion(r.para, r.medio_id))) return;
     marcar(r.medio_id, 'vista');
     mostrarLetras(sitio, r.medio_id);

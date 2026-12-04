@@ -13,6 +13,7 @@ import { usuarioActual } from '../sesion.js';
 import { mediaGrupo, recomendacionGrupo, desviacionTipica } from '../notas.js';
 import { abrirHoja } from '../hoja.js';
 import { imagenPlataforma } from '../portadas.js';
+import * as sinc from '../sincronizar.js';
 import {
   esc, cabecera, portada, notaConLetra, avatar, iconoRecomendacion, avatarPerfil, nombrePerfil, avatarInsignia,
   tiempoRelativo, conservarScroll, aviso, estaRejugando, pintarHtml, esperaDatos,
@@ -127,6 +128,7 @@ function html() {
   if (!hayAlgo) {
     return `
       ${cabecera(yo, botonCabecera())}
+      ${sinc.bloqueado() ? sinc.htmlAvisoInicio() : ''}
       ${elGrupo()}
       ${eventos.bannerInicio()}
       ${cementerio.avisosInicio()}
@@ -142,6 +144,7 @@ function html() {
   }
   return `
     ${cabecera(yo, botonCabecera())}
+    ${sinc.bloqueado() ? sinc.htmlAvisoInicio() : ''}
     ${elGrupo()}
     ${eventos.bannerInicio()}
     ${cementerio.avisosInicio()}

@@ -12,6 +12,7 @@ import { volver } from '../navegacion.js';
 import { abrirHoja } from '../hoja.js';
 import { llamarAdmin } from '../admin-api.js';
 import { tutorialPrimeraVez, abrirTutorial, enlaceTutorial } from '../tutorial.js';
+import * as sinc from '../sincronizar.js';
 
 const DIA = 24 * 60 * 60 * 1000;
 
@@ -41,7 +42,7 @@ export function render(el, { params = [] } = {}) {
     const t = e.target;
     if (t.closest('[data-accion="atras"]')) { volver('#inicio'); return; }
     if (t.closest('[data-tutorial]')) { abrirTutorial('propuestas'); return; }
-    if (t.closest('[data-proponer]')) { hojaProponer(yo); return; }
+    if (t.closest('[data-proponer]')) { if (sinc.puede(sinc.POR.proponer)) hojaProponer(yo); return; }
     const v = t.closest('[data-votar]');
     if (v) { hojaVotar(datos.propuesta(v.dataset.votar), v.dataset.voto, yo); return; }
     const inv = t.closest('[data-invitar]');
@@ -98,7 +99,7 @@ function html(yo) {
       </header>
       ${vivo ? `
         <div class="prop-proponer">
-          ${mias >= prop.MAX_ABIERTAS
+          ${sinc.bloqueado() ? sinc.htmlLinea(sinc.POR.proponer) : mias >= prop.MAX_ABIERTAS
             ? `<p class="prop-limite">Ya tienes ${prop.MAX_ABIERTAS} propuestas abiertas. Espera a que ${DICTADOR} se pronuncie.</p>`
             : `<button type="button" class="boton-principal con-icono" data-proponer>${icono('mas', { tam: 18, color: 'currentColor' })}<span>Proponer a alguien</span></button>
                <p class="prop-limite">Como mucho ${prop.MAX_ABIERTAS} abiertas a la vez. Elige bien a tus amigos.</p>`}

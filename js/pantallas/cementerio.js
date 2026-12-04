@@ -13,6 +13,7 @@ import { textoHoras } from '../metricas.js';
 import { padrino } from '../propuestas.js';
 import { vecesApelado, clicApelaciones } from '../apelaciones.js';
 import { tutorialPrimeraVez, abrirTutorial, enlaceTutorial } from '../tutorial.js';
+import * as sinc from '../sincronizar.js';
 
 export function render(el) {
   document.title = 'CVJ · Cementerio';
@@ -35,7 +36,7 @@ export function render(el) {
       return;
     }
     const r = e.target.closest('[data-reanimar]');
-    if (r) confirmarReanimar(datos.usuario(r.dataset.reanimar));
+    if (r && sinc.puede(sinc.POR.reanimar)) confirmarReanimar(datos.usuario(r.dataset.reanimar));
   });
 
   // Las cuentas atrás, cada 30 s (sin repintar). Si alguna termina, a por los datos nuevos.
@@ -165,6 +166,7 @@ function apelado(u) {
 function botonReanimar(u, yo) {
   const espera = yo ? cem.esperaDe(yo.id, u.id) : null;
   if (espera) return `<span class="lapida-espera">Podrás volver a intentarlo el ${esc(cem.fechaHora(espera))}</span>`;
+  if (sinc.bloqueado()) return sinc.htmlLinea(sinc.POR.reanimar);
   return `<button type="button" class="lapida-reanimar" data-reanimar="${esc(u.id)}">${icono('rayo', { tam: 18, color: 'currentColor' })}<span>Reanimar</span></button>`;
 }
 

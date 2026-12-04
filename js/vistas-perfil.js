@@ -16,6 +16,7 @@ import * as grafico from './graficos.js';
 import { textoLectura, logoColumna, nombreColumna, esLegado } from './columnas-ui.js';
 import { temaDe } from './pantallas/lectura.js';
 import { cuentasHtml } from './social.js';
+import * as sinc from './sincronizar.js';
 
 const rangoCorto = (l) => rangoTier(l).replace(/^(\d+)\.0–/, '$1–');
 
@@ -132,10 +133,10 @@ function barraTiers(lista, t) {
     </div>`;
 }
 
-const botonImagen = (lista) => `
+const botonImagen = (lista) => (sinc.bloqueado() ? `<div class="tiers-compartir">${sinc.htmlLinea(sinc.POR.tiers)}</div>` : `
   <div class="tiers-compartir">
     <button type="button" class="boton-secundario neutro con-icono" data-tiers-imagen="${esc(lista)}">${icono('compartir', { tam: 18, color: 'currentColor' })}<span>Compartir como imagen</span></button>
-  </div>`;
+  </div>`);
 
 /** Todos sus juegos, también los que esconde el "+N" (para deslizar entre fichas). */
 const galeriaDe = (t) => ` data-galeria="${esc(LETRAS.flatMap((l) => t.filas[l]).filter((x) => !x.esColeccion).map((x) => x.medio?.id ?? x.juego.igdb_id).join(' '))}"`;
@@ -224,6 +225,7 @@ export function clicTiers(e) {
   if (e.target.closest('[data-tiers-ordenar-por]')) { abrirOrdenarPor(); return true; }
   const img = e.target.closest('[data-tiers-imagen]');
   if (img) {
+    if (!sinc.puede(sinc.POR.tiers)) return true;
     const lista = img.dataset.tiersImagen;
     import('./tier-imagen.js').then((mod) => mod.abrirExportar(lista));
     return true;
@@ -460,6 +462,7 @@ const deN = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 export function htmlEstadisticas(id) {
   const u = datos.usuario(id);
   if (!u) return '';
+  if (sinc.bloqueado()) return sinc.htmlCandado(sinc.POR.estadisticas);
   const tu = id === usuarioActual()?.id;
   const s = metricas.estadisticas(id);
   const bib = metricas.biblioteca(id);
@@ -512,6 +515,7 @@ export function htmlEstadisticas(id) {
 
 /** Las del grupo (Rankings → Estadísticas → Grupo). */
 export function htmlEstadisticasGrupo() {
+  if (sinc.bloqueado()) return sinc.htmlCandado(sinc.POR.estadisticas);
   const g = clas.estadisticasGrupo();
   const r = clas.radar();
   const serie = r.series.get('grupo');

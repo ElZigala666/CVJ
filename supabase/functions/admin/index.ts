@@ -11,7 +11,7 @@
 //   { "accion": "crear", "admin_id", "nombre", "color", "codigo_hash", "propuesta_id"? }
 //       con propuesta_id: la persona entra por esa propuesta (queda aceptada y enlazada)
 //   { "accion": "nuevo_codigo", "admin_id", "usuario_id", "codigo_hash" }
-//   { "accion": "editar", "admin_id", "usuario_id", "nombre"?, "color"? }
+//   { "accion": "editar", "admin_id", "usuario_id", "nombre"?, "color"?, "exento"? }
 //   { "accion": "activo", "admin_id", "usuario_id", "activo": true|false }   (versiones de antes)
 // El cementerio (todo en admin_vida(), migración 036, en una sola transacción):
 //   { "accion": "expulsar", "admin_id", "usuario_id", "causa"? }
@@ -53,7 +53,7 @@ const sb = createClient(Deno.env.get("SUPABASE_URL") ?? "", Deno.env.get("SUPABA
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const HASH = /^[0-9a-f]{64}$/;
 const COLOR = /^#[0-9a-f]{6}$/i;
-const CAMPOS = "id, nombre, inicial, color, acento, creado_en, foto_url, es_admin, activo";
+const CAMPOS = "id, nombre, inicial, color, acento, creado_en, foto_url, es_admin, activo, exento_sincronizar";
 
 function json(cuerpo: unknown, estado = 200): Response {
   return new Response(JSON.stringify(cuerpo), { status: estado, headers: { ...CORS, "Content-Type": "application/json" } });
@@ -133,6 +133,8 @@ async function editar(c: Record<string, unknown>) {
     if (!COLOR.test(String(c.color))) throw new ErrorAdmin("parametros", "Color no válido.");
     cambios.color = c.color;
   }
+  // "Eximir de sincronizar" (migración 077): sin ninguna plataforma, sin restricciones.
+  if (c.exento !== undefined) cambios.exento_sincronizar = c.exento === true;
   if (!Object.keys(cambios).length) return { ok: true };
   const { data, error } = await sb.from("usuarios").update(cambios).eq("id", id).select(CAMPOS).maybeSingle();
   if (error) throw new ErrorAdmin("bd", error.message, 500);

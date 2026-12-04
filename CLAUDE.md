@@ -610,6 +610,15 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   Nada de CP va en `huellas()`, la actividad, insignias, rankings ni estadísticas de CVJ.
 
 ## Reglas de negocio
+- **Sincronizar al menos una plataforma** (migraciones 077 y 078): sin ninguna cuenta en `cuentas_plataforma`
+  (ni `usuarios.exento_sincronizar`, que pone el admin en Gestionar grupo: "Eximir de sincronizar", acción
+  `editar` con `exento`), algunas cosas cerradas hasta conectar una: estadísticas (CVJ y CP: Afinidad,
+  Comparar de CP y Mejor recomendador), exportar tier lists, más de 3 personajes en Soy ese (en total),
+  reanimar, proponer, recomendar (recibir y responder sí) y el icono de la app. Todo en `js/sincronizar.js`
+  (`bloqueado()`, `puede(por)`, `htmlCandado`, `htmlLinea`, `POR`, aviso fijo de Inicio; "Conectar" =
+  `data-sinc-conectar` → Ajustes → Plataformas); `datos.sincroniza(uid)`, `se.cabeOtro()`. En el servidor,
+  `sincroniza()` y el disparador `exigir_sincronizar()` en recomendaciones, cp_recomendaciones,
+  reanimaciones, propuestas, se_asignaciones y usuarios (preferencias.icono).
 - **CP**: voluntario (Ajustes). Misma escala S-F y el acento de cada uno en botones y notas; en
   la sala de otro, su acento (como en su perfil). Favorita = vista (marcarla la da por vista).
   Valorar exige el medio en `medios` (`tmdb.asegurar()` antes de guardar).

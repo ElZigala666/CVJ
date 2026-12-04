@@ -8,6 +8,7 @@ import { icono } from './icons.js';
 import { esc, avatar, tiempoRelativo, aviso } from './ui.js';
 import * as datos from './datos.js';
 import { usuarioActual } from './sesion.js';
+import * as sinc from './sincronizar.js';
 
 const CLAVE = 'cvj.soyese.v1';
 const FRESCO = 60000;
@@ -195,6 +196,10 @@ export const enDisputa = (id) => dePersonaje(id).length > 1;
 export const mia = (uid, g) => deGrupo(g).find((a) => a.usuario_id === uid) ?? null;
 export const mias = (uid, g) => deGrupo(g).filter((a) => a.usuario_id === uid);
 /** ¿He pedido ser también ese personaje? */
+/** ¿Puede ser uno más? Sin una plataforma conectada, como mucho 3 en total (migración 077); cambiar el
+ * suyo de una saga por otro no suma. */
+export const cabeOtro = (uid, g, modo = 'cambiar') => !sinc.bloqueado(uid)
+  || (modo !== 'otro' && !!mia(uid, g)) || estado.asignaciones.filter((a) => a.usuario_id === uid).length < sinc.MAX_PERSONAJES;
 export const pedido = (uid, personajeId) => (estado.solicitudes ?? []).some((s) => s.tipo === 'segundo' && s.de === uid && s.personaje_id === personajeId);
 /** Cuánta gente toca un personaje: quién lo tiene y las propuestas sin responder. */
 export const usos = (id) => ({ tienen: estado.asignaciones.filter((a) => a.personaje_id === id), propuestas: estado.propuestas.filter((p) => p.personaje_id === id && p.estado === 'pendiente') });

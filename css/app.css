@@ -4794,3 +4794,18 @@ html[data-cp] .se-titulo i { background: var(--cp-bombilla); box-shadow: 0 0 8px
 .se-ord-mover { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: none; color: var(--texto-2); transform: rotate(180deg); cursor: pointer; }
 .se-ord-mover.abajo { transform: none; }
 .se-ord-fila:first-child .se-ord-mover:not(.abajo), .se-ord-fila:last-child .se-ord-mover.abajo { visibility: hidden; }
+
+/* Sin plataforma conectada (js/sincronizar.js) */
+.sinc-aviso { display: flex; align-items: center; gap: 12px; margin: 0 var(--esp-4) var(--esp-3); padding: 12px 12px 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--acento) 16%, var(--superficie)); border: 1px solid color-mix(in srgb, var(--acento) 45%, transparent); color: var(--texto); }
+.sinc-aviso > svg { flex: none; color: var(--acento); }
+.sinc-aviso > span { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-weight: 700; font-size: 14px; line-height: 1.25; }
+.sinc-aviso small { font-weight: 400; font-size: 12px; color: var(--texto-2); }
+.sinc-aviso .boton-principal { flex: none; width: auto; min-width: 0; padding-inline: 14px; }
+.sinc-candado { display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); padding: var(--esp-6) var(--esp-4); border-radius: 18px; background: var(--superficie); text-align: center; }
+.sinc-candado-icono { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: color-mix(in srgb, var(--acento) 18%, transparent); color: var(--acento); }
+.sinc-candado strong { font-size: 16px; }
+.sinc-candado p { margin: 0 0 var(--esp-2); max-width: 34ch; color: var(--texto-2); font-size: 14px; line-height: 1.4; }
+.sinc-linea { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin: 0; font-size: 13px; line-height: 1.35; color: var(--texto-2); }
+.sinc-linea > svg { flex: none; color: var(--acento); }
+.sinc-linea > span { flex: 1; min-width: 12ch; }
+.sinc-linea .enlace-discreto { display: inline-flex; align-items: center; gap: 4px; color: var(--acento); font-weight: 600; }

@@ -5,6 +5,7 @@ import { abrirHoja } from './hoja.js';
 import { esc, aviso } from './ui.js';
 import { modoInstalacion, instalar, alCambiar, esIOS } from './instalar.js';
 import * as ico from './icono-app.js';
+import * as sinc from './sincronizar.js';
 
 const PASOS = {
   android: ['Android', [
@@ -37,12 +38,14 @@ export function abrirIconoApp() {
       let id = ico.elegido();
       const orden = esIOS() ? ['ios', 'android'] : ['android', 'ios'];
       const enMovil = esIOS() || /android/i.test(navigator.userAgent);
+      const cerrado = sinc.bloqueado();
       cont.innerHTML = `
+        ${cerrado ? sinc.htmlLinea(sinc.POR.icono) : ''}
         ${ico.GRUPOS.map(([t, l]) => `
           <section class="ajustes-bloque">
             <span class="campo-titulo">${t}</span>
             <div class="icono-rejilla">${l.map(([v, n]) => `
-              <button type="button" class="icono-opcion" data-icono="${v}" aria-pressed="false">
+              <button type="button" class="icono-opcion" data-icono="${v}" aria-pressed="false"${cerrado ? ' disabled' : ''}>
                 <img src="${ico.imagen(v)}" alt="" width="64" height="64" loading="lazy" decoding="async"><span>${esc(n)}</span>
               </button>`).join('')}</div>
           </section>`).join('')}
@@ -66,6 +69,7 @@ export function abrirIconoApp() {
       cont.addEventListener('click', async (e) => {
         const b = e.target.closest('[data-icono]');
         if (b) {
+          if (!sinc.puede(sinc.POR.icono)) return;
           id = b.dataset.icono;
           ico.elegir(id);
           pintar();

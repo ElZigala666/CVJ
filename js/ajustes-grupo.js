@@ -190,6 +190,8 @@ export function montarGrupo(cont) {
                     <button type="button" class="boton-secundario boton-pequeno" data-codigo="${esc(u.id)}">Generar código nuevo</button>
                     <button type="button" class="boton-secundario neutro boton-pequeno" data-editar="${esc(u.id)}">Editar nombre y color</button>
                     ${'foto_url' in u ? botonFoto(u) : ''}
+                    ${'exento_sincronizar' in u ? `<button type="button" class="boton-secundario neutro boton-pequeno" data-eximir="${esc(u.id)}" aria-pressed="${u.exento_sincronizar === true}">${u.exento_sincronizar ? 'Quitar «Eximir de sincronizar»' : 'Eximir de sincronizar'}</button>
+                    <small class="ajustes-nota">${u.exento_sincronizar ? 'Eximido: sin restricciones aunque no conecte ninguna plataforma.' : datos.cuentasDe(u.id).length ? 'Tiene una plataforma conectada.' : 'Sin plataforma conectada: tiene algunas cosas cerradas.'}</small>` : ''}
                     ${vecesApelado(u.id) ? `<button type="button" class="boton-secundario neutro boton-pequeno" data-apelaciones="${esc(u.id)}">Apelaciones (${vecesApelado(u.id)})</button>` : ''}
                     ${Array.isArray(datos.estado.columnas) ? (datos.columnaDe(u.id)
                       ? `<button type="button" class="boton-secundario neutro boton-pequeno con-icono" data-columna="${esc(u.id)}">${logoColumna(datos.columnaDe(u.id), 20)}<span>Columna: ${esc(datos.columnaDe(u.id).nombre)}</span></button>`
@@ -263,6 +265,16 @@ export function montarGrupo(cont) {
       cod.disabled = false;
       if (r.ok) mostrarCodigo(u.nombre, r.codigo);
       else aviso(r.error ?? 'No se ha podido generar el código');
+      return;
+    }
+    const ex = t.closest('[data-eximir]');
+    if (ex) {
+      const u = datos.usuario(ex.dataset.eximir);
+      ex.disabled = true;
+      const r = await llamarAdmin('editar', { usuario_id: u.id, exento: !u.exento_sincronizar });
+      ex.disabled = false;
+      if (r.ok) { await datos.refrescar(); aviso(u.exento_sincronizar ? `${u.nombre} vuelve a necesitar una plataforma` : `${u.nombre} queda eximido de sincronizar`); pintar(); }
+      else aviso(r.error ?? 'No se ha podido guardar');
       return;
     }
     const ed = t.closest('[data-editar]');

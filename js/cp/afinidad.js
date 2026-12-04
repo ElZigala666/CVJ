@@ -5,6 +5,7 @@ import { avatar } from '../ui.js';
 import { formatearNota, notaALetra } from '../notas.js';
 import * as datos from './datos.js';
 import { esc, poster, rutaMedio, tituloSeccion, visto } from './ui.js';
+import * as sinc from '../sincronizar.js';
 
 const MIN_COMUNES = 3;
 const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
@@ -85,6 +86,7 @@ const carrusel = (lista, clave, u, conNotas) => `
 
 /** La pestaña "Comparar" de la sala de u. */
 export function htmlComparar(yo, u) {
+  if (sinc.bloqueado()) return sinc.htmlCandado(sinc.POR.estadisticas);
   const c = comparar(yo.id, u.id);
   return `
     <div class="cp-comparar">
@@ -115,6 +117,7 @@ let elegido = null; // con quién, en la pantalla Afinidad
 
 /** Afinidad (#cp/afinidad, cp-diseno-v2 11): con todos y, debajo, el detalle con uno. */
 export function htmlAfinidad(yo) {
+  if (sinc.bloqueado()) return sinc.htmlCandado(sinc.POR.estadisticas);
   const todos = afines(yo.id);
   if (!todos.length) return '<p class="cp-pista cp-hueco-texto">Nadie más tiene CP activado todavía.</p>';
   const con = todos.filter((x) => x.c.afinidad != null);

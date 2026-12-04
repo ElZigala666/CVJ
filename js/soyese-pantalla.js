@@ -12,6 +12,7 @@ import * as se from './soyese.js';
 import * as ed from './soyese-editar.js';
 import { crearMarcador } from './soyese-marcar.js';
 import { tutorialPrimeraVez, enlaceTutorial } from './tutorial.js';
+import * as sinc from './sincronizar.js';
 
 const normal = (t) => String(t ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 const lacre = (tam) => icono('lacre', { tam, color: 'var(--se-lacre)', trazo: 'var(--se-papel)' });
@@ -257,6 +258,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     const pedido = se.pedido(yo.id, p.id);
     const puedo = !se.aptosDe(id) || se.aptosDe(id).has(yo.id);
     const otros = as.filter((a) => a.usuario_id !== yo.id).map((a) => datos.usuario(a.usuario_id)?.nombre);
+    const lleno = !se.cabeOtro(yo.id, id, m ? 'otro' : 'cambiar'); // sin plataforma: como mucho 3
     abrirHoja({
       titulo: p.nombre,
       antetitulo: se.nombreGrupo(id),
@@ -266,10 +268,11 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
         <div class="rec-hoja">
           ${otros.length ? `<p class="ajustes-nota">${soy ? 'Lo disputas con' : otros.length > 1 ? 'Lo quieren' : 'Lo tiene'} ${esc(otros.join(' y '))}.${soy ? '' : ' Si lo quieres, quedará en disputa hasta que uno renuncie o elija otro.'}</p>` : ''}
           ${!soy && m ? `<p class="ajustes-nota">${pedido ? 'Has pedido ser también este: lo decide el admin.' : `Ya eres ${esc(misP.map((a) => a.personaje.nombre).join(' y '))}. Ser otro más lo tiene que aprobar el admin.`}</p>` : ''}
+          ${!soy && lleno ? sinc.htmlLinea(sinc.POR.soyese) : ''}
           ${!soy && !puedo ? `<p class="ajustes-nota">Aún no has ${se.verbo(id)} esta saga: hasta entonces no puedes ser nadie aquí.</p>` : ''}
-          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !puedo ? '<button type="button" class="boton-principal" disabled>Soy yo</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy">${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
+          ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !puedo ? '<button type="button" class="boton-principal" disabled>Soy yo</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy"${lleno ? ' disabled' : ''}>${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
             ${misP.length === 1 ? `<button type="button" class="boton-principal" data-r="soy">Cambiar (dejo de ser ${esc(m.personaje.nombre)})</button>` : ''}
-            ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro">${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
+            ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro"${lleno ? ' disabled' : ''}>${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
           ${soy ? '' : '<button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>'}
           <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Cambiar la foto'}</button>
           ${se.hayFoto(p) ? '<button type="button" class="enlace-discreto" data-r="reencuadrar">Reencuadrar la foto</button>' : ''}
@@ -333,6 +336,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
       if (!x) return;
       if (pr.dataset.seProp === 'retirar') hacer(() => se.retirar(yo.id, x.id), 'Propuesta retirada');
       else if (pr.dataset.seProp === 'no') hacer(() => se.responder(yo.id, x.id, false), 'Pacto rechazado');
+      else if (!se.cabeOtro(yo.id, x.grupo)) sinc.pedirConectar(sinc.POR.soyese);
       // Si aún no ha jugado o visto la saga, se marca en la pantalla del pacto.
       else se.responder(yo.id, x.id, true).then(() => aviso('Pacto sellado'), (err) => { aviso(err.message); location.hash = `${se.base(portal)}/pacto/${x.id}`; });
       return;
@@ -358,6 +362,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     const a = t.closest('[data-se-acepta]');
     if (!a) return;
     const si = a.dataset.seAcepta !== 'no';
+    if (si && !se.cabeOtro(yo.id, se.propuesta(id)?.grupo, a.dataset.seAcepta)) { sinc.pedirConectar(sinc.POR.soyese); return; }
     hacer(() => se.responder(yo.id, id, si, si ? a.dataset.seAcepta : 'cambiar'), (r) => (r === 'pedido' ? 'Pedido al admin' : si ? 'Pacto sellado' : 'Pacto rechazado')).then((ok) => {
       if (ok && si) try { navigator.vibrate?.([20, 60, 40]); } catch { /* nada */ }
     });

@@ -12,6 +12,7 @@ import * as datosCvj from './datos.js';
 import { usuarioActual } from './sesion.js';
 import { formatearNota } from './notas.js';
 import { enlaceTutorial, tutorialYa } from './tutorial.js';
+import * as sinc from './sincronizar.js';
 
 const MAX_MENSAJE = 200;
 const A_LA_VISTA = 3;
@@ -159,6 +160,7 @@ export function htmlMisRecomendaciones(id, uid, titulo) {
 
 /** "Mejor recomendador" del grupo: la nota media que ponen a lo que recomienda (2 notas o más). */
 export function htmlMejorRecomendador(id, titulo) {
+  if (sinc.bloqueado()) return `<section class="rec-seccion rec-mejor" data-k="rec-mejor">${titulo('Mejor recomendador', '')}${sinc.htmlCandado(sinc.POR.estadisticas)}</section>`; // es una estadística
   const f = fuente(id);
   const lista = [...new Set(validas(f).map((r) => r.de))].map((uid) => ({ u: f.usuario(uid), ...numeros(f, uid) }))
     .filter((x) => x.notas >= MIN_NOTAS)
@@ -199,6 +201,7 @@ export const recomendarCosa = (id, cosa, para = null) => abrirRecomendar(fuente(
 function abrirRecomendar(f, cosa, para = null) {
   const yo = usuarioActual();
   if (!yo) return;
+  if (!sinc.puede(sinc.POR.recomendar)) return;
   const ya = new Set(f.lista().filter((r) => r.de === yo.id && String(f.cosa(r)) === String(cosa)).map((r) => r.para));
   const gente = f.personas().filter((u) => u.id !== yo.id).map((u) => ({ u, no: ya.has(u.id) ? 'Ya se la has recomendado' : f.hecha(u.id, cosa) ? f.yaHecha : '', marca: f.marca?.(u) ?? '' }))
     .sort((a, b) => !!a.no - !!b.no || a.u.nombre.localeCompare(b.u.nombre, 'es'));

@@ -51,9 +51,9 @@ const COLUMNAS_JUEGO = 'igdb_id, nombre, slug, cover_id, anio, plataformas, desa
  */
 const TABLAS = [
   // v5: con barra (migración 048), preferencias (049), tiers_orden (050) y CP (051, 053): la caché de antes se pide una vez.
-  // v6: con se_orden (076).
-  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '6',
-    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden, cp_activo, cp_tiers_orden, cp_preferencias, se_orden`,
+  // v6: con se_orden (076); v7: exento_sincronizar (077).
+  { k: 'usuarios', t: 'usuarios', orden: ['creado_en', 'id'], esencial: true, v: '7',
+    sel: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado, propuesta_id, barra, preferencias, tiers_orden, cp_activo, cp_tiers_orden, cp_preferencias, se_orden, exento_sincronizar`,
     alt: `${COLUMNAS_USUARIO}, foto_url, es_admin, umbral_probados, xbox_incluir_pc, activo, plataformas_ocultas, estimar_horas, apariencia, perfil_datos, social_visto_en, insignias_visto_en, exorcizado` },
   { k: 'valoraciones', t: 'valoraciones', orden: ['id'], esencial: true },
   // v: con arte_id (cabecera del perfil): la caché de antes se vuelve a pedir una vez.
@@ -738,6 +738,9 @@ export function ajustesHorasEnLote(usuarioId, igdbIds, cambiar, onError) {
 /** ¿Hay tabla de horas extra? (migración 011) */
 export const hayHorasExtra = () => Array.isArray(estado.horasExtra) && (estado.horasExtra.length > 0 || estado.cuentas?.length > 0);
 /** Cuentas de plataforma de un usuario (opcionalmente de una fuente: psn, xbox, steam). */
+/** Tiene al menos una plataforma conectada (o el admin le ha eximido): sin ello, algunas cosas cerradas
+ * (js/sincronizar.js; en el servidor, sincroniza() de la migración 077). */
+export const sincroniza = (usuarioId) => !!usuarioId && (usuario(usuarioId)?.exento_sincronizar === true || (estado.cuentas ?? []).some((c) => c.usuario_id === usuarioId));
 export const cuentasDe = (usuarioId, fuente) => (estado.cuentas ?? []).filter((c) => c.usuario_id === usuarioId && (!fuente || c.fuente === fuente));
 export const cuenta = (id) => (estado.cuentas ?? []).find((c) => c.id === id) ?? null;
 

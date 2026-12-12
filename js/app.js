@@ -4,7 +4,7 @@ import { usuarioActual, salir, refrescarUsuario, difuntoGuardado, guardarDifunto
 import * as datos from './datos.js';
 import { aplicarAcento, SELECCIONABLE, avatar } from './ui.js';
 import { iniciarInstalacion } from './instalar.js';
-import { iniciarApariencia, aplicarApariencia, olvidarApariencia, aparienciaActual, acentoVisitado, ACENTO_DEFECTO } from './apariencia.js';
+import { iniciarApariencia, aplicarApariencia, olvidarApariencia, aparienciaActual, acentoVisitado, colorSistemaCvj, ACENTO_DEFECTO } from './apariencia.js';
 import { anotarNavegacion, corregirRuta } from './navegacion.js';
 import { iniciarSeleccionTexto } from './seleccion-texto.js';
 import * as cfgBarra from './barra.js';
@@ -375,14 +375,12 @@ window.addEventListener('cvj:barra', repintarBarra);
 
 let turnoMontar = 0;
 /** Dentro o fuera de CP: su sala (fondo, colores y barra del sistema) o la apariencia de siempre. */
-const colorTema = document.getElementById('color-tema');
-let temaFueraDeCp = null;
 function marcarCp(dentro) {
   const raiz = document.documentElement;
   if (dentro === raiz.hasAttribute('data-cp')) return;
   raiz.toggleAttribute('data-cp', dentro);
-  if (dentro) { temaFueraDeCp = colorTema?.getAttribute('content'); colorTema?.setAttribute('content', '#160C0A'); prefsCp.aplicar(); }
-  else { prefsCp?.quitar(); if (temaFueraDeCp) colorTema?.setAttribute('content', temaFueraDeCp); }
+  if (dentro) prefsCp.aplicar();
+  else { prefsCp?.quitar(); colorSistemaCvj(); }
   aplicarIcono(); // el de la pestaña: el de CP dentro, el de CVJ fuera
 }
 async function montar(cargar, contexto, conBarra, scroll = 0, retraso = 0) {

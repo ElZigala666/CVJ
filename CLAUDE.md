@@ -132,6 +132,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   entradas) se ve su acento (`usuarios.acento`; si nunca eligió, `ACENTO_DEFECTO` de
   `js/apariencia.js`, nunca el mío) sobre MI fondo, fundido en 250 ms (temporizador, no rAF). `js/ajustes-apariencia.js` su
   pantalla (vista previa en vivo). `js/encuadre.js` arrastrar y zoom (fondo y cabecera).
+- Color de las barras del sistema (Android): `colorSistema(hex)` de `js/apariencia.js` es el ÚNICO que pone
+  theme-color y el fondo liso de `<html>` (en CP, el de la sala, y Ponerse al día siempre oscura); las capas
+  oscuras de `<body>` lo oscurecen solas (`CAPAS_OSCURAS`: añadir ahí una nueva). El manifest, uno por icono y
+  fondo: `img/manifiestos/` (`herramientas/generar-manifiestos.py`; volver a ejecutarlo si cambian).
 - `js/encuadre.js`: `abrirEncuadre` (un marco) y `abrirEncuadreDoble` (la imagen entera con los
   marcos Móvil / Escritorio, con la franja de abajo que se difumina sombreada, y vistas previas
   con la misma máscara y sombra que la cabecera; lo usa la cabecera del perfil).

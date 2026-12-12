@@ -11,6 +11,7 @@
      se ponen (en automático, la pareja de día o de noche según el sistema). -->
 <style>
   html { background: var(--fondo, #FFFFFF); }
+  html[data-tema="oscuro"]:not([data-fondo]) { --fondo: #121214; }
 </style>
 <script>
   (function () {
@@ -31,6 +32,7 @@
       if (r.imagen) raiz.setAttribute('data-img', '');
       if (r.sombra) raiz.setAttribute('data-sombra', '');
       document.getElementById('color-tema').setAttribute('content', r.color);
+      raiz.style.backgroundColor = r.color;
     } catch (e) {}
   })();
 </script>
@@ -49,8 +51,12 @@
     try {
       var id = localStorage.getItem('cvj.icono');
       var pon = function (rel, href) { document.querySelector('link[rel="' + rel + '"]').setAttribute('href', href); };
-      if (id && id !== 'cvj' && /^[a-z-]+$/.test(id)) {
-        pon('manifest', 'img/iconos/' + id + '.webmanifest');
+      var raiz = document.documentElement;
+      var fondo = raiz.getAttribute('data-fondo');
+      if (!fondo || fondo === 'imagen') fondo = raiz.hasAttribute('data-tema') ? 'carbon' : 'blanco';
+      var propio = id && /^[a-z-]+$/.test(id) ? id : 'cvj';
+      pon('manifest', 'img/manifiestos/' + propio + '-' + fondo + '.webmanifest');
+      if (propio !== 'cvj') {
         pon('apple-touch-icon', 'img/iconos/' + id + '-180.png');
         pon('icon', 'img/iconos/' + id + '-64.png');
       }

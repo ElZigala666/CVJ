@@ -5,6 +5,7 @@
 import * as datos from './datos.js';
 import { usuarioActual } from './sesion.js';
 import { guardarPreferencia } from './preferencias.js';
+import { ponerManifiesto } from './apariencia.js';
 
 const CLAVE = 'cvj.icono';
 export const DEFECTO = 'cvj'; // el de siempre (violeta): img/icon-*.png
@@ -45,7 +46,7 @@ export function aplicarIcono(id = elegido()) {
   const defecto = id === DEFECTO;
   if (document.documentElement.hasAttribute('data-cp')) enlace('icon', 'img/iconos/cp-64.png', 'image/png');
   else enlace('icon', defecto ? svgDefecto : `img/iconos/${id}-64.png`, defecto && svgDefecto.startsWith('data:') ? 'image/svg+xml' : 'image/png');
-  enlace('manifest', defecto ? 'manifest.webmanifest' : `img/iconos/${id}.webmanifest`);
+  ponerManifiesto();
   enlace('apple-touch-icon', defecto ? 'img/apple-touch-icon.png' : `img/iconos/${id}-180.png`);
 }
 

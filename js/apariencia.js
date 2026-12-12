@@ -230,6 +230,43 @@ export const fondoActivo = (ap) => (ap.modo === 'auto' ? (sistemaOscuro?.matches
 // ---------------------------------------------------------------------------
 // Aplicar
 // ---------------------------------------------------------------------------
+/**
+ * El color de lo que rodea a la app: theme-color y el fondo liso de <html> (lo que se ve bajo la barra de
+ * navegación de Android, la de direcciones y las capas). Único sitio que lo pone; dentro de CP manda el
+ * de la sala (js/cp/preferencias.js).
+ */
+export function colorSistema(hex) {
+  colorBase = hex;
+  pintarSistema();
+}
+let colorBase = null;
+// Las capas oscuras a pantalla completa (hijas de <body>) y cuánto tapan: mientras están, el color las sigue.
+const CAPAS_OSCURAS = [['.celebra', 0.95], ['.porra-celebracion', 0.72], ['.tut-capa', 0.62]];
+function pintarSistema() {
+  if (!colorBase) return;
+  const capa = CAPAS_OSCURAS.find(([s]) => document.querySelector(`body > ${s}:not(.saliendo)`));
+  const hex = capa ? mezcla(colorBase, '#08070C', capa[1]) : colorBase;
+  const meta = document.getElementById('color-tema');
+  if (meta?.getAttribute('content') !== hex) meta?.setAttribute('content', hex);
+  document.documentElement.style.backgroundColor = hex;
+}
+new MutationObserver(pintarSistema).observe(document.body, { childList: true });
+let colorCvj = null;
+/** Al salir de CP: otra vez el fondo de CVJ. */
+export const colorSistemaCvj = () => { if (colorCvj) colorSistema(colorCvj); };
+
+/** El manifest del icono elegido con los colores del fondo puesto (herramientas/generar-manifiestos.py). */
+export function ponerManifiesto() {
+  const raiz = document.documentElement;
+  const tema = raiz.hasAttribute('data-tema') ? 'carbon' : 'blanco';
+  const fondo = raiz.dataset.fondo && raiz.dataset.fondo !== 'imagen' ? raiz.dataset.fondo : tema;
+  let id = null;
+  try { id = localStorage.getItem('cvj.icono'); } catch { /* nada */ }
+  const href = `img/manifiestos/${/^[a-z-]+$/.test(id ?? '') ? id : 'cvj'}-${fondo}.webmanifest`;
+  const l = document.querySelector('link[rel="manifest"]');
+  if (l && l.getAttribute('href') !== href) l.setAttribute('href', href);
+}
+
 let ultimasVars = [];
 /** Pone un fondo resuelto en <html> (sin guardar nada). */
 export function pintar(r) {
@@ -242,7 +279,9 @@ export function pintar(r) {
   raiz.toggleAttribute('data-img', r.imagen);
   raiz.toggleAttribute('data-sombra', r.sombra);
   raiz.removeAttribute('data-acento-libre');
-  document.getElementById('color-tema')?.setAttribute('content', r.color);
+  colorCvj = r.color;
+  if (!raiz.hasAttribute('data-cp')) colorSistema(r.color); // en CP, el de la sala
+  if (!estado.prueba) ponerManifiesto();
   document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', r.oscuro ? 'black' : 'default');
 }
 

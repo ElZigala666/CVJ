@@ -1709,7 +1709,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .enlace-columna .enlace-fila-texto small { font-size: 12px; color: var(--texto-2); font-weight: 400; }
 
 /* Lectura */
-.lectura { min-height: 100vh; background: var(--fondo); padding-bottom: 60px; }
+.lectura { min-height: 100dvh; background: var(--fondo); padding-bottom: 60px; }
 .lectura-progreso { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 30; pointer-events: none; }
 .lectura-progreso span { display: block; height: 100%; background: var(--col, var(--acento)); transform: scaleX(0); transform-origin: left; }
 .lectura-barra {
@@ -1755,7 +1755,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 .lectura-fin span { font-size: 13px; color: var(--texto-2); }
 
 /* Página de la columna */
-.columna { min-height: 100vh; padding-bottom: 50px; }
+.columna { min-height: 100dvh; padding-bottom: 50px; }
 .columna-portada {
   position: relative; display: grid; justify-items: center; gap: 10px; text-align: center;
   padding: calc(env(safe-area-inset-top, 0px) + 56px) 22px 26px; border-bottom: 3px double var(--texto); margin: 0 16px;
@@ -1783,7 +1783,7 @@ input, textarea, select, [contenteditable="true"] { -webkit-user-select: text; u
 
 /* Editor */
 /* Mismo ancho, letra y márgenes que la lectura (.lectura-articulo): las líneas se cortan igual. */
-.editor { min-height: 100vh; padding-bottom: 120px; max-width: 680px; margin: 0 auto; }
+.editor { min-height: 100dvh; padding-bottom: 120px; max-width: 680px; margin: 0 auto; }
 .editor-barra {
   position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px;
   padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 10px; background: var(--fondo); border-bottom: 1px solid var(--borde);

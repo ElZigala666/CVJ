@@ -7,7 +7,7 @@
 // La sala y el acento se aplican en <html data-cp> (variables en línea), y se quitan al salir.
 import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';
-import { luz, contraste, ACENTO_DEFECTO } from '../apariencia.js';
+import { luz, contraste, colorSistema, ACENTO_DEFECTO } from '../apariencia.js';
 
 export const SALAS = {
   clasica: { nombre: 'Cine clásico', sub: 'Terciopelo y entradas', sala: '#160C0A', butaca: '#2A1814', luz: '#4A1712', muestra: ['linear-gradient(#8C1E19, #160C0A)', '#F1E3C8'] },
@@ -101,7 +101,8 @@ export function aplicar(visitado = null) {
   raiz.style.setProperty('--cp-luz', s.luz);
   raiz.dataset.sala = mias.sala;
   hojaSalas(mias.sala);
-  document.getElementById('color-tema')?.setAttribute('content', s.sala);
+  // Ponerse al día es siempre oscura, también en las salas claras.
+  colorSistema(/^#cp\/aldia/.test(location.hash) ? '#0E0807' : s.sala);
   const yo = usuarioActual()?.id;
   const acc = visitado && visitado !== yo ? de(visitado).acento : mias.acento;
   const b = document.body.style;

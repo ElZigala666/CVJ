@@ -452,8 +452,25 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
 .barra-movil { display: none !important; }
 .barra-escritorio { display: flex; }
 
-/* Tier list compacta en escritorio: portadas algo más grandes. */
-.tiers.compacta .portada-tier { width: 112px; }
+/* Tier list compacta en escritorio (CVJ y CP): portadas grandes y flechas al pasar el ratón. */
+:root { --tier-grande: 144px; }
+@media (min-width: 1181px) { :root { --tier-grande: 176px; } }
+.tiers.compacta .portada-tier, .cp-tiers-v2 .tiers.compacta .portada-tier, .tiers.compacta .cp-hueco { width: var(--tier-grande); }
+.tiers.compacta .portada-tier .portada-titulo { font-size: 13px; }
+.tiers.compacta .tier-nota { font-size: 14px; padding: 2px 7px; right: 6px; bottom: 6px; border-radius: 6px; }
+.tier-fila.compacta { position: relative; }
+@media (hover: hover) and (pointer: fine) {
+  .tier-flecha {
+    position: absolute; z-index: 5; top: 50%; width: 44px; height: 64px; margin-top: -32px; padding: 0; border: 0; border-radius: 12px;
+    display: grid; place-items: center; background: rgba(0, 0, 0, .72); color: #FFFFFF; cursor: pointer;
+    opacity: 0; pointer-events: none; transition: opacity var(--t-rapida) linear;
+  }
+  .tier-flecha.izq { left: 70px; }
+  .cp-tiers .tier-flecha.izq { left: 58px; }
+  .tier-flecha.der { right: 8px; }
+  .tier-fila.hay-izq:hover .tier-flecha.izq, .tier-fila.hay-der:hover .tier-flecha.der { opacity: 1; pointer-events: auto; }
+  .tier-flecha:hover { background: #000000; }
+}
 
 /* Todas las secciones en la barra lateral: si no caben, se desplaza. */
 @media (min-width: 768px) {

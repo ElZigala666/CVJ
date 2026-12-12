@@ -59,6 +59,7 @@ export function render(el, { yo }) {
       <button type="button" class="cp-aldia-lado vista" data-aldia="vista" aria-label="La he visto"><span>Vista</span></button>
       <div class="cp-aldia-botones">
         <button type="button" class="cp-aldia-quiero" data-aldia="quiero">${icono('quiero', { tam: 16, color: 'var(--cp-bombilla)' })}<span>Quiero verla · o desliza hacia arriba</span></button>
+        <button type="button" class="enlace-discreto cp-aldia-hace" data-aldia="hace">La vi hace mucho</button>
         <button type="button" class="enlace-discreto cp-aldia-deshacer" data-aldia="deshacer" disabled>${icono('deshacer', { tam: 16, color: 'currentColor' })}<span>Deshacer</span></button>
       </div>
     </div>`;
@@ -274,7 +275,7 @@ export function render(el, { yo }) {
     location.hash = rutaMedio(m);
   }
 
-  /** Decidir la de arriba: 'vista' | 'quiero' | 'no'. */
+  /** Decidir la de arriba: 'vista' | 'hace' (vista hace mucho: sin letras) | 'quiero' | 'no'. */
   function decidir(accion, carta = el.querySelector('.cp-aldia-carta.arriba')) {
     const m = cola[0];
     if (!m || saliendo) return;
@@ -284,7 +285,7 @@ export function render(el, { yo }) {
     else antes = marcar(m.id, accion, { conDeshacer: false })?.antes ?? null;
     historial.push({ m, accion, antes });
     cola.shift();
-    pasar(carta, accion === 'vista' ? 1 : accion === 'no' ? -1 : 0, accion === 'quiero' ? -window.innerHeight * 0.8 : 40,
+    pasar(carta, accion === 'vista' || accion === 'hace' ? 1 : accion === 'no' ? -1 : 0, accion === 'quiero' ? -window.innerHeight * 0.8 : 40,
       () => { if (accion === 'vista') mostrarLetras(el.querySelector('.cp-aldia-botones'), m.id, { segundos: 4500 }); });
     try { if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(8); } catch { /* nada */ }
   }

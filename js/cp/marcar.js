@@ -38,7 +38,7 @@ export function restaurar(medioId, antes) {
 }
 
 /**
- * Marca o desmarca de un toque. accion: 'vista' | 'quiero' | 'no' (quitar).
+ * Marca o desmarca de un toque. accion: 'vista' | 'hace' (vista hace mucho) | 'quiero' | 'no' (quitar).
  * → { antes, ahora } (para deshacer) o null.
  */
 export function marcar(medioId, accion, { conDeshacer = true } = {}) {
@@ -49,6 +49,7 @@ export function marcar(medioId, accion, { conDeshacer = true } = {}) {
   const visto = v && ['vista', 'viendo', 'dejada'].includes(v.estado);
   let cambios;
   if (accion === 'vista') cambios = visto ? { estado: null, nota: null, favorita: false } : { estado: 'vista', temporada: null };
+  else if (accion === 'hace') cambios = { estado: 'vista', temporada: null, ...cambiosMatiz('hace') };
   else if (accion === 'quiero') cambios = v?.estado === 'quiero' ? { estado: null } : { estado: 'quiero', nota: null, favorita: false, resena: null };
   else cambios = { estado: null, nota: null, favorita: false };
   datos.guardarValoracion(yo.id, medioId, cambios, aviso);
@@ -72,6 +73,7 @@ export function cerrarLetras() { clearTimeout(reloj); fila?.remove(); fila = nul
 /** Enseña las letras junto a `ancla` (un elemento o un rectángulo) para ponerle nota a medioId. */
 export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_LETRAS } = {}) {
   cerrarLetras();
+  if (datos.miValoracion(usuarioActual()?.id, medioId)?.matiz === 'hace') return; // hace mucho: no pide nota
   const r = ancla.getBoundingClientRect ? ancla.getBoundingClientRect() : ancla;
   fila = document.createElement('div');
   fila.className = 'cp-letras-rapidas';
@@ -95,6 +97,7 @@ export function mostrarLetras(ancla, medioId, { alElegir = null, segundos = SEG_
       e.stopPropagation();
       const uid = usuarioActual()?.id;
       if (uid) datos.guardarValoracion(uid, medioId, cambiosMatiz(mz.dataset.matiz), aviso);
+      if (mz.dataset.matiz === 'hace') { cerrarLetras(); aviso('Vista: hace mucho', 1400); return; } // no pide nota
       esta.querySelector('.cp-matiz').outerHTML = htmlMatiz(mz.dataset.matiz || null, { serie: medioId[0] === 's' });
       clearTimeout(reloj);
       reloj = setTimeout(cerrarLetras, segundos);

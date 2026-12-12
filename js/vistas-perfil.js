@@ -47,7 +47,10 @@ export function chipsUsuarios(activo, { grupo = false } = {}) {
 // migración 050) y "Ordenar por…" (nota, nombre, salida, cuándo lo jugué, horas). Al final de
 // cualquiera, "Compartir como imagen" (js/tier-imagen.js).
 // ---------------------------------------------------------------------------
-const EN_FILA = 12; // compacta: portadas en la fila antes del "+N"
+// Compacta: portadas en la fila antes del "+N" y su ancho (en escritorio, grandes y con flechas).
+const enEscritorio = () => window.matchMedia('(min-width: 768px)').matches;
+const enFila = () => (enEscritorio() ? 24 : 12);
+const anchoCompacta = () => (enEscritorio() ? 176 : 120);
 const desplegados = new Set(); // `${lista}:${letra}`, mientras la app está abierta
 const CLAVE_SOLOS = 'cvj.tiers.solos';
 const conSolos = () => { try { return localStorage.getItem(CLAVE_SOLOS) === '1'; } catch { return false; } };
@@ -185,7 +188,7 @@ export function htmlTiersFuente(lista) {
     ${f.sub ? `<p class="tiers-sub">${f.sub(t)}</p>` : ''}
     ${barraTiers(lista, t)}
     <div class="tiers ${modo}${orden ? ' ordenando' : ''}"${orden ? '' : galeriaDe(t)}>
-      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? 120 : 51 })), f.vacioRango, true)).join('')}
+      ${LETRAS.map((l) => fila(l, lista, modo, t.filas[l].map((x) => f.item(x, { prioridad: n++ < 12, orden, ancho: modo === 'compacta' && !orden ? anchoCompacta() : 51 })), f.vacioRango, true)).join('')}
     </div>
     ${orden ? '' : botonImagen(lista)}`;
 }
@@ -193,7 +196,7 @@ export function htmlTiersFuente(lista) {
 function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier', conCuenta = false) {
   const llenos = items.filter(Boolean);
   const abierto = modo === 'completa' || desplegados.has(`${lista}:${l}`);
-  const visibles = abierto ? llenos : llenos.slice(0, EN_FILA);
+  const visibles = abierto ? llenos : llenos.slice(0, enFila());
   const resto = llenos.length - visibles.length;
   const letra = `
     <span class="tier-letra-l">${l}</span>
@@ -207,8 +210,33 @@ function fila(l, lista, modo, items, vacio = 'Ningún juego en este tier', conCu
       ${llenos.length ? visibles.join('') : `<span class="tier-vacio">${esc(vacio)}</span>`}
       ${resto > 0 ? `<button type="button" class="tier-mas" data-tier-abrir="${esc(lista)}:${l}">+${resto}</button>` : ''}
     </div>
+    ${modo === 'compacta' && !abierto && llenos.length ? ['izq', 'der'].map((d) => `<button type="button" class="tier-flecha ${d}" data-tier-flecha="${d}" tabindex="-1" aria-label="${d === 'izq' ? 'Anteriores' : 'Siguientes'}">${icono(d === 'izq' ? 'atras' : 'adelante', { tam: 22, color: 'currentColor' })}</button>`).join('') : ''}
   </div>`;
 }
+
+// Flechas de la compacta (con ratón): salen al pasar por la fila y solo hacia donde queda algo.
+function mirarFlechas(f) {
+  const c = f.querySelector('.tier-juegos');
+  f.classList.toggle('hay-izq', c.scrollLeft > 4);
+  f.classList.toggle('hay-der', c.scrollLeft + c.clientWidth < c.scrollWidth - 4);
+}
+document.addEventListener('pointerover', (e) => {
+  const f = e.pointerType === 'mouse' && e.target.closest?.('.tier-fila.compacta:not(.abierta)');
+  if (f) mirarFlechas(f);
+});
+document.addEventListener('scroll', (e) => {
+  const f = e.target.classList?.contains('tier-juegos') && e.target.closest('.tier-fila.compacta:not(.abierta)');
+  if (f) mirarFlechas(f);
+}, { capture: true, passive: true });
+document.addEventListener('click', (e) => {
+  const b = e.target.closest?.('[data-tier-flecha]');
+  if (!b) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const c = b.closest('.tier-fila').querySelector('.tier-juegos');
+  const quieto = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  c.scrollBy({ left: (b.dataset.tierFlecha === 'izq' ? -1 : 1) * c.clientWidth * 0.8, behavior: quieto ? 'auto' : 'smooth' });
+}, true);
 
 /** Clics de la tier list (vista, ordenar, imagen, desplegar un rango). true si era suyo. */
 export const ordenandoTiers = () => ordenando;
@@ -251,7 +279,7 @@ export function cambioTiers(e) {
 function item(j, esColeccion, nota, pie, prioridad, seleccionable = true, clave = null) {
   return `
     <a class="tier-item${esColeccion ? ' es-coleccion' : ''}"${esColeccion || !seleccionable ? '' : ` data-sel="${j.igdb_id}"`}${clave ? ` data-orden="${esc(clave)}"` : ''} href="${metricas.rutaDe(j)}" data-precarga="${esc(j.cover_id ?? '')}" aria-label="${esc(j.nombre)}${esColeccion ? ' (colección)' : ''}, ${nota}" draggable="false">
-      ${portada(j, { clase: 'portada-tier', titulo: 'arriba', prioridad, ancho: modoTiers() === 'compacta' && !clave ? 120 : undefined })}
+      ${portada(j, { clase: 'portada-tier', titulo: 'arriba', prioridad, ancho: modoTiers() === 'compacta' && !clave ? anchoCompacta() : undefined })}
       ${esColeccion ? '<span class="sello-coleccion mini">Colección</span>' : ''}
       <span class="tier-nota">${nota}${pie ? `<small class="tier-horas">${esc(pie)}</small>` : ''}</span>
     </a>`;

@@ -1566,8 +1566,8 @@ button.cp-cabecera-logo { padding: 0; border: 0; background: none; color: inheri
   .cp-bib-como { margin: 0; padding: 0; }
   .cp-bib-fila .cp-bib-orden { margin-left: 8px; }
   .cp-biblioteca .cp-bib-rejilla { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 18px 14px; }
-  .cp-tiers-v2 { padding: 0; max-width: 1000px; }
-  .cp-tiers-v2 .tiers.compacta .portada-tier { width: 104px; }
+  .cp-tiers-v2 { padding: 0; max-width: 1240px; }
+  .cp-tiers-v2 .tiers.compacta .portada-tier { width: var(--tier-grande, 144px); }
   .cp-colocar { max-width: 560px; }
   .cp-sagas { max-width: 1000px; }
   .cp-sagas .cp-seccion, .cp-sagas-lista { padding-left: 0; padding-right: 0; }

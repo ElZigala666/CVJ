@@ -18,8 +18,9 @@ const BUCKET = 'avatares';
 export const soyAdmin = () => !!datos.usuario(usuarioActual()?.id)?.es_admin;
 
 const deWiki = (r) => /^https:\/\/static\.wikia/.test(r);
-const miniatura = (r) => (deWiki(r) ? `${r}/scale-to-width-down/260` : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_screenshot_med/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w300${r}`);
-const grande = (r) => (deWiki(r) ? r : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_1080p/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w1280${r}`);
+const entera = (r) => /^https:\/\/s4\.anilist\.co/.test(r); // AniList solo tiene un tamaño
+const miniatura = (r) => (entera(r) ? r : deWiki(r) ? `${r}/scale-to-width-down/260` : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_screenshot_med/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w300${r}`);
+const grande = (r) => (deWiki(r) || entera(r) ? r : r.startsWith('igdb:') ? `https://images.igdb.com/igdb/image/upload/t_1080p/${r.slice(5)}.jpg` : `https://image.tmdb.org/t/p/w1280${r}`);
 
 /** Sube una imagen propia entera (reducida si es enorme) y devuelve su URL. */
 async function subir(archivo) {
@@ -166,7 +167,7 @@ function hojaEditor({ titulo, grupo, personaje = null, nombre = '', imagen = nul
         try {
           const d = await se.imagenesPara(grupo, personaje?.id, nombre);
           if (!cont.isConnected || !cont.querySelector('[data-a="inicio"]')) return;
-          const secciones = [['De la wiki de Fandom', d.wiki], ['Con el actor etiquetado', d.etiquetadas], [cvj ? 'De IGDB' : 'De la película o serie', d.obra], ['Del actor', d.actor]].filter(([, l]) => l?.length);
+          const secciones = [['Del personaje · AniList', d.anilist], ['Del personaje · Wiki de Fandom', d.wiki], ['Con el actor etiquetado', d.etiquetadas], [cvj ? 'De IGDB' : 'De la película o serie', d.obra], ['Del actor', d.actor]].filter(([, l]) => l?.length);
           cont.innerHTML = `
             <button type="button" class="enlace-discreto" data-a="inicio">Volver</button>
             ${nota ? `<p class="ajustes-nota">${esc(nota)}</p>` : ''}

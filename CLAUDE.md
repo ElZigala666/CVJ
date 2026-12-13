@@ -605,6 +605,12 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   nombre), foto automática fiable (`foto_auto` 'fandom:URL') para todo personaje de juego sin foto, cron
   `cvj-fotos` cada hora (`se_fotos`), `candidatas_fotos` (Completar
   fotos) y `se_ficha` (descripción). Las fotos de Fandom solo se ven con referer (403 sin él).
+- Fotos de los personajes de CP (migración 081, `supabase/functions/tmdb/fotos.ts`, reutiliza `igdb/fandom.ts`): la del
+  PERSONAJE, no la del actor. Anime (animación en japonés): AniList, por nombre o actor de voz; lo demás (y lo que falte):
+  su wiki de Fandom (la de la obra, su edición en español y las de los estudios: `DE_ESTUDIO`; mejor la página que nombra
+  al actor); si no, el fotograma de TMDB y, por último, el actor. `foto_auto` 'anilist:URL' | 'fandom:URL'; `wiki_mirado`
+  null = sin mirar. Acción `se_fotos` (al importar y cron `cp-fotos` cada hora); nunca toca `foto` ni un encuadre a mano.
+  Selector: `imagenes_personaje` → `anilist` y `wiki` (las suyas) primero.
 - `actividad` (feed: valoro/empezo/completo/abandono/pendiente/rejuega, `lote`,
   `celebrar`), `celebraciones_vistas`, `avisos`, `estado_servicios`, `igdb_token`,
   `openxbl_uso`.

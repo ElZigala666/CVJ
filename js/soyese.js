@@ -139,7 +139,7 @@ export async function refrescarTodo(g) {
   await Promise.all([refrescar(), leerPersonajes(g).then((l) => { personajesDe.set(g, l); }).catch(() => {})]);
   avisar();
 }
-/** Imágenes para elegir la foto: { wiki, etiquetadas, obra, actor } (URL, rutas de TMDB o 'igdb:id'). */
+/** Imágenes para elegir la foto: { anilist, wiki, etiquetadas, obra, actor } (URL, rutas de TMDB o 'igdb:id'). */
 export async function imagenesPara(g, personajeId, nombre = '') {
   if (ambitoDe(g) === 'cp') return llamarFuncion('cp', { accion: 'imagenes_personaje', id: personajeId });
   const d = await llamarFuncion('cvj', { accion: 'imagenes_personaje', id: personajeId ?? null, grupo: g, nombre });
@@ -253,7 +253,7 @@ export function urlOriginal(p) {
   const r = resto.join(':');
   if (t === 'tmdb') return `https://image.tmdb.org/t/p/w1280${r}`;
   if (t === 'igdb') return `https://images.igdb.com/igdb/image/upload/t_1080p/${r}.jpg`;
-  if (t === 'fandom') return r;
+  if (t === 'fandom' || t === 'anilist') return r;
   return null;
 }
 export const hayFoto = (p) => !!urlOriginal(p);

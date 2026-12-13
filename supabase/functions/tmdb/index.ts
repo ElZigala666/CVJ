@@ -28,12 +28,16 @@
 //       de estreno; se guarda en cp_sagas)
 //   { "accion": "personajes", "grupo": "c1575" | "s1396" | "p603" }   ("Soy ese") → llena se_personajes
 //   { "accion": "foto_personaje", "id": uuid }   → busca su fotograma si aún no se ha mirado
+//   { "accion": "se_fotos", "grupo"?: "c1575" }   (tarea cp-fotos, cada hora) → la foto del personaje
+//       (AniList o Fandom) de los que aún no se han mirado
 //   { "accion": "estrenos" }   (tarea cp-estrenos, cada día)
 //       → revisa las series de las listas y avisa de las temporadas nuevas (cp_estreno()).
 // Todo en español (es-ES), con el título original y la sinopsis en inglés de respaldo.
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import * as fandom from "../igdb/fandom.ts";
+import * as fotos from "./fotos.ts";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -502,6 +506,9 @@ async function saga(id: unknown): Promise<Obj> {
 const MAX_PERSONAJES = 60;
 const CON_FOTOGRAMA = 30; // a los principales se les busca ya el fotograma; a los demás, al elegirlos
 
+/** Su foto automática ya es la suya (AniList o Fandom), no la del actor. */
+const delPersonaje = (p?: Obj | null) => p?.foto_tipo === "fandom" || p?.foto_tipo === "anilist";
+
 /** Guarda los personajes de un grupo: los ya conocidos (mismo alias) se actualizan, no se repiten. */
 async function guardarPersonajes(grupo: string, ambito: string, nombre: string, lista: Obj[]) {
   const { error: e1 } = await sb.from("se_grupos").upsert({ id: grupo, ambito, nombre, personajes_en: new Date().toISOString() }, { onConflict: "id" });
@@ -518,8 +525,8 @@ async function guardarPersonajes(grupo: string, ambito: string, nombre: string, 
     if (ya && aMano(ya)) ordenes.set(ya.id, p.orden); // solo su sitio en la lista
     if (iguales.length && (!ya || aMano(ya))) return []; // ya está (dos que el admin fusionó) o es suyo
     if (ya) usados.add(ya.id);
-    // Un fotograma ya encontrado no se cambia por la foto del actor.
-    const foto: Obj = (ya?.foto_tipo === "fotograma" || ya?.encuadre) && (!p.persona_id || ya.persona_id === p.persona_id) ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
+    // Un fotograma o la foto del personaje, ya encontrados, no se cambian por la foto del actor.
+    const foto: Obj = delPersonaje(ya) ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : (ya?.foto_tipo === "fotograma" || ya?.encuadre) && (!p.persona_id || ya.persona_id === p.persona_id) ? { foto_auto: ya.foto_auto, foto_tipo: ya.foto_tipo, foto_mirada: true } : {};
     return [{
       id: ya?.id ?? crypto.randomUUID(), grupo, nombre: ya?.manual ? ya.nombre : p.nombre, alias: [...new Set([...(ya?.alias ?? []), ...p.alias])],
       actor: p.actor ?? null, persona_id: p.persona_id ?? null, obras: p.obras ?? [], orden: p.orden,
@@ -632,7 +639,103 @@ async function personajes(id: unknown): Promise<Obj> {
     const f = l.filter((x) => usos.get(x.ruta) === 1)[0];
     if (f) Object.assign(p, { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma" });
   }
-  return { guardados: await guardarPersonajes(String(id), "cp", nombre, lista) };
+  const guardados = await guardarPersonajes(String(id), "cp", nombre, lista);
+  // Las fotos de los personajes, ya (si tarda, sigue por detrás; y si falla, la tarea cp-fotos).
+  const buscando = fotosDeGrupo(String(id)).catch((e) => { console.error("Fotos", id, (e as Error).message); return 0; });
+  // deno-lint-ignore no-explicit-any
+  (globalThis as any).EdgeRuntime?.waitUntil?.(buscando);
+  await Promise.race([buscando, new Promise((ok) => setTimeout(ok, 15000))]);
+  return { guardados };
+}
+
+/** Los títulos (inglés y original), si es anime y los estudios de las obras de un grupo. */
+async function obraDe(grupo: string): Promise<fotos.Obra> {
+  const n = Number(grupo.slice(1));
+  let partes: Obj[];
+  let nombre: string | null = null;
+  if (grupo[0] === "c") {
+    const c = await tmdb(`/collection/${n}`, { language: "en-US" });
+    nombre = nombreSaga(c.name);
+    partes = (c.parts ?? []).filter((x: Obj) => x.media_type !== "tv").sort((a: Obj, b: Obj) => String(a.release_date || "9").localeCompare(String(b.release_date || "9")));
+  } else partes = [await tmdb(`/${grupo[0] === "s" ? "tv" : "movie"}/${n}`, { language: "en-US" })];
+  const una = grupo[0] === "c" && partes[0] ? await tmdb(`/movie/${partes[0].id}`, { language: "en-US" }) : partes[0];
+  const deGenero = (x: Obj) => (x.genre_ids ?? (x.genres ?? []).map((g: Obj) => g.id) ?? []).includes(16);
+  const ingles = partes.map((x) => x.title ?? x.name);
+  const original = partes.map((x) => x.original_title ?? x.original_name);
+  return {
+    titulos: [...new Set([ingles[0], nombre, original[0], ...ingles, ...original].filter(Boolean).map(String))],
+    anime: partes.some((x) => x.original_language === "ja" && deGenero(x)),
+    empresas: (una?.production_companies ?? []).map((x: Obj) => String(x.name)),
+  };
+}
+/** Las wikis de Fandom de un grupo (se recuerdan 60 días). */
+async function wikisDe(grupo: string, obra: fotos.Obra): Promise<string[]> {
+  const { data: g } = await sb.from("se_grupos").select("wikis, wikis_en").eq("id", grupo).maybeSingle();
+  if (g?.wikis?.length && Date.now() - new Date(g.wikis_en ?? 0).getTime() < 60 * 86400000) return g.wikis;
+  const wikis = await fotos.wikisDe(obra);
+  await sb.from("se_grupos").update({ wikis, wikis_en: new Date().toISOString() }).eq("id", grupo);
+  return wikis;
+}
+/** Encuadre de partida: en las verticales, arriba (ahí suele estar la cara). Como en la función igdb. */
+const encuadreDe = (w: number, h: number) => ({ x: 50, y: h > w * 1.15 ? 3 : h > w ? 10 : 25, zoom: h > w * 2.2 ? 1.5 : 1 });
+
+/** La foto del personaje de los que aún no se han mirado. Nunca toca una elegida o encuadrada a mano. Sin avisos. */
+async function fotosDeGrupo(grupo: string): Promise<number> {
+  const { data, error } = await sb.from("se_personajes").select("id, nombre, actor, foto_tipo").eq("grupo", grupo)
+    .is("foto", null).is("encuadre", null).is("wiki_mirado", null).order("orden").limit(120);
+  if (error) throw new Error(error.message);
+  const lista = (data ?? []).filter((p: Obj) => !delPersonaje(p));
+  if (!lista.length) return 0;
+  const obra = await obraDe(grupo);
+  const m = await fotos.buscarFotos(lista, obra, () => wikisDe(grupo, obra));
+  await enLotes(lista, 15, async (p: Obj) => {
+    const f = m.get(p.id);
+    const { error: e } = await sb.from("se_personajes").update({
+      wiki_mirado: new Date().toISOString(),
+      ...(f ? { foto_auto: `${f.tipo}:${f.url}`, foto_tipo: f.tipo, foto_mirada: true, encuadre: encuadreDe(f.w, f.h), ...(f.wiki ? { wiki: f.wiki } : {}) } : {}),
+    }).eq("id", p.id).is("foto", null).is("encuadre", null);
+    if (e) throw new Error(e.message);
+  });
+  return m.size;
+}
+/** Tarea cp-fotos (o un grupo concreto). */
+async function seFotos(grupo?: unknown): Promise<Obj> {
+  if (grupo) {
+    if (!/^[csp]\d{1,9}$/.test(String(grupo))) throw new ErrorPublico("grupo no válido");
+    return { fotos: await fotosDeGrupo(String(grupo)) };
+  }
+  const { data } = await sb.from("se_personajes").select("grupo, se_grupos!inner(ambito)").eq("se_grupos.ambito", "cp")
+    .is("foto", null).is("encuadre", null).is("wiki_mirado", null).limit(1000);
+  const ids = [...new Set((data ?? []).map((x: Obj) => String(x.grupo)))];
+  const t0 = Date.now();
+  const hecho: Obj[] = [];
+  for (const id of ids) {
+    if (Date.now() - t0 > 60000) break;
+    try { hecho.push({ id, fotos: await fotosDeGrupo(id) }); } catch (e) { hecho.push({ id, error: (e as Error).message }); }
+  }
+  return { hecho, quedan: ids.length - hecho.length };
+}
+/** Las imágenes de ESE personaje: la de AniList (anime) y las de su página de la wiki. */
+async function imagenesPropias(p: Obj): Promise<{ anilist: string[]; wiki: string[] }> {
+  const deAuto = String(p.foto_auto ?? "").startsWith("anilist:") ? [p.foto_auto.slice(8)] : [];
+  const obra = await obraDe(p.grupo);
+  const [anilist, wiki] = await Promise.all([
+    (async () => {
+      if (deAuto.length || !obra.anime) return deAuto;
+      const x = fotos.enAnilist(await fotos.personajesAnilist(obra), p);
+      return x ? [x.url] : [];
+    })().catch(() => deAuto),
+    (async () => {
+      let pag: fandom.Pagina | null = null;
+      if (p.wiki?.host) pag = (await fandom.paginas(p.wiki.host, [p.wiki.titulo])).get(p.wiki.titulo) ?? null;
+      if (!pag) {
+        pag = (await fotos.enFandom(await wikisDe(p.grupo, obra), [p], obra)).get(p.id) ?? null;
+        if (pag) await sb.from("se_personajes").update({ wiki: { host: pag.host, titulo: pag.titulo } }).eq("id", p.id);
+      }
+      return pag ? await fandom.imagenesDe(pag) : [];
+    })().catch((e) => { console.error("Imágenes wiki", (e as Error).message); return [] as string[]; }),
+  ]);
+  return { anilist, wiki };
 }
 
 /** Un fotograma etiquetado de ese actor en alguna de esas obras (si lo hay). */
@@ -652,7 +755,7 @@ async function fotograma(p: Obj): Promise<Obj> {
   const [f] = await etiquetadas(p.persona_id, p.obras ?? []);
   return f ? { foto_auto: `tmdb:${f.ruta}`, foto_tipo: "fotograma", foto_mirada: true } : { foto_mirada: true };
 }
-/** Para elegir la foto (admin): lo etiquetado del actor, lo de las obras y las fotos del actor. */
+/** Para elegir la foto: primero las del personaje (AniList y su wiki); después, lo etiquetado del actor, lo de las obras y las fotos del actor. */
 async function imagenesPersonaje(id: unknown): Promise<Obj> {
   const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
   if (!p) throw new ErrorPublico("No existe", 404);
@@ -661,7 +764,8 @@ async function imagenesPersonaje(id: unknown): Promise<Obj> {
   let obras: string[] = p.obras ?? [];
   if (!obras.length && /^[sp]/.test(p.grupo)) obras = [p.grupo];
   if (!obras.length && p.grupo[0] === "c") obras = (await tmdb(`/collection/${p.grupo.slice(1)}`)).parts?.map((x: Obj) => `p${x.id}`) ?? [];
-  const [etq, fotos, ...deObras] = await Promise.all([
+  const [propias, etq, perfiles, ...deObras] = await Promise.all([
+    bien(imagenesPropias(p)),
     p.persona_id ? bien(etiquetadas(p.persona_id, obras)) : null,
     p.persona_id ? bien(tmdb(`/person/${p.persona_id}/images`)) : null,
     ...obras.slice(0, 10).map(async (o) => {
@@ -672,13 +776,13 @@ async function imagenesPersonaje(id: unknown): Promise<Obj> {
     }),
   ]);
   const unicos = (l: (string | null | undefined)[]) => [...new Set(l.filter(Boolean))].slice(0, 90);
-  return { etiquetadas: unicos((etq ?? []).map((x: Obj) => x.ruta)), obra: unicos(deObras.flat()), actor: unicos((fotos?.profiles ?? []).map((x: Obj) => x.file_path)) };
+  return { anilist: propias?.anilist ?? [], wiki: propias?.wiki ?? [], etiquetadas: unicos((etq ?? []).map((x: Obj) => x.ruta)), obra: unicos(deObras.flat()), actor: unicos((perfiles?.profiles ?? []).map((x: Obj) => x.file_path)) };
 }
 /** Al elegir un personaje que aún no se ha mirado. */
 async function fotoPersonaje(id: unknown): Promise<Obj> {
   const { data: p } = await sb.from("se_personajes").select("*").eq("id", String(id ?? "")).maybeSingle();
   if (!p) throw new ErrorPublico("No existe", 404);
-  if (p.foto_mirada) return { ok: true };
+  if (p.foto_mirada || delPersonaje(p)) return { ok: true };
   const { error } = await sb.from("se_personajes").update(await fotograma(p)).eq("id", p.id);
   if (error) throw new Error(error.message);
   return { ok: true };
@@ -795,6 +899,8 @@ Deno.serve(async (req) => {
         return json(await imagenesPersonaje(cuerpo.id));
       case "foto_personaje":
         return json(await fotoPersonaje(cuerpo.id));
+      case "se_fotos":
+        return json(await seFotos(cuerpo.grupo));
       case "guardar_medios":
         return json(await guardarMedios(cuerpo.ids));
       default:

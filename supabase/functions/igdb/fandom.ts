@@ -28,10 +28,13 @@ export function api(host: string, p: Record<string, string>) {
 async function comprobar(host: string, nombres: string[] | null): Promise<string | null> {
   const d = await api(host, { action: "query", meta: "siteinfo", siprop: "general|statistics" });
   const g = d?.query?.general;
-  if (!g?.base || (d?.query?.statistics?.articles ?? 0) < 25) return null;
+  // Su dirección es el título entero ("fullmetaljacket"): es la suya aunque sea pequeña o se llame con una errata.
+  const clave = host.replace(".fandom.com", "").replace(/-/g, "");
+  const exacta = clave.length >= 8 && !!nombres?.some((n) => norm(n).replace(/ /g, "") === clave);
+  if (!g?.base || (d?.query?.statistics?.articles ?? 0) < (exacta ? 10 : 25)) return null;
   const final = new URL(g.base).hostname;
   if (!final.endsWith(".fandom.com") || !String(g.lang ?? "en").startsWith("en")) return null;
-  if (nombres) {
+  if (nombres && !exacta) {
     const s = palabras(g.sitename ?? "");
     const bien = s.length && nombres.some((n) => { const p = palabras(n); return s.every((x) => p.includes(x)) || (p.length && p.every((x) => s.includes(x))); });
     if (!bien) return null;
@@ -39,8 +42,8 @@ async function comprobar(host: string, nombres: string[] | null): Promise<string
   return final;
 }
 
-/** webs: las que IGDB tiene de sus juegos. nombres: el de la saga y los de sus juegos. */
-export async function buscarWikis(webs: string[], nombres: string[]): Promise<string[]> {
+/** webs: las que IGDB tiene de sus juegos. nombres: el de la saga y los de sus juegos. hubs: [] = cualquiera (CP). */
+export async function buscarWikis(webs: string[], nombres: string[], hubs = ["games", "gaming"]): Promise<string[]> {
   const veces = new Map<string, number>();
   for (const w of webs) {
     const m = /^https?:\/\/([a-z0-9-]+)\.(?:fandom|wikia)\.com(\/[a-z]{2}(-[a-z]{2})?\/)?/i.exec(w);
@@ -60,7 +63,7 @@ export async function buscarWikis(webs: string[], nombres: string[]): Promise<st
   }
   if (!salida.length && nombres[0]) {
     const d = await pedir(`https://services.fandom.com/unified-search/community-search?query=${encodeURIComponent(nombres[0])}&lang=en&limit=8`);
-    for (const r of (d?.results ?? []).filter((x: Obj) => x.hub === "games" || x.hub === "gaming").slice(0, 4)) {
+    for (const r of (d?.results ?? []).filter((x: Obj) => !hubs.length || hubs.includes(x.hub)).slice(0, 4)) {
       try { sumar(await comprobar(new URL(r.url).hostname, nombres)); } catch { /* nada */ }
       if (salida.length) break;
     }

@@ -11,6 +11,7 @@ import * as cfgBarra from './barra.js';
 import { aplicarIcono } from './icono-app.js';
 import './menu-secciones.js';
 import './lateral.js';
+import { escuchar, alDia } from './tiempo-real.js';
 
 // CP, solo al entrar: su telón, sus ajustes y su barra.
 let telon = null;
@@ -503,6 +504,8 @@ function navegar() {
   }
   if (ruta !== 'cp') ultimaRutaCvj = location.hash || '#inicio';
   montar(RUTAS[ruta], { ruta, params, alSalir }, conBarraEn(ruta), scroll, retraso);
+  // Lo que se abre para ver o responder algo: con lo del servidor, no con lo de hace un minuto.
+  if (['avisos', 'propuestas', 'cementerio', 'evento', 'perfil'].includes(ruta) && datos.datosFrescos()) datos.refrescarYa();
   marcarBarra(ruta, params);
   fijarAcentoDeRuta();
 }
@@ -519,6 +522,7 @@ function alEntrar(usuario) {
 function alSalir() {
   salir();
   plataformas().then(([psn, xbox, steam]) => { psn.olvidar(); xbox.olvidar(); steam.olvidar(); });
+  escuchar(null);
   datos.borrarCache();
   datosIniciados = false;
   aplicarAcento(null);
@@ -589,6 +593,7 @@ function iniciarDatos() {
   datos.cuandoFrescos(revisarPlataformas);
   // "Aquí hay alguien activo" (antiengaño de los enlaces de reanimar y proponer).
   latido(true);
+  enCalma(() => escuchar(usuarioActual()?.id), 2500);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') latido(); });
   datos.iniciar();
 }
@@ -660,7 +665,11 @@ if (/[?&]steam=vuelta/.test(location.search)) import('./steam.js').then((m) => m
 // Refresco en segundo plano: al volver a la app y cada minuto mientras se ve.
 // Si no ha cambiado nada, datos.js no repinta.
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && usuarioActual()) datos.refrescar();
+  if (document.visibilityState === 'visible' && usuarioActual()) {
+    if (!datos.estado.cargadoEn) { datos.refrescar(); return; }
+    alDia(); // el móvil corta el canal en segundo plano
+    if (datosIniciados) escuchar(usuarioActual().id);
+  }
 });
 setInterval(() => {
   if (document.visibilityState === 'visible' && usuarioActual() && datosIniciados) datos.refrescar();

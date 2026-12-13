@@ -20,6 +20,7 @@ import { unaVezVista, marcarUnaVez } from './tutorial.js';
 import { revisarNovedades } from './novedades.js';
 import { respuestaEnAviso } from './recomendar.js';
 import { misAvisos as mias, sinLeer, botonCabecera } from './avisos-boton.js';
+import { alDia } from './tiempo-real.js';
 import { definicion, medalla, NIVELES, NOMBRE_NIVEL } from './insignias.js';
 
 const DIA = 86400000;
@@ -352,10 +353,11 @@ export function abrir(id) {
   const d = n.datos ?? {};
   if (n.tipo === 'cp_ratos') { import('./cp/ratos.js').then((m) => m.abrirRatos(d.series)); return; }
   const destino = n.destino || '#avisos';
+  const fresco = alDia(); // lo que cuenta el aviso puede no haber llegado aún aquí
   if (d.destacar) { try { sessionStorage.setItem('cvj.destacar', d.destacar); } catch { /* nada */ } }
   const despues = () => {
     if (n.tipo === 'insignia' || n.tipo === 'insignia_perdida' || n.tipo === 'insignias') import('./insignias.js').then((m) => m.abrirColeccion(yo.id));
-    if (n.tipo === 'apelacion' && !d.resuelto) import('./apelaciones.js').then((m) => m.abrirApelaciones(d.sujeto)); // a responderla
+    if (n.tipo === 'apelacion' && !d.resuelto) fresco.then(() => import('./apelaciones.js')).then((m) => m.abrirApelaciones(d.sujeto)); // a responderla
     window.dispatchEvent(new Event('cvj:destacar'));
   };
   if (location.hash === destino) despues();

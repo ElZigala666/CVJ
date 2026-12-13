@@ -1,5 +1,6 @@
-// "Sagas que sigo" (#cp/sagas): las sagas de las que he visto algo (o que he decidido seguir), con
-// lo que llevo, la siguiente que toca y todas sus películas. Dejar de seguir: aquí o en la ficha.
+// "Sagas que sigo" (#cp/sagas): solo las que he decidido seguir ("Seguir saga", en la ficha de una de
+// sus películas), con lo que llevo, la siguiente que toca y todas sus películas. Al final, sugeridas:
+// las que no sigo y de las que he visto 2 o más. Dejar de seguir: aquí o en la ficha.
 import { icono } from '../../icons.js';
 import { usuarioActual } from '../../sesion.js';
 import { pintarHtml, conservarScroll, aviso, avisoDeshacer } from '../../ui.js';
@@ -18,11 +19,14 @@ const vistasDe = (uid) => datos.valoracionesDeUsuario(uid).filter(visto);
 const misVistas = () => vistasDe(usuarioActual()?.id);
 
 /** Los ids de las sagas que sigo (o que sigue otro). */
-export function seguidas(uid = usuarioActual()?.id) {
-  const { si, no } = prefs.de(uid).sagas;
-  const ids = new Set([...si, ...vistasDe(uid).map(sagaDe).filter(Boolean)]);
-  for (const n of no) ids.delete(n);
-  return [...ids];
+export const seguidas = (uid = usuarioActual()?.id) => [...new Set(prefs.de(uid).sagas.si.map(Number))];
+/** Las que no sigo y de las que he visto 2 o más (menos las que dejé de seguir o descarté). */
+function sugeridas() {
+  const { si, no } = prefs.de().sagas;
+  const fuera = new Set([...si, ...no].map(Number));
+  const n = new Map();
+  for (const id of misVistas().map(sagaDe)) if (id && !fuera.has(Number(id))) n.set(Number(id), (n.get(Number(id)) ?? 0) + 1);
+  return [...n].filter(([, x]) => x >= 2).map(([id]) => id);
 }
 export const sigo = (id) => seguidas().includes(Number(id));
 export function seguir(id, quiero) {
@@ -65,7 +69,7 @@ export function render(el, { uid = null } = {}) {
       pedidas.add(clave);
       fn().catch((e) => { if (clave[0] !== 'c' || e?.estado === 404) return; fallos++; if (vivo) pintar(); });
     };
-    for (const id of seguidas()) if (Date.now() - new Date(datos.saga(id)?.actualizado_en || 0).getTime() > VIEJA) pedir(`c${id}`, () => tmdb.saga(id));
+    for (const id of [...seguidas(), ...sugeridas()]) if (Date.now() - new Date(datos.saga(id)?.actualizado_en || 0).getTime() > VIEJA) pedir(`c${id}`, () => tmdb.saga(id));
     for (const v of misVistas()) {
       const m = datos.medio(v.medio_id);
       if (m?.tipo === 'pelicula' && !m.saga) pedir(m.id, () => tmdb.ficha(m.id));
@@ -86,6 +90,14 @@ export function render(el, { uid = null } = {}) {
       ${esMio ? `<span role="button" tabindex="0" class="cp-toca-vista" data-cp-marcar="vista" data-medio="${esc(s.siguiente.p.id)}" aria-label="La he visto">${icono('vista', { tam: 18, color: 'currentColor' })}</span>` : ''}
     </div>`;
 
+  const sugerida = (s) => `
+    <div class="cp-toca cp-saga-sug" data-k="sug-${s.id}">
+      <a href="${rutaMedio((s.siguiente ?? s.partes[0]).m)}">${poster(s.partes[0].m, { ancho: 34 })}<span><strong>${esc(s.g.nombre)}</strong><small>Has visto ${s.vistas} de ${s.partes.length}</small></span></a>
+      <button type="button" class="cp-saga-sug-si" data-cp-seguir-sug="${s.id}">Seguir</button>
+      <button type="button" class="cp-saga-sug-no" data-cp-descartar-sug="${s.id}" aria-label="No sugerir ${esc(s.g.nombre)}">${icono('cerrar', { tam: 13, color: 'currentColor' })}</button>
+    </div>`;
+  let todasSug = false;
+
   function pintar() {
     const ids = seguidas(de);
     const lista = ids.map((id) => datosDe(id, de)).filter(Boolean).sort((a, b) => b.ultima.localeCompare(a.ultima) || a.g.nombre.localeCompare(b.g.nombre, 'es'));
@@ -96,16 +108,18 @@ export function render(el, { uid = null } = {}) {
       completa: ['Completas', lista.filter((x) => !x.siguiente && !x.proxima)],
     };
     if (!grupos[estado][1].length) estado = Object.keys(grupos).find((k) => grupos[k][1].length) ?? 'termina';
+    const sug = esMio ? sugeridas().map((id) => datosDe(id)).filter((x) => x?.vistas >= 2).sort((a, b) => b.ultima.localeCompare(a.ultima)) : [];
     const tocaVer = lista.filter((x) => x.siguiente && x.vistas).slice(0, 3);
     const nada = datos.estadoCarga() === 'cargando' && !datos.hayDatos() ? 'Cargando…'
       : esperando ? 'Buscando tus sagas…'
-      : 'Aquí salen las sagas de las películas que has visto. También puedes seguir una desde la ficha de cualquiera de sus películas.';
+      : 'Aún no sigues ninguna. Toca «Seguir saga» en la ficha de cualquiera de sus películas.';
     conservarScroll(el, () => pintarHtml(el, `
       ${esMio ? cabeceraDentro('Sagas que sigo', 'Mi sala') + pestanasSala('sagas') : cabeceraDentro('Sagas', `Sala de ${datos.usuario(de)?.nombre ?? ''}`)}
       <div class="cp-sagas">
         ${fallos ? '<p class="cp-error">No se han podido cargar todas. <button type="button" class="enlace-discreto" data-cp-reintentar>Reintentar</button></p>' : ''}
         ${tocaVer.length ? `<section class="cp-seccion" data-k="toca">${tituloSeccion(esMio ? 'Te toca ver' : 'Le toca ver')}${tocaVer.map(toca).join('')}</section>` : ''}
         ${lista.length ? `<div class="cp-segmentado cp-seg-v2" role="tablist" aria-label="Sagas">${Object.entries(grupos).map(([k, [t, l]]) => `<button type="button" role="tab" class="${estado === k ? 'activo' : ''}" aria-selected="${estado === k}" data-sagas-ver="${k}"${l.length ? '' : ' disabled'}>${t} ${l.length}</button>`).join('')}</div><div class="cp-sagas-lista">${grupos[estado][1].map(tarjeta).join('')}</div>` : `<p class="cp-pista">${esMio ? nada : 'No sigue ninguna saga todavía.'}</p>`}
+        ${sug.length ? `<section class="cp-seccion" data-k="sug">${tituloSeccion('Quizá quieras seguir')}${(todasSug ? sug : sug.slice(0, 4)).map(sugerida).join('')}${sug.length > 4 && !todasSug ? `<button type="button" class="enlace-discreto" data-sug-todas>Ver las ${sug.length}</button>` : ''}</section>` : ''}
         ${esMio ? enlaceTutorial('sagas') : ''}
       </div>`));
     if (esMio && datos.estadoCarga() === 'frescos') completar();
@@ -115,6 +129,11 @@ export function render(el, { uid = null } = {}) {
     if (e.target.closest('[data-cp-reintentar]')) { fallos = 0; pedidas.clear(); pintar(); return; }
     const ver = e.target.closest('[data-sagas-ver]');
     if (ver) { estado = ver.dataset.sagasVer; pintar(); return; }
+    if (e.target.closest('[data-sug-todas]')) { todasSug = true; pintar(); return; }
+    const mas = e.target.closest('[data-cp-seguir-sug]');
+    if (mas) { seguir(Number(mas.dataset.cpSeguirSug), true); return; }
+    const menos = e.target.closest('[data-cp-descartar-sug]');
+    if (menos) { seguir(Number(menos.dataset.cpDescartarSug), false); return; }
     const b = e.target.closest('[data-cp-dejar]');
     if (!b) return;
     const id = Number(b.dataset.cpDejar);

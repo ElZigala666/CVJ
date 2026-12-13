@@ -3,6 +3,7 @@
 // Todas las métricas se calculan en el cliente (son pocos datos).
 import { cliente } from './supabase.js';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+import { alCambiar } from './tiempo-real.js';
 import { mediaGrupo, recomendacionGrupo, repartoLetras, desviacionTipica, redondear } from './notas.js';
 
 const CLAVE = 'cvj.datos.v1';
@@ -315,6 +316,13 @@ export function refrescar() {
     });
   return refrescando;
 }
+
+/** Lo del servidor AHORA: si ya había un refresco en marcha (pedido antes del cambio), otro detrás. */
+export async function refrescarYa() {
+  if (refrescando) await refrescando;
+  return refrescar();
+}
+alCambiar(['notificaciones', 'recomendaciones', 'propuestas', 'propuestas_votos', 'reanimaciones', 'apelaciones', 'eventos'], () => { if (estado.cargadoEn) return refrescarYa(); });
 
 /** Usuario con sesión (de localStorage, sin importar sesion.js para no crear un ciclo). */
 function usuarioDeSesion() {

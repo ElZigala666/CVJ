@@ -185,7 +185,7 @@ function htmlSaga(m, yoId, fallo) {
   return `
     <section class="cp-seccion cp-saga" data-k="saga">
       ${titulo}
-      ${g.partes.length > 1 ? `<div class="cp-saga-seguir"><button type="button" class="cp-boton-dorado" data-cp-seguir="${g.id}" aria-pressed="${sigo(g.id)}">${sigo(g.id) ? 'Siguiendo · Dejar de seguir' : 'Seguir esta saga'}</button><a href="#cp/sagas">Sagas que sigo</a></div>` : ''}
+      ${g.partes.length > 1 ? `<div class="cp-saga-seguir"><button type="button" class="cp-boton-dorado" data-cp-seguir="${g.id}" aria-pressed="${sigo(g.id)}">${sigo(g.id) ? 'Siguiendo · Dejar de seguir' : 'Seguir saga'}</button><a href="#cp/sagas">Sagas que sigo</a></div>` : ''}
       <ol class="cp-saga-lista" data-lista>${g.partes.map((p) => {
         // Lo mínimo para poder marcarla aunque nadie la haya abierto todavía.
         const base = { ...p, tipo: 'pelicula', tmdb_id: Number(p.id.slice(1)), parcial: true };

@@ -170,7 +170,13 @@ export function render(el, { params = [] } = {}) {
   }
 
   datos.iniciar();
-  if (Date.now() - ultimoRefresco > 20000) { ultimoRefresco = Date.now(); datos.refrescar(); }
+  // Lo que se abre para ver o responder algo (y lo que llegó estando fuera), recién pedido.
+  const ya = datos.atrasado || ['avisos', 'soyese', 'recomendaciones', 'perfil', 'pelicula', 'serie'].includes(sub);
+  if (ya || Date.now() - ultimoRefresco > 20000) {
+    const todo = datos.atrasado || Date.now() - ultimoRefresco > 20000;
+    if (todo) ultimoRefresco = Date.now();
+    datos.refrescarYa(todo ? null : ['avisos', 'recomendaciones', 'valoraciones']);
+  }
   const intervalo = setInterval(() => {
     if (document.visibilityState === 'visible') { ultimoRefresco = Date.now(); datos.refrescar(); }
   }, 60000);

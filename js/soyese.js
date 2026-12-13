@@ -9,6 +9,7 @@ import { esc, avatar, tiempoRelativo, aviso } from './ui.js';
 import * as datos from './datos.js';
 import { usuarioActual } from './sesion.js';
 import * as sinc from './sincronizar.js';
+import { alCambiar } from './tiempo-real.js';
 
 const CLAVE = 'cvj.soyese.v1';
 const FRESCO = 60000;
@@ -67,7 +68,22 @@ export function refrescar() {
   })();
   return cargando;
 }
-export const estadoCarga = () => (frescos ? 'frescos' : fallo ? 'fallo' : 'cargando');
+// Al abrir una solicitud o un pacto: hasta que llega lo del servidor, "Cargando…" y no "no hay".
+let alDia = 0;
+export async function refrescarYa() {
+  alDia++;
+  try {
+    if (cargando) await cargando;
+    await refrescar();
+  } finally { alDia--; avisar(); }
+}
+// Si nadie lo está mirando, se pide al abrirlo.
+alCambiar(['se_asignaciones', 'se_propuestas', 'se_solicitudes', 'se_apoyos'], async () => {
+  if (!oyentes.size) { pedidoEn = 0; return; }
+  if (cargando) await cargando;
+  await refrescar();
+});
+export const estadoCarga = () => (alDia ? 'cargando' : fallo ? 'fallo' : frescos ? 'frescos' : 'cargando');
 
 async function rpc(nombre, cuerpo) {
   const r = await fetch(`${SUPABASE_URL}rpc/${nombre}`, { method: 'POST', headers: { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo), signal: datos.senalConLimite(20000) });

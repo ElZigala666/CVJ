@@ -10,6 +10,7 @@ import * as cvj from '../datos.js';
 import { usuarioActual } from '../sesion.js';
 import { cuentaPorDefecto, serieLarga } from './matiz.js';
 import { vestir, modo } from './titulos.js';
+import { alCambiar } from '../tiempo-real.js';
 
 const CLAVE_CACHE = 'cvj.cp.v1';
 const ESPERA = 20000;
@@ -95,30 +96,45 @@ function prepararPara(uid) {
 // Fichas que llegan de TMDB durante una carga: la carga (pedida antes) no las pisa con lo viejo.
 const llegados = new Map();
 
-export function refrescar() {
+// Cada cosa del estado y cómo se pide. Las que no son esenciales, si fallan, se quedan como estaban.
+const CARGAS = {
+  medios: () => leer('medios', '&order=id'),
+  valoraciones: () => leer('cp_valoraciones', '&order=id'),
+  reacciones: () => leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
+  avisos: (uid) => leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
+  sagas: () => leer('cp_sagas', '&order=id').catch(() => estado.sagas),
+  temporadas: () => leer('cp_temporadas', '&order=usuario_id,medio_id,temporada').catch(() => estado.temporadas),
+  descartadas: (uid) => leer('cp_descartadas', `&usuario_id=eq.${uid}&order=medio_id`).catch(() => estado.descartadas),
+  recomendaciones: () => leer('cp_recomendaciones', '&order=creado_en,id').catch(() => estado.recomendaciones),
+};
+let escribiendo = 0;
+let escrituras = 0;
+let pendiente = false; // un refresco que llegó a medias de una escritura: se repite al acabar
+
+/** solo: lista de claves de CARGAS (tiempo real); sin ella, todo. */
+export function refrescar(solo = null) {
   const uid = usuarioActual()?.id;
   if (!uid) return Promise.resolve();
   prepararPara(uid);
   if (cargando) return cargando;
+  if (escribiendo) { pendiente = true; return Promise.resolve(); } // no pisar lo que se está guardando
+  const antesEscritas = escrituras;
+  const claves = solo && frescos ? solo : Object.keys(CARGAS);
   llegados.clear();
   cargando = (async () => {
     try {
-      const [leidos, valoraciones, reacciones, avisos, sagas, temporadas, descartadas, recomendaciones] = await Promise.all([
-        leer('medios', '&order=id'),
-        leer('cp_valoraciones', '&order=id'),
-        leer('cp_reacciones', '&order=valoracion_id,usuario_id'),
-        leer('cp_avisos', `&usuario_id=eq.${uid}&order=actualizado_en.desc`),
-        leer('cp_sagas', '&order=id').catch(() => estado.sagas), // no es esencial
-        leer('cp_temporadas', '&order=usuario_id,medio_id,temporada').catch(() => estado.temporadas),
-        leer('cp_descartadas', `&usuario_id=eq.${uid}&order=medio_id`).catch(() => estado.descartadas),
-        leer('cp_recomendaciones', '&order=creado_en,id').catch(() => estado.recomendaciones),
-      ]);
+      const nuevo = Object.fromEntries(await Promise.all(claves.map(async (k) => [k, await CARGAS[k](uid)])));
+      // Alguien ha marcado algo que aquí aún no se conoce: también su ficha.
+      const citados = [...(nuevo.valoraciones ?? []), ...(nuevo.recomendaciones ?? []), ...(nuevo.avisos ?? [])];
+      if (!nuevo.medios && citados.some((x) => x.medio_id && !indices.medios.has(x.medio_id))) nuevo.medios = await CARGAS.medios();
       if (cargadoPara !== uid) return;
-      const medios = llegados.size ? [...leidos.filter((m) => !llegados.has(m.id)), ...llegados.values()] : leidos;
+      if (escribiendo || escrituras !== antesEscritas) { pendiente = true; return; }
+      if (nuevo.medios && llegados.size) nuevo.medios = [...nuevo.medios.filter((m) => !llegados.has(m.id)), ...llegados.values()];
       const antes = JSON.stringify(estado);
-      Object.assign(estado, { medios, valoraciones, reacciones, avisos, sagas, temporadas, descartadas, recomendaciones });
+      Object.assign(estado, nuevo);
       frescos = true;
       fallo = false;
+      if (claves.length === Object.keys(CARGAS).length) atrasado = false;
       if (JSON.stringify(estado) !== antes) { guardarCache(); avisar(); } else avisar();
     } catch (e) {
       console.warn('[cp] Carga:', e?.message || e);
@@ -126,10 +142,24 @@ export function refrescar() {
       avisar();
     } finally {
       cargando = null;
+      if (pendiente && !escribiendo) { pendiente = false; setTimeout(refrescar, 0); }
     }
   })();
   return cargando;
 }
+/** Lo del servidor AHORA: si ya había una carga en marcha (pedida antes del cambio), otra detrás. */
+export async function refrescarYa(solo = null) {
+  if (cargando) await cargando;
+  return refrescar(solo);
+}
+const CLAVE_DE = { cp_avisos: 'avisos', cp_recomendaciones: 'recomendaciones', cp_valoraciones: 'valoraciones', cp_reacciones: 'reacciones' };
+// Fuera de CP no se pide nada: al entrar.
+export let atrasado = false;
+alCambiar(Object.keys(CLAVE_DE), (tablas) => {
+  if (!cargadoPara) return undefined;
+  if (!/^#cp(\/|$)/.test(location.hash)) { atrasado = true; return undefined; }
+  return refrescarYa(tablas && [...tablas].map((t) => CLAVE_DE[t]));
+});
 
 // Responder un pacto cambia también los avisos de CP.
 window.addEventListener('cvj:soyese', () => { if (cargadoPara) refrescar(); });
@@ -209,6 +239,8 @@ export const alAsegurar = (fn) => { asegurarMedio = fn; };
 
 async function optimista(aplicar, guardar, onError, mensaje) {
   const copia = { valoraciones: estado.valoraciones, reacciones: estado.reacciones, avisos: estado.avisos, temporadas: estado.temporadas, descartadas: estado.descartadas, recomendaciones: estado.recomendaciones };
+  escribiendo++;
+  escrituras++;
   aplicar(estado);
   avisar();
   try {
@@ -222,6 +254,9 @@ async function optimista(aplicar, guardar, onError, mensaje) {
     avisar();
     onError?.(mensaje);
     return false;
+  } finally {
+    escribiendo--;
+    if (!escribiendo && pendiente) { pendiente = false; refrescar(); }
   }
 }
 

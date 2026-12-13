@@ -15,7 +15,7 @@ import { respuestaEnAviso } from '../../recomendar.js';
 import { esc, poster, rutaMedio, rutaPerfil, tituloSeccion, cuando, nombres } from '../ui.js';
 
 const FILTROS = [['todo', 'Todo'], ['mi', 'Mi lista'], ['grupo', 'Grupo'], ['estreno', 'Estrenos']];
-const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', ratos: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_ya: 'vista', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
+const ICONO = { vista_quiero: 'vista', quiero_tambien: 'quiero', coinciden: 'quiero', favorita: 'favorita', resena: 'cartelera', reaccion: 'reaccionar', comun: 'cartelera', temporada: 'viendo', ratos: 'viendo', rec: 'compartir', rec_no: 'abandonado', rec_ya: 'vista', rec_hecha: 'vista', ...soyese.ICONO_AVISO };
 let filtro = 'todo';
 
 const notaTexto = (n) => (n != null ? ` Le pone ${formatearNota(n)} ${notaALetra(n)}.` : '');
@@ -35,6 +35,7 @@ export function textoAviso(a, yoId) {
       return d.estado === 'dejada'
         ? `${quien} ${varios ? 'han dejado' : 'ha dejado'} ${t}, que tienes en Quiero ver.`
         : `${quien} ${varios ? 'han' : 'ha'} ${completa(a, m) ? 'completado' : 'visto'} ${t}, que tienes en Quiero ver.${varios ? '' : esc(notaTexto(d.nota))}`;
+    case 'coinciden': return `${esc(nombres([...(a.actores ?? []), yoId], yoId))} queréis ver ${t}.`;
     case 'quiero_tambien':
       return `${quien} también ${varios ? 'quieren' : 'quiere'} ver ${t}.${d.total ? ` Ya sois ${d.total} en el grupo.` : ''}`;
     case 'favorita':

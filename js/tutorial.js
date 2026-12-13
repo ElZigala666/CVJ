@@ -92,7 +92,7 @@ export const TUTORIALES = {
     { escena: 'marcar', titulo: 'Con nota o sin ella', texto: 'Tras «Vista» salen las letras por si quieres puntuar. Toca la tarjeta para valorarla entera. Y siempre puedes deshacer.' },
   ],
   sagas: [
-    { escena: 'saga', titulo: 'Se siguen solas', texto: 'Si has visto una película de una saga, aparece aquí con lo que llevas y cuál te toca.' },
+    { escena: 'saga', titulo: 'Las que tú elijas', texto: 'Toca «Seguir saga» en la ficha de cualquiera de sus películas y aquí verás lo que llevas y cuál te toca.' },
     { escena: 'marcar', titulo: 'Tú mandas', texto: 'La X deja de seguirla. Para seguir otra, entra en la ficha de una de sus películas.' },
   ],
   cementerio: [

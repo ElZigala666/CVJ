@@ -319,6 +319,7 @@ export function montarGrupo(cont) {
 
   const desuscribir = datos.suscribir(pintar);
   const desuscribirSe = soyese.suscribir(pintar);
+  soyese.refrescarYa(); // las solicitudes, recién pedidas
   pintar();
   return () => { desuscribir(); desuscribirSe(); };
 }

@@ -342,7 +342,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
       return;
     }
     if (t.closest('[data-se-activar]')) { window.dispatchEvent(new Event('cvj:ajustes-cp')); return; }
-    if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescar(); pintar(); return; }
+    if (t.closest('[data-se-otra]')) { if (sub === 'grupo') cargar(); se.refrescarYa(); pintar(); return; }
     if (marcador?.clic(e)) return;
     if (ed.clicSolicitudes(e) || fuera?.clic(e)) return;
     if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id, s.texto.trim()); return; }
@@ -375,7 +375,6 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
   pintar();
   const quitar = se.suscribir(pintar);
   const quitarD = datos.suscribir(pintar);
-  // Al llegar desde un aviso puede faltar esa propuesta en la copia de este dispositivo.
-  if (sub === 'pacto' && !se.propuesta(id)) se.refrescar();
+  se.refrescarYa(); // lo que hay en el servidor, no la copia de hace un rato
   return () => { vivo = false; quitar(); quitarD(); el.removeEventListener('click', clic); el.removeEventListener('input', escribir); };
 }

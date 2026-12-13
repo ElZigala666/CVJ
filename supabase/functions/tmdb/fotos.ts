@@ -179,7 +179,7 @@ export async function enFandom(wikis: string[], personajes: Obj[], obra: Obra): 
           || (propia && parecidas.size === 1 && parecidas.has(x.titulo));
         const deObra = titulosObra.some((o) => texto.includes(o));
         if (!(conActor || (!repetido && exacto && (propia || (estudio && deObra))))) continue;
-        const v = (conActor ? 2 : 0) + (exacto ? 1 : 0) + (deObra ? 0.3 : 0) + Math.max(...nombres.map((y) => fandom.encaje(y, sinParen(x.titulo))));
+        const v = (conActor ? 2 : 0) + (actor && norm(x.titulo).includes(actor) ? 1 : 0) + (exacto ? 1 : 0) + (deObra ? 0.3 : 0) + Math.max(...nombres.map((y) => fandom.encaje(y, sinParen(x.titulo))));
         if (v > n) { n = v; mejor = x; }
       }
       if (mejor) { salida.set(p.id, mejor); usadas.add(mejor.url!); }

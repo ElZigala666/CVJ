@@ -41,6 +41,8 @@ const ICONOS = {
   leido: { d: 'M12 5c5.2 0 9 4.4 10 7-1 2.6-4.8 7-10 7S3 14.6 2 12c1-2.6 4.8-7 10-7zm0 3.6a3.4 3.4 0 1 0 0 6.8 3.4 3.4 0 0 0 0-6.8z' },
   // Aviso: círculo con exclamación recortada.
   alerta: { d: 'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20zM10.9 6.5h2.2l-.3 7.5h-1.6zM10.9 15.8h2.2V18h-2.2z' },
+  // Editar perfil: lápiz.
+  editar: { d: 'M16.2 2.9a2 2 0 0 1 2.8 0l2.1 2.1a2 2 0 0 1 0 2.8l-1.9 1.9-4.9-4.9zM12.9 6.2l4.9 4.9L8 20.9 2.5 21.5 3.1 16z' },
   // Cambiar la cabecera del perfil: un cuadro con montañas (diseño v2).
   cabecera: { d: 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zm2 11.5V19h12v-4.2l-3.3-3.3-4.2 4.2-2.3-2.2zM9 6.5a2 2 0 1 0 0 4 2 2 0 0 0 0-4z' },
   // Plataforma principal (pantalla de ordenador).

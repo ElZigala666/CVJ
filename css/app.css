@@ -2022,8 +2022,6 @@ body.seleccionando #barra { visibility: hidden; }
 .perfil-bio { margin: 2px 0 0; max-width: 34ch; font-size: 14.5px; line-height: 1.45; color: var(--texto); overflow-wrap: anywhere; }
 .perfil-estado { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 6px 12px; border-radius: 999px; background: var(--superficie); font-size: 13px; font-weight: 600; color: var(--texto); }
 .perfil-estado i { width: 8px; height: 8px; border-radius: 50%; background: var(--acento); flex: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--acento) 28%, transparent); }
-.perfil-editar { display: inline-flex; align-items: center; gap: 6px; }
-.perfil-cab .perfil-editar { margin-top: 2px; }
 .perfil-vitrina { display: flex; flex-direction: column; gap: 14px; margin: 0 20px; }
 .vitrina-favorito {
   display: flex; align-items: center; gap: 14px; padding: 12px; border-radius: 20px; color: var(--texto); text-decoration: none; overflow: hidden;
@@ -2045,15 +2043,11 @@ body.seleccionando #barra { visibility: hidden; }
   display: grid; place-items: center; background: var(--acento); color: var(--sobre-acento); font: 700 13px var(--fuente-titulos);
 }
 
-/* Hoja "Editar perfil" */
-.editar-perfil { display: flex; flex-direction: column; gap: 22px; }
-.editar-perfil .bloque-campo { display: flex; flex-direction: column; gap: 10px; }
-.editar-perfil .boton-pequeno { align-self: flex-start; }
-.editar-banner-previa { position: relative; height: 84px; border-radius: 16px; overflow: hidden; background: var(--superficie); }
-.editar-banner-previa::before { content: ''; position: absolute; inset: 0; }
-.editar-banner-previa.perfil-banner-juego::before { inset: -30px; }
-.editar-banner-previa.perfil-banner-nada { display: grid; place-items: center; height: 56px; border: 1px dashed var(--borde); background: none; }
-.editar-banner-previa.perfil-banner-nada::before { content: 'Sin cabecera'; position: static; font-size: 13px; color: var(--texto-2); }
+/* Pantalla "Editar perfil" (js/pantallas/editar-perfil.js) */
+.editar-perfil-resto { display: grid; gap: var(--esp-4); }
+.editar-perfil-resto > .ajustes-bloque { margin: 0 var(--esp-4); }
+.editar-perfil-pantalla .boton-pequeno { align-self: flex-start; }
+.editar-perfil-pantalla .cabed-previa { height: 180px; margin: 0; border-radius: 16px; overflow: hidden; }
 .editar-juego { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 14px; background: var(--superficie); }
 .editar-juego .portada { width: 40px; flex: none; border-radius: 6px; }
 .editar-juego-nombre { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2583,10 +2577,6 @@ body.apariencia-abierta > #app, body.apariencia-abierta > #barra { visibility: h
 }
 .perfil-foto { position: relative; }
 .perfil-foto .avatar { box-shadow: 0 0 0 5px var(--fondo); font-family: var(--fuente-titulos); }
-.perfil-foto-mas {
-  position: absolute; right: 0; bottom: 4px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 50%;
-  background: #1C1A22; box-shadow: 0 0 0 3px var(--fondo); cursor: pointer;
-}
 .perfil-nombre { display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .perfil-nombre-grande { margin: 0; font: 700 30px/1.05 var(--fuente-titulos); letter-spacing: -.02em; }
 .perfil-meta { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px; font-size: 14px; color: var(--texto-2); }
@@ -2597,15 +2587,10 @@ body.apariencia-abierta > #app, body.apariencia-abierta > #barra { visibility: h
 .perfil-ahora span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .perfil-ahora small { font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--acento-texto); }
 .perfil-ahora strong { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.perfil-falta {
-  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; height: 48px; border: 1.5px dashed var(--borde-fuerte, var(--borde));
-  border-radius: 14px; background: none; color: var(--texto-2); font: 600 15px var(--fuente-texto); cursor: pointer;
-}
 .perfil-datos > .tarjetas-3 { width: 100%; margin: 0; text-align: left; }
 .perfil-datos .dato-num { font-size: 26px; }
 .perfil-top { display: flex; flex-direction: column; gap: 10px; width: 100%; margin-top: 6px; text-align: left; }
 .perfil-top-titulo { margin: 0; font: 700 18px var(--fuente-titulos); }
-.perfil-editar-enlace { align-self: center; }
 .perfil-insignias { margin-top: 0; }
 
 /* Editar cabecera (js/cabecera-editar.js) */
@@ -3297,6 +3282,17 @@ body.apariencia-abierta > #app, body.apariencia-abierta > #barra { visibility: h
 .evento-busqueda { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
 .evento-busqueda button { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; border: 0; border-radius: 12px; background: var(--superficie-2); color: var(--texto); cursor: pointer; font: inherit; }
 .evento-busqueda small { color: var(--texto-2); font-size: 12px; }
+.ajustes-eventos { display: grid; gap: var(--esp-4); }
+/* Eventos pasados (js/pantallas/eventos.js) */
+.eventos-pasados-lista { display: grid; gap: var(--esp-3); padding: 0 var(--esp-4); }
+.evento-pasado { position: relative; display: flex; align-items: flex-end; min-height: 168px; padding: 16px; border-radius: 20px; overflow: hidden; background: var(--evento); color: #FFFFFF; text-decoration: none; }
+.evento-pasado > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.evento-pasado > .evento-banner-velo { z-index: 0; }
+.evento-pasado-texto { position: relative; z-index: 1; display: grid; gap: 4px; min-width: 0; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.evento-pasado-texto small { font-size: 12.5px; opacity: .85; }
+.evento-pasado-titulo { font: 700 20px/1.15 var(--fuente-titulos); }
+.evento-pasado-porra { display: flex; align-items: center; gap: 6px; font-size: 13.5px; }
+.evento-anuncio-texto { margin: 0; font-size: 15px; line-height: 1.5; }
 .grupo-evento { display: flex; align-items: center; gap: var(--esp-3); padding: 10px 12px; text-decoration: none; color: var(--texto); }
 .grupo-evento-color { width: 14px; height: 40px; border-radius: 6px; flex: 0 0 auto; }
 .evento-cat-texto .marca-voto, .evento-cat-texto .marca-pronostico, .pap-resumen-sel .marca-voto, .pap-resumen-sel .marca-pronostico { margin-right: 3px; }
@@ -4508,7 +4504,6 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .cab-grupo { display: flex; align-items: center; gap: 8px; flex: none; }
 .cab-grupo .cab-boton { position: relative; text-decoration: none; }
 .cab-grupo .avisos-contador { top: -3px; right: -3px; }
-.cab-cambiar { position: absolute; z-index: 3; right: 16px; bottom: 14px; }
 
 /* ---- Soy ese, estructura v2 (cp-diseno-v2 13, 14 y 15) ---- */
 .se-foto.alta { height: calc(var(--se) * 1.26); border-radius: 10px; }

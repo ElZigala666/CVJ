@@ -420,7 +420,7 @@ export function htmlVitrina(uid, portal, titulo) {
   };
   return `
     <section class="se-vitrina" data-k="se-vitrina">
-      <div class="se-vit-cab">${titulo('Soy ese')}${pend ? `<a class="se-vit-n" href="${base(portal)}">${pend === 1 ? '1 propuesta' : `${pend} propuestas`}</a>` : ''}${uid === yo && l.length > 1 ? `<button type="button" class="se-vit-ordenar" data-se-ordenar data-portal="${portal}">Ordenar</button>` : ''}<a class="se-vit-todo" href="${base(portal)}">Ver todo ›</a></div>
+      <div class="se-vit-cab">${titulo('Soy ese')}${pend ? `<a class="se-vit-n" href="${base(portal)}">${pend === 1 ? '1 propuesta' : `${pend} propuestas`}</a>` : ''}${portal === 'cp' && uid === yo && l.length > 1 ? `<button type="button" class="se-vit-ordenar" data-se-ordenar data-portal="${portal}">Ordenar</button>` : ''}<a class="se-vit-todo" href="${base(portal)}">Ver todo ›</a></div>
       ${bloques.map(({ g, as }) => {
     const orden = [...as].sort((a, b) => (b.usuario_id === uid) - (a.usuario_id === uid) || porImportancia(a.personaje, b.personaje));
     return `

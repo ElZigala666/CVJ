@@ -167,8 +167,6 @@ function renderPerfil(el, id, alSalir, pedida = null) {
     const top = mia.vitrina.map((x) => datos.juegoConocido(x)).filter(Boolean);
     const unido = u.creado_en ? tiempoRelativo(u.creado_en).toLowerCase() : '';
     const meta = p.jugados ? `${p.jugados} ${p.jugados === 1 ? 'juego jugado' : 'juegos jugados'}` : (unido ? `Se unió ${unido.startsWith('hace') ? unido : `el ${unido}`}` : '');
-    const falta = (texto, foco) => `<button type="button" class="perfil-falta" data-accion="editar-perfil" data-foco="${foco}">${icono('mas', { tam: 16, color: 'currentColor' })}<span>${texto}</span></button>`;
-    const conPerfil = 'perfil_datos' in u;
     const col = datos.columnaDe(id) ?? null;
     const pestanas = PESTANAS_PERFIL.filter((x) => x.id !== 'columna' || col);
     if (!pestanas.some((x) => x.id === pestana)) pestana = 'historial';
@@ -184,16 +182,14 @@ function renderPerfil(el, id, alSalir, pedida = null) {
             <span class="cab-grupo">
               <a class="cab-boton" href="#buscar" aria-label="Buscar un juego">${icono('buscar', { tam: 20, color: '#FFFFFF' })}</a>
               <a class="cab-boton" href="#avisos" aria-label="Avisos${sinLeer() ? `: ${sinLeer()} sin leer` : ''}">${icono('aviso', { tam: 20, color: '#FFFFFF' })}${sinLeer() ? `<b class="avisos-contador">${sinLeer() > 99 ? '99+' : sinLeer()}</b>` : ''}</a>
-              ${esMio ? `<button type="button" class="cab-boton" data-accion="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 20, color: '#FFFFFF' })}</button>` : avatar(datos.usuario(yo.id) ?? yo, 44, '#perfil')}
+              ${esMio ? `<a class="cab-boton" href="#editar-perfil" aria-label="Editar perfil">${icono('editar', { tam: 20, color: '#FFFFFF' })}</a><button type="button" class="cab-boton" data-accion="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 20, color: '#FFFFFF' })}</button>` : avatar(datos.usuario(yo.id) ?? yo, 44, '#perfil')}
             </span>
           </div>
-          ${esMio && conPerfil ? `<button type="button" class="cab-boton cab-cambiar" data-accion="cabecera" aria-label="Cambiar cabecera">${icono('cabecera', { tam: 20, color: '#FFFFFF' })}</button>` : ''}
         </header>
         <div class="perfil-lado">
         <div class="perfil-datos">
           <div class="perfil-foto${u.activo === false ? ' difunto-foto' : ''}">
             ${avatar(u, 112)}
-            ${esMio && 'foto_url' in u && !u.foto_url ? `<button type="button" class="perfil-foto-mas" data-foto="${esc(u.id)}" aria-label="Poner foto">${icono('mas', { tam: 18, color: '#FFFFFF' })}</button>` : ''}
           </div>
           <div class="perfil-nombre">
             <h1 class="perfil-nombre-grande">${esc(u.nombre)}</h1>
@@ -205,13 +201,12 @@ function renderPerfil(el, id, alSalir, pedida = null) {
             ${col ? `<button type="button" class="perfil-columnista" data-ppestana="columna">${logoColumna(col, 18)}<span>Columnista de ${esc(col.nombre)}</span></button>` : ''}
           </div>
           ${u.activo === false ? `<a class="perfil-difunto" href="#cementerio">${icono(u.exorcizado ? 'sello' : 'lapida', { tam: 18, color: 'currentColor' })}<span>${u.exorcizado ? 'Exorcizado. No volverá.' : 'Descansa en el cementerio'} · <strong>Ver su lápida</strong></span></a>` : ''}
-          ${mia.bio ? `<p class="perfil-bio">${esc(mia.bio)}</p>` : esMio && conPerfil ? falta('Añade una biografía', 'bio') : ''}
+          ${mia.bio ? `<p class="perfil-bio">${esc(mia.bio)}</p>` : ''}
           ${mia.estado ? `
             <div class="perfil-ahora">
               <i aria-hidden="true"></i>
               <span><small>Ahora mismo</small><strong>${esc(mia.estado)}</strong></span>
-            </div>` : esMio && conPerfil ? falta('¿A qué estás jugando ahora?', 'estado') : ''}
-          ${!mia.plataforma && esMio && conPerfil ? falta('Elige tu plataforma principal', 'plataforma') : ''}
+            </div>` : ''}
 
           <div class="tarjetas-3">
             <div class="tarjeta-dato">
@@ -245,7 +240,6 @@ function renderPerfil(el, id, alSalir, pedida = null) {
           ${soyese.htmlVitrina(id, 'cvj', (t) => `<h2 class="seccion-titulo">${esc(t)}</h2>`)}
           <div class="perfil-insignias-compactas">${insignias.vitrinaHtml(u, esMio)}</div>
           ${pedirPuerta(usuarioActual()?.id) ?? ''}${puertaCp(u, esMio)}
-          ${esMio && conPerfil && (mia.bio || mia.estado || mia.plataforma) ? '<button type="button" class="enlace-discreto perfil-editar-enlace" data-accion="editar-perfil">Editar perfil</button>' : ''}
         </div>
 
         ${esMio ? '' : `<a class="boton-principal enlace perfil-comparar" href="#rankings/comparar/${esc(yo.id)}/${esc(id)}">${icono('rankings', { tam: 20, color: 'currentColor' })}<span>Comparar conmigo</span></a>`}
@@ -646,10 +640,6 @@ function renderPerfil(el, id, alSalir, pedida = null) {
       pestanaRecordada.set(id, b.dataset.pestana);
       const u = datos.usuario(id) ?? yo;
       pintarHistorial(u, metricas.perfil(id));
-    } else if (b.dataset.accion === 'editar-perfil') {
-      import('../perfil-editar.js').then((m) => m.abrirEditarPerfil(yo.id, null, b.dataset.foco || null));
-    } else if (b.dataset.accion === 'cabecera') {
-      import('../cabecera-editar.js').then((m) => m.abrirEditarCabecera(yo.id));
     } else if (b.dataset.accion === 'ajustes') {
       abrirAjustes(alSalir);
     } else if (b.dataset.accion === 'atras') {

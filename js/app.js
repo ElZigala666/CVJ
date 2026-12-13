@@ -49,13 +49,15 @@ const RUTAS = {
   cementerio: () => import('./pantallas/cementerio.js'),      // #cementerio: los expulsados, sus lápidas y las reanimaciones
   propuestas: () => import('./pantallas/propuestas.js'),      // #propuestas(/{id}): proponer, votar y (admin) decidir
   soyese: () => import('./pantallas/soyese.js'),              // #soyese(/grupo/{id}|/pacto/{id}): personajes y pactos
-  evento: () => import('./pantallas/evento.js'),
+  evento: () => import('./pantallas/evento.js'),              // #evento/{id}: evento destacado (TGA...); #evento/{id}/editar y #evento/nuevo: el admin
   // Pestañas que se pueden poner en la barra (js/barra.js): la tier list y las estadísticas
   // (las mías, con la fila de personas; #tierlist/{id|grupo}, #cifras/{id|grupo}) y mi biblioteca.
   tierlist: () => import('./pantallas/rankings.js').then((m) => ({ render: (el, c) => m.render(el, { ...c, solo: 'tiers' }) })),
   cifras: () => import('./pantallas/rankings.js').then((m) => ({ render: (el, c) => m.render(el, { ...c, solo: 'estadisticas' }) })),
   biblioteca: () => import('./pantallas/perfil.js').then((m) => ({ render: (el, c) => m.render(el, { ...c, params: [usuarioActual()?.id, 'biblioteca'] }) })),
-  avisos: () => import('./pantallas/avisos.js'),              // #avisos: el centro de avisos (notificaciones)              // #evento/{id}: evento destacado (TGA...); #evento/{id}/editar y #evento/nuevo: el admin
+  eventos: () => import('./pantallas/eventos.js'),            // #eventos: los pasados, con sus resultados y su porra
+  'editar-perfil': () => import('./pantallas/editar-perfil.js'), // #editar-perfil: todo lo de mi perfil en un sitio
+  avisos: () => import('./pantallas/avisos.js'),              // #avisos: el centro de avisos (notificaciones)
   // CP · Críticas de Películas (#cp…): un portal aparte, con su barra y su telón (js/cp/app.js).
   cp: () => import('./cp/app.js'),
 };
@@ -87,7 +89,7 @@ function cargarSegundoPlano() {
   }), 1200);
 }
 // Rutas que se ven a pantalla completa, sin la barra inferior (la ficha tiene la suya).
-const SIN_BARRA = new Set(['juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'soyese', 'evento', 'cp']);
+const SIN_BARRA = new Set(['editar-perfil', 'eventos', 'juego', 'revisar', 'duplicados', 'coleccion', 'saga', 'escribir', 'entrada', 'columna', 'columnas', 'cementerio', 'propuestas', 'soyese', 'evento', 'cp']);
 const REFRESCO_MS = 60_000;
 
 let datosIniciados = false;
@@ -216,7 +218,7 @@ function pintarBarra() {
     + grupo('Principal', [tab('inicio', 'Inicio', 'inicio'), tab('buscar', 'Buscar', 'buscar'), tab('rankings', 'Rankings', 'rankings'), tab('columnas', 'Columnas', 'columnas'), tab('avisos', 'Avisos', 'aviso')])
     + (cfgBarra.conCp() ? grupo('Portales', [tab('cp', 'CP', 'cp', '<i class="cp-punto-nuevo" data-cp-nuevo hidden></i>').replace('barra-tab ', 'barra-tab barra-cp-lateral ')]) : '')
     + grupo('Tu perfil', [tab('perfil', 'Perfil', 'perfil'), tab('tierlist', 'Tier list', 'trofeo'), tab('cifras', 'Estadísticas', 'diana'), tab('biblioteca', 'Biblioteca', 'monitor')])
-    + grupo('El grupo', [tab('soyese', 'Soy ese', 'pacto'), tab('propuestas', 'Propuestas', 'urna'), tab('cementerio', 'Cementerio', 'lapida')])
+    + grupo('El grupo', [tab('soyese', 'Soy ese', 'pacto'), tab('propuestas', 'Propuestas', 'urna'), tab('cementerio', 'Cementerio', 'lapida'), tab('eventos', 'Eventos pasados', 'trofeo')])
     + `<button type="button" class="barra-tab barra-solo-escritorio barra-ajustes" data-abrir-ajustes="ajustes" title="Ajustes">${icono('ajustes', { tam: 22 })}<span>Ajustes</span></button>`;
 }
 
@@ -357,7 +359,7 @@ function pintarContadorAvisos() {
       ${n ? `<b class="avisos-contador">${n > 99 ? '99+' : n}</b>` : ''}
     </a>${enMiPerfil(yo)
     // En mi perfil ya estoy: Ajustes ocupa el sitio del avatar.
-    ? `<button type="button" class="cabecera-avisos" data-abrir-ajustes="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 22, color: 'currentColor' })}</button>`
+    ? `<a class="cabecera-avisos" href="#editar-perfil" aria-label="Editar perfil">${icono('editar', { tam: 22, color: 'currentColor' })}</a><button type="button" class="cabecera-avisos" data-abrir-ajustes="ajustes" aria-label="Ajustes">${icono('ajustes', { tam: 22, color: 'currentColor' })}</button>`
     : avatar(datos.usuario(yo.id) ?? yo, 40, '#perfil')}`;
   if (esquina.__html !== html) { esquina.innerHTML = html; esquina.__html = html; }
 }
@@ -489,7 +491,7 @@ function navegar() {
   const pedida = location.hash.replace(/^#\/?/, '').split('/')[0];
   if (pedida !== ruta) corregirRuta(`#${ruta}`);
   // Título por defecto; las pantallas con nombre propio lo cambian al pintarse.
-  const TITULOS = { tierlist: 'Tier list', cifras: 'Estadísticas', cp: 'Críticas de Películas' };
+  const TITULOS = { 'editar-perfil': 'Editar perfil', eventos: 'Eventos pasados', tierlist: 'Tier list', cifras: 'Estadísticas', cp: 'Críticas de Películas' };
   document.title = `${ruta === 'cp' ? 'CP' : 'CVJ'} · ${TITULOS[ruta] ?? ruta[0].toUpperCase() + ruta.slice(1)}`;
   // Entrar en CP o salir de él: el telón (dentro de CP, y en CVJ, sin animación).
   const antes = montada?.ruta;

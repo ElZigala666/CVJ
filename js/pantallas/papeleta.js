@@ -76,7 +76,7 @@ export function render(el, { params = [] } = {}) {
     const mismo = t.closest('[data-mismo]');
     const tarjeta = t.closest('[data-nominado]');
     if (!mismo && !tarjeta) return;
-    if (ev.cerrado(evt)) { aviso('La gala ya ha empezado: la papeleta está cerrada.'); return; }
+    if (ev.cerrado(evt)) { aviso('La papeleta ya está cerrada.'); return; }
     const c = cats()[i];
     const nom = mismo ? ev.miEleccion(c.id, 'voto', yo.id)?.nominado_id : tarjeta.dataset.nominado;
     if (!nom) return;
@@ -152,7 +152,7 @@ function pantalla(e, lista, i, paso, yo, direccion) {
       </header>
       <div class="pap-cuerpo${anim}">
         <h1 class="pap-categoria">${esc(c.nombre)}${(c.peso ?? 1) > 1 ? ` <span class="pap-doble">×${c.peso}</span>` : ''}</h1>
-        ${cerrado ? `<p class="pap-cerrada">${icono('candado', { tam: 14, color: 'currentColor' })}La gala ya ha empezado: la papeleta está cerrada.</p>` : `
+        ${cerrado ? `<p class="pap-cerrada">${icono('candado', { tam: 14, color: 'currentColor' })}La papeleta ya está cerrada.</p>` : `
         <div class="pap-pasos" role="tablist">
           ${['voto', 'pronostico'].map((p) => `
             <button type="button" role="tab" class="pap-paso ${p}${paso === p ? ' activo' : ''}${(p === 'voto' ? fav : apu) ? ' hecho' : ''}" data-paso="${p}" aria-selected="${paso === p}">

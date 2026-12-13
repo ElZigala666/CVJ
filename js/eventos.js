@@ -18,14 +18,29 @@ const DIA = 24 * HORA;
 const FECHA_HORA = new Intl.DateTimeFormat('es-ES', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' });
 export const fechaHora = (f) => (f ? FECHA_HORA.format(new Date(f)).replace(/\./g, '') : '');
 
-export const activo = (e, ahora = Date.now()) => new Date(e.inicio).getTime() <= ahora && ahora < new Date(e.fin).getTime();
+/**
+ * 'borrador' (solo lo ve el admin) | 'archivado' (a mano o, solo, al pasar su fin: no sale en Inicio y
+ * queda en "Eventos pasados") | 'programado' (activo, pero aún no ha llegado su inicio) | 'activo'.
+ * El servidor lo archiva cada 15 min (avisos_programados, migración 080); aquí, al momento.
+ */
+export function estadoDe(e, ahora = Date.now()) {
+  if (e.estado === 'borrador' || e.estado === 'archivado') return e.estado;
+  if (ahora >= new Date(e.fin).getTime()) return 'archivado';
+  return ahora < new Date(e.inicio).getTime() ? 'programado' : 'activo';
+}
+export const NOMBRE_ESTADO = { activo: 'Activo', programado: 'Programado', borrador: 'Borrador', archivado: 'Archivado' };
+/** Gala con porra (categorías, favorito, apuesta, resultados) o solo un anuncio (banner y enlace). */
+export const esGala = (e) => e.tipo !== 'anuncio';
+export const activo = (e, ahora = Date.now()) => estadoDe(e, ahora) === 'activo';
+/** Los archivados, el último primero. */
+export const pasados = () => datos.eventos().filter((e) => estadoDe(e) === 'archivado')
+  .sort((a, b) => new Date(b.fecha_clave ?? b.fin) - new Date(a.fecha_clave ?? a.fin));
 /** Los eventos activos, el más cercano a su fecha clave primero. */
 export const activos = (ahora = Date.now()) => datos.eventos().filter((e) => activo(e, ahora))
   .sort((a, b) => new Date(a.fecha_clave ?? a.fin) - new Date(b.fecha_clave ?? b.fin));
-/** Desde la fecha clave (la gala) no se elige ni se cambia nada. */
-export const cerrado = (e, ahora = Date.now()) => !!e?.fecha_clave && ahora >= new Date(e.fecha_clave).getTime();
+/** Desde la fecha clave (la gala), o archivado, no se elige ni se cambia nada. */
+export const cerrado = (e, ahora = Date.now()) => !!e && ((!!e.fecha_clave && ahora >= new Date(e.fecha_clave).getTime()) || estadoDe(e, ahora) === 'archivado');
 export const votacionAbierta = (e, ahora = Date.now()) => !e?.votacion_fin || ahora < new Date(e.votacion_fin).getTime();
-export const conPagina = (e) => datos.categoriasDe(e.id).length > 0;
 
 /** "23 d 4 h", "5 h 12 min", "12 min" (o null si ya ha pasado). */
 export function cuentaAtras(fecha, ahora = Date.now()) {
@@ -56,7 +71,7 @@ export const foco = (e) => `${Number(e.foco_x ?? 50)}% ${Number(e.foco_y ?? 50)}
 // Categorías y elecciones
 // ---------------------------------------------------------------------------
 /** Las que cuentan: las incluidas, en el orden de la web oficial. */
-export const incluidas = (eventoId) => datos.categoriasDe(eventoId).filter((c) => c.incluida !== false);
+export const incluidas = (eventoId) => (datos.evento(eventoId)?.tipo === 'anuncio' ? [] : datos.categoriasDe(eventoId).filter((c) => c.incluida !== false));
 export const miEleccion = (categoriaId, tipo, uid = usuarioActual()?.id) => datos.eleccionesDe(categoriaId).find((x) => x.usuario_id === uid && x.tipo === tipo) ?? null;
 const vivos = (lista) => lista.filter((x) => datos.usuario(x.usuario_id) && datos.usuario(x.usuario_id).activo !== false);
 
@@ -151,8 +166,9 @@ const cerradoPorMi = (e) => { try { return localStorage.getItem(claveCerrado(e))
 export function cerrarBanner(e) { try { localStorage.setItem(claveCerrado(e), String(e.aviso_version ?? 1)); } catch { /* nada */ } }
 
 export function bannerInicio(ahora = Date.now()) {
-  // Mientras se puede votar no se cierra; tras la gala, sí (y vuelve si sube aviso_version).
-  return activos(ahora).filter((e) => !(cerrado(e, ahora) && cerradoPorMi(e))).map((e) => {
+  // Una gala no se cierra mientras se puede votar; tras ella, o un anuncio, sí (y vuelve si sube aviso_version).
+  const cerrable = (e) => !esGala(e) || cerrado(e, ahora);
+  return activos(ahora).filter((e) => !(cerrable(e) && cerradoPorMi(e))).map((e) => {
     const img = imagenDe(e);
     const falta = cuentaAtras(e.fecha_clave, ahora);
     const res = e.resultados_en ? porra(e.id) : null;
@@ -170,21 +186,22 @@ export function bannerInicio(ahora = Date.now()) {
         : pr.empezada ? [`Seguir mi porra (${pr.hechas}/${pr.total})`, `#evento/${e.id}/papeleta`]
           : ['Hacer mi porra', `#evento/${e.id}/papeleta`];
     } else if (pr.total) cta = ['Ver la porra', `#evento/${e.id}`];
-    else if (conPagina(e)) cta = ['Ver más', `#evento/${e.id}`];
-    const oficial = e.enlace_url && !tras && votacionAbierta(e, ahora);
+    const anuncio = !esGala(e);
+    const oficial = e.enlace_url && (anuncio || (!tras && votacionAbierta(e, ahora)));
     return `
       <section class="evento-banner${img ? ' con-imagen' : ''}" style="--evento:${esc(colorDe(e))}" aria-label="${esc(e.titulo)}">
         ${img ? `<img class="evento-banner-img" src="${esc(img)}" alt="" loading="lazy" decoding="async" crossorigin="anonymous" style="object-position:${foco(e)}">` : ''}
         <div class="evento-banner-velo"></div>
-        ${tras ? `<button type="button" class="evento-banner-cerrar" data-evento-cerrar="${esc(e.id)}" aria-label="Cerrar">${icono('cerrar', { tam: 16, color: 'currentColor' })}</button>` : ''}
+        ${cerrable(e) ? `<button type="button" class="evento-banner-cerrar" data-evento-cerrar="${esc(e.id)}" aria-label="Cerrar">${icono('cerrar', { tam: 16, color: 'currentColor' })}</button>` : ''}
         <a class="evento-banner-texto" href="#evento/${esc(e.id)}">
           ${e.siglas ? `<span class="evento-banner-siglas">${esc(e.siglas)}</span>` : ''}
           <h2 class="evento-banner-titulo">${esc(e.titulo)}</h2>
           ${linea ? `<p class="evento-banner-cuenta">${linea}</p>` : ''}
+          ${anuncio && e.texto ? `<p class="evento-banner-cuenta">${esc(e.texto)}</p>` : ''}
         </a>
         <div class="evento-banner-acciones">
           ${cta ? `<a class="boton-principal" href="${esc(cta[1])}">${esc(cta[0])}</a>` : ''}
-          ${oficial ? `<a class="evento-banner-oficial" href="${esc(e.enlace_url)}" target="_blank" rel="noopener">${esc(e.enlace_texto || 'Ver en la web oficial')}${icono('externo', { tam: 14, color: 'currentColor' })}</a>` : ''}
+          ${oficial ? `<a class="${anuncio ? 'boton-principal con-icono' : 'evento-banner-oficial'}" href="${esc(e.enlace_url)}" target="_blank" rel="noopener">${esc(e.enlace_texto || (anuncio ? 'Ver más' : 'Ver en la web oficial'))}${icono('externo', { tam: 14, color: 'currentColor' })}</a>` : ''}
         </div>
       </section>`;
   }).join('');
@@ -218,7 +235,7 @@ export function etiquetasJuego(igdbId) {
   for (const n of filas) {
     const c = datos.categoriaEvento(n.categoria_id);
     const e = c && datos.evento(c.evento_id);
-    if (!c || !e || c.incluida === false) continue;
+    if (!c || !e || c.incluida === false || !esGala(e) || estadoDe(e) === 'borrador') continue;
     out.push({ e, c, gana: c.ganador_id === n.id, orden: c.orden });
   }
   if (!out.length) return '';
@@ -242,7 +259,7 @@ export function etiquetasJuego(igdbId) {
 // Actividad: quién gana la porra
 // ---------------------------------------------------------------------------
 export function eventosActividad() {
-  return datos.eventos().filter((e) => e.resultados_en).map((e) => ({ e, p: porra(e.id), fecha: e.resultados_en })).filter((x) => x.p.ganadores.length);
+  return datos.eventos().filter((e) => e.resultados_en && esGala(e) && e.estado !== 'borrador').map((e) => ({ e, p: porra(e.id), fecha: e.resultados_en })).filter((x) => x.p.ganadores.length);
 }
 export function filaActividad({ e, p, fecha }, ahora = new Date()) {
   const g = p.ganadores;
@@ -266,6 +283,7 @@ export function celebrarPorra() {
   const yo = usuarioActual();
   if (!yo || document.querySelector('.porra-celebracion')) return;
   for (const { e, p } of eventosActividad()) {
+    if (!activo(e)) continue; // los pasados, solo en su página
     const clave = `cvj.porra.vista.${e.id}`;
     try { if (localStorage.getItem(clave)) continue; localStorage.setItem(clave, '1'); } catch { continue; }
     const g = p.ganadores;

@@ -88,13 +88,6 @@ export function htmlVitrina(u, esMio) {
     </section>`;
 }
 
-/** Botón "Editar perfil" (solo en el mío). Si aún no ha puesto nada, invita a hacerlo. */
-export function botonEditar(u) {
-  const p = perfilDe(u);
-  const vacio = !p.bio && !p.estado && !p.favorito && !p.vitrina.length && !p.banner && !p.plataforma;
-  return `<button type="button" class="boton-secundario neutro boton-pequeno perfil-editar" data-accion="editar-perfil">${icono('ajustes', { tam: 15, color: 'currentColor' })}<span>${vacio ? 'Personalizar mi perfil' : 'Editar perfil'}</span></button>`;
-}
-
 // ---------------------------------------------------------------------------
 // Cabecera del perfil (diseño v2): arte del juego favorito, imagen propia, degradado del
 // color de acento (el tipo por defecto) o patrón de hexágonos. Ocupa todo el ancho, se

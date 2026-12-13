@@ -323,7 +323,6 @@ body.seleccionando #barra { visibility: visible; }
   .perfil-nombre-grande { font-size: 36px; }
   .perfil-meta { justify-content: flex-start; }
   .perfil-datos .perfil-bio { max-width: none; }
-  .perfil-editar-enlace { align-self: flex-start; }
 }
 @media (min-width: 1600px) {
   .perfil { grid-template-columns: 380px minmax(0, 1fr); column-gap: 64px; }
@@ -480,8 +479,7 @@ body:has(#vista .entrada, #vista .difunto) #aviso { left: 50%; }
 }
 /* Perfil: la esquina (Buscar · Avisos · Ajustes o avatar) hace de grupo; la barra le deja sitio. */
 .cab-grupo { display: none; }
-.cab-barra { right: 180px; }
-@media (min-width: 1024px) { .cab-cambiar { right: 48px; bottom: 20px; } }
+.cab-barra { right: 230px; }
 /* Barras de arriba de otras pantallas: sitio para la esquina. */
 .lectura-barra, .evento-cab-barra { padding-right: 180px; }
 @media (max-width: 1360px) { .editor-barra { padding-right: 180px; } }

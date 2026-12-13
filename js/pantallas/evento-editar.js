@@ -1,4 +1,5 @@
-// #evento/{id}/editar y #evento/nuevo (solo admin): los datos del evento (título, texto,
+// #evento/{id}/editar y #evento/nuevo (solo admin): el estado (Activo, Borrador, Archivado), el tipo
+// (Anuncio o Gala con porra: solo esta tiene categorías y resultados), los datos del evento (título, texto,
 // imagen subida o arte de un juego, color, fechas, enlace externo), las categorías (cuáles
 // entran: "Incluida" y el atajo "Solo las principales"; peso en la porra; ganador) y sus
 // nominados (nombre, detalle y juego de IGDB, por si hay errores). Al final, publicar
@@ -17,13 +18,16 @@ const CAMPOS = [
   ['siglas', 'Siglas (para las etiquetas)', 'text', 24, 'TGA 2026'],
   ['texto', 'Texto corto', 'area', 280, 'Qué es y qué hay que hacer'],
   ['inicio', 'Se ve desde', 'fecha'],
-  ['fin', 'Se esconde el', 'fecha'],
-  ['fecha_clave', 'Fecha y hora clave', 'fecha'],
+  ['fin', 'Fecha de fin (se archiva solo)', 'fecha'],
+  ['fecha_clave', 'Fecha y hora clave (cuenta atrás)', 'fecha'],
   ['etiqueta_clave', 'Nombre de la fecha clave', 'text', 40, 'La gala'],
   ['votacion_fin', 'Cierre de la votación oficial (opcional)', 'fecha'],
   ['enlace_url', 'Enlace externo', 'url', 300, 'https://…'],
   ['enlace_texto', 'Texto del enlace', 'text', 40, 'Votar en la web oficial'],
 ];
+const SOLO_GALA = new Set(['votacion_fin']);
+const TIPOS = [['anuncio', 'Anuncio', 'Un banner en Inicio con enlace y cuenta atrás.'], ['gala', 'Gala con porra', 'Categorías y nominados, favorito y apuesta de cada uno, chuleta y resultados.']];
+const ESTADOS = [['activo', 'Activo', 'Sale en Inicio entre su inicio y su fin. Al pasar el fin, se archiva solo.'], ['borrador', 'Borrador', 'Solo lo ves tú, aquí en Ajustes.'], ['archivado', 'Archivado', 'No sale en Inicio. Sigue en «Eventos pasados» con sus resultados y su porra.']];
 
 // datetime-local ↔ ISO (en la hora de este dispositivo).
 const aLocal = (iso) => {
@@ -38,12 +42,13 @@ export function render(el, { params = [] } = {}) {
   const nuevo = params[0] === 'nuevo';
   const id = nuevo ? null : params[0];
   const abiertas = new Set();
+  let tipoNuevo = 'anuncio';
 
   const pintar = () => {
     // Lo que se está escribiendo no se pierde si llegan datos nuevos.
     const act = document.activeElement;
     const foco = act && el.contains(act) && act.dataset.campo ? { campo: act.dataset.campo, id: act.dataset.id ?? '', valor: act.value } : null;
-    conservarScroll(el, () => { el.innerHTML = html(nuevo ? null : datos.evento(id), abiertas); });
+    conservarScroll(el, () => { el.innerHTML = html(nuevo ? null : datos.evento(id), abiertas, tipoNuevo); });
     if (foco) {
       const x = el.querySelector(`[data-campo="${CSS.escape(foco.campo)}"][data-id="${CSS.escape(foco.id)}"]`) ?? el.querySelector(`[data-campo="${CSS.escape(foco.campo)}"]:not([data-id])`);
       if (x) { x.value = foco.valor; x.focus(); }
@@ -54,7 +59,27 @@ export function render(el, { params = [] } = {}) {
     const t = e.target;
     if (t.closest('[data-accion="atras"]')) { volver(id ? `#evento/${id}` : '#inicio'); return; }
     const evt = id ? datos.evento(id) : null;
-    if (t.closest('[data-crear]')) { crear(el); return; }
+    if (t.closest('[data-crear]')) { crear(el, tipoNuevo); return; }
+    const tp = t.closest('[data-tipo-ev]')?.dataset.tipoEv;
+    if (tp) {
+      if (evt) {
+        if (tp === 'anuncio' && datos.categoriasDe(id).length && !confirm('Como anuncio no se verán sus categorías ni su porra (no se borran: vuelven si lo pasas otra vez a gala). ¿Cambiarlo?')) return;
+        datos.editarEvento('eventos', id, { tipo: tp }, aviso);
+        return;
+      }
+      // Aún sin crear: lo escrito se conserva.
+      const escrito = [...el.querySelectorAll('[data-campo]')].map((x) => [x.dataset.campo, x.value]);
+      tipoNuevo = tp;
+      pintar();
+      for (const [c, v] of escrito) { const x = el.querySelector(`[data-campo="${CSS.escape(c)}"]`); if (x) x.value = v; }
+      return;
+    }
+    const es = t.closest('[data-estado-ev]')?.dataset.estadoEv;
+    if (es && evt) {
+      if (es === 'activo' && new Date(evt.fin).getTime() <= Date.now()) { aviso('Su fecha de fin ya ha pasado: ponle antes una futura'); return; }
+      datos.editarEvento('eventos', id, { estado: es }, aviso);
+      return;
+    }
     if (t.closest('[data-imagen-juego]')) { elegirJuego((j) => datos.editarEvento('eventos', id, { juego_imagen_id: j.igdb_id, imagen_url: null }, aviso)); return; }
     const fc = t.closest('[data-foco]');
     if (fc && id) {
@@ -99,6 +124,14 @@ export function render(el, { params = [] } = {}) {
       datos.crearEnEvento('eventosNominados', { categoria_id: cat, nombre: 'Nuevo nominado', orden }, aviso);
       return;
     }
+    const jg = t.closest('[data-nuevo-juego]');
+    if (jg) {
+      const cat = jg.dataset.nuevoJuego;
+      elegirJuego((j) => datos.crearEnEvento('eventosNominados', { categoria_id: cat, nombre: String(j.nombre).slice(0, 120), juego_id: j.igdb_id, orden: Math.max(-1, ...datos.nominadosDe(cat).map((n) => n.orden)) + 1 }, aviso));
+      return;
+    }
+    const vr = t.closest('[data-varios]');
+    if (vr) { hojaVarios(id, vr.dataset.varios, abiertas); return; }
     const bn = t.closest('[data-borrar-nom]');
     if (bn) {
       const n = datos.nominado(bn.dataset.borrarNom);
@@ -122,7 +155,7 @@ export function render(el, { params = [] } = {}) {
     }
     if (t.closest('[data-retirar]') && evt) { datos.editarEvento('eventos', id, { resultados_en: null }, aviso); return; }
     if (t.closest('[data-borrar-evento]') && evt) {
-      if (!confirm(`¿Borrar «${evt.titulo}» entero? Se pierden sus categorías, nominados, votos y pronósticos.`)) return;
+      if (!confirm(`¿Borrar «${evt.titulo}» para siempre? ${ev.esGala(evt) ? 'Se pierden sus categorías, nominados, favoritos, apuestas y resultados. ' : ''}Para que no se vea, basta con archivarlo.`)) return;
       if (await datos.borrarEnEvento('eventos', id, aviso)) { aviso('Evento borrado'); location.hash = '#inicio'; }
     }
   });
@@ -156,12 +189,13 @@ export function render(el, { params = [] } = {}) {
   return () => quitar();
 }
 
-async function crear(el) {
+async function crear(el, tipo) {
   const v = (n) => el.querySelector(`[data-campo="eventos.${n}"]`)?.value.trim() || null;
   const titulo = v('titulo');
   const fin = deLocal(v('fin'));
   if (!titulo || !fin) { aviso('Pon al menos el título y hasta cuándo se ve'); return; }
   const fila = {
+    tipo, estado: tipo === 'gala' ? 'borrador' : 'activo', // la gala se publica cuando tenga sus categorías
     titulo, siglas: v('siglas'), texto: v('texto'),
     inicio: deLocal(v('inicio')) ?? new Date().toISOString(), fin,
     fecha_clave: deLocal(v('fecha_clave')), etiqueta_clave: v('etiqueta_clave'), votacion_fin: deLocal(v('votacion_fin')),
@@ -169,7 +203,7 @@ async function crear(el) {
   };
   if (fila.enlace_url && !/^https:\/\//.test(fila.enlace_url)) { aviso('El enlace tiene que empezar por https://'); return; }
   const e = await datos.crearEnEvento('eventos', fila, aviso);
-  if (e) { aviso('Evento creado'); location.hash = `#evento/${e.id}/editar`; }
+  if (e) { aviso(tipo === 'gala' ? 'Creada como borrador: añade las categorías y pásala a Activo' : 'Anuncio publicado'); location.hash = `#evento/${e.id}/editar`; }
 }
 
 async function subir(id, archivo) {
@@ -231,6 +265,43 @@ function elegirJuego(alElegir, texto = '') {
   });
 }
 
+/** Varias categorías (cat vacío) o varios nominados de una, uno por línea. */
+function hojaVarios(eventoId, cat, abiertas) {
+  abrirHoja({
+    titulo: cat ? 'Añadir nominados' : 'Añadir categorías',
+    antetitulo: cat ? datos.categoriaEvento(cat)?.nombre ?? '' : '',
+    html: `
+      <div class="elegir-juegos">
+        <textarea class="psn-input prop-textarea" data-ref="lineas" rows="8" placeholder="Uno por línea"></textarea>
+        <p class="ajustes-nota">En el orden de la web oficial.${cat && datos.categoriaEvento(cat)?.tipo === 'juegos' ? ' Luego enlaza cada uno con su juego para ver su portada y la nota del grupo.' : ''}</p>
+        <button type="button" class="boton-principal" data-ref="ok">Añadir</button>
+      </div>`,
+    alMontar(cuerpo, cerrar) {
+      const ok = cuerpo.querySelector('[data-ref="ok"]');
+      ok.addEventListener('click', async () => {
+        const lineas = cuerpo.querySelector('[data-ref="lineas"]').value.split('\n').map((x) => x.trim().slice(0, cat ? 120 : 80)).filter(Boolean).slice(0, 60);
+        if (!lineas.length) return;
+        ok.disabled = true;
+        ok.textContent = 'Añadiendo…';
+        let orden = Math.max(-1, ...(cat ? datos.nominadosDe(cat) : datos.categoriasDe(eventoId)).map((x) => x.orden));
+        let n = 0;
+        for (const nombre of lineas) {
+          const x = await datos.crearEnEvento(cat ? 'eventosNominados' : 'eventosCategorias', { ...(cat ? { categoria_id: cat } : { evento_id: eventoId }), nombre, orden: ++orden }, null);
+          if (!x) break;
+          n++;
+          if (!cat && lineas.length === 1) abiertas.add(x.id);
+        }
+        aviso(n === lineas.length ? `${n} ${n === 1 ? 'añadido' : 'añadidos'}` : `Solo se han añadido ${n} de ${lineas.length}. Revisa la conexión.`);
+        cerrar(true);
+      });
+    },
+  });
+}
+
+const segmentado = (dato, opciones, valor) => `
+  <div class="segmentado" role="tablist">${opciones.map(([v, t]) => `<button type="button" role="tab" ${dato}="${v}" class="${valor === v ? 'activo' : ''}" aria-selected="${valor === v}">${t}</button>`).join('')}</div>
+  <p class="evento-nota">${opciones.find(([v]) => v === valor)?.[2] ?? ''}</p>`;
+
 function campo([k, etq, tipo, max, ph], e) {
   const v = e?.[k] ?? '';
   const comun = `data-campo="eventos.${k}" id="ev-${k}"`;
@@ -241,7 +312,7 @@ function campo([k, etq, tipo, max, ph], e) {
   return `<label class="campo-titulo" for="ev-${k}">${esc(etq)}</label>${input}`;
 }
 
-function html(e, abiertas) {
+function html(e, abiertas, tipoNuevo) {
   const admin = !!datos.usuario(usuarioActual()?.id)?.es_admin;
   const cab = (titulo) => `
     <header class="cementerio-cab">
@@ -251,14 +322,20 @@ function html(e, abiertas) {
   if (!admin) return `<section class="evento-editar">${cab('Eventos')}<p class="evento-nota">Solo el admin puede editar eventos.</p></section>`;
   if (e === null && !location.hash.includes('nuevo')) return `<section class="evento-editar">${cab('Evento')}${esperaDatos(datos.estadoCarga(), 'Este evento ya no existe.')}</section>`;
   document.title = 'CVJ · Editar evento';
+  const tipo = e ? (ev.esGala(e) ? 'gala' : 'anuncio') : tipoNuevo;
+  const estado = e && (ev.estadoDe(e) === 'programado' ? 'activo' : ev.estadoDe(e));
   const img = e ? ev.imagenDe(e) : null;
   const cats = e ? datos.categoriasDe(e.id) : [];
   const nIncl = cats.filter((c) => c.incluida !== false).length;
   return `
     <section class="evento-editar">
       ${cab(e ? e.titulo : 'Nuevo evento')}
+      <section class="ajustes-bloque">
+        ${e ? `<span class="campo-titulo">Estado${ev.estadoDe(e) === 'programado' ? ' · empieza más adelante' : ''}</span>${segmentado('data-estado-ev', ESTADOS, estado)}` : ''}
+        <span class="campo-titulo">Tipo</span>${segmentado('data-tipo-ev', TIPOS, tipo)}
+      </section>
       <section class="ajustes-bloque evento-form">
-        ${CAMPOS.map((c) => campo(c, e)).join('')}
+        ${CAMPOS.filter((c) => tipo === 'gala' || !SOLO_GALA.has(c[0])).map((c) => campo(c, e)).join('')}
         <label class="campo-titulo" for="ev-color">Color</label>
         <input id="ev-color" class="evento-color" type="color" data-campo="eventos.color" value="${esc(e?.color || '#6D28D9')}">
         ${e ? `
@@ -273,7 +350,7 @@ function html(e, abiertas) {
           <p class="evento-nota">Los cambios se guardan solos.</p>`
           : '<button type="button" class="boton-principal" data-crear>Crear evento</button>'}
       </section>
-      ${e ? `
+      ${e && tipo === 'gala' ? `
         <section class="ajustes-bloque">
           <span class="campo-titulo">Categorías · ${nIncl} de ${cats.length} incluidas</span>
           <p class="evento-nota">Las que no estén incluidas no salen en la página, ni en Mi voto, Mi pronóstico, la chuleta o la porra (lo elegido se guarda por si vuelven).</p>
@@ -283,6 +360,7 @@ function html(e, abiertas) {
           </div>
           <div class="evento-ed-cats">${cats.map((c) => categoriaEd(c, abiertas.has(c.id))).join('')}</div>
           <button type="button" class="boton-secundario con-icono" data-nueva-cat>${icono('mas', { tam: 18, color: 'currentColor' })}<span>Añadir categoría</span></button>
+          <button type="button" class="enlace-discreto" data-varios="">Añadir varias de golpe</button>
         </section>
         <section class="ajustes-bloque">
           <span class="campo-titulo">Resultados</span>
@@ -291,8 +369,8 @@ function html(e, abiertas) {
                <button type="button" class="boton-secundario neutro" data-retirar>Retirar los resultados</button>`
             : `<p class="evento-nota">Marca el ganador de cada categoría (en su desplegable) y publica. El banner volverá a salir a todos con la porra.</p>
                <button type="button" class="boton-principal" data-publicar>Publicar resultados</button>`}
-          <button type="button" class="enlace-discreto peligro-texto" data-borrar-evento>Borrar el evento</button>
         </section>` : ''}
+      ${e ? '<button type="button" class="enlace-discreto peligro-texto" data-borrar-evento>Borrar el evento para siempre</button>' : ''}
     </section>`;
 }
 
@@ -350,7 +428,10 @@ function categoriaEd(c, abierta) {
             }).join('')}
           </ul>
           <div class="fila-botones">
-            <button type="button" class="boton-secundario boton-pequeno" data-nuevo-nom="${esc(c.id)}">Añadir nominado</button>
+            ${c.tipo === 'juegos' ? `<button type="button" class="boton-secundario boton-pequeno" data-nuevo-juego="${esc(c.id)}">Añadir juego</button>` : `<button type="button" class="boton-secundario boton-pequeno" data-nuevo-nom="${esc(c.id)}">Añadir nominado</button>`}
+            <button type="button" class="boton-secundario neutro boton-pequeno" data-varios="${esc(c.id)}">Añadir varios</button>
+          </div>
+          <div class="fila-botones">
             <button type="button" class="boton-secundario peligro boton-pequeno" data-borrar-cat="${esc(c.id)}">Borrar categoría</button>
           </div>
         </div>` : ''}

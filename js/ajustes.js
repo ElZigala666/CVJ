@@ -125,7 +125,8 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
           </button>`)}
         ${seccion('avisos', 'Notificaciones', 'aviso', 'avisos mientras no estabas resumen', '<div data-ref="avisos"></div>')}
         ${seccion('cp', 'CP', 'cp', 'peliculas series criticas cine activar', '<div data-ref="cp"></div>')}
-        ${datos.usuario(usuarioActual()?.id)?.es_admin ? seccion('admin', 'Admin', 'sello', 'gestionar grupo personas codigo expulsar apelaciones eventos columnas whatsapp solicitudes anadir', '<div data-ref="grupo"></div>') : '<div data-ref="grupo" hidden></div>'}
+        ${seccion('eventos', 'Eventos', 'trofeo', 'eventos pasados galas porra anuncio game awards banner nuevo evento', '<div class="ajustes-eventos" data-ref="eventos"></div>')}
+        ${datos.usuario(usuarioActual()?.id)?.es_admin ? seccion('admin', 'Admin', 'sello', 'gestionar grupo personas codigo expulsar apelaciones columnas whatsapp solicitudes anadir', '<div data-ref="grupo"></div>') : '<div data-ref="grupo" hidden></div>'}
         ${seccion('acerca', 'Acerca de', 'logo', 'creditos tmdb igdb version', `
           <section class="ajustes-bloque ajustes-creditos" id="ajustes-creditos">
             <div class="creditos-tmdb">
@@ -246,7 +247,9 @@ export function abrirAjustes(alSalir, { psn = false, steam = false, plataformas 
         datos.actualizarUsuario(yo.id, { cp_activo: c.checked }, aviso, 'No se ha podido guardar. Se ha deshecho el cambio.').then((ok) => { if (ok) aviso(c.checked ? 'CP activado' : 'CP desactivado'); });
         window.dispatchEvent(new Event('cvj:barra'));
       });
-      const quitarFoto = datos.suscribir(() => { pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); pintarCp(); });
+      const pintarEventos = () => import('./ajustes-eventos.js').then((m) => { const c = cuerpo.querySelector('[data-ref="eventos"]'); if (c) pintarHtml(c, m.bloqueEventos()); });
+      pintarEventos();
+      const quitarFoto = datos.suscribir(() => { pintarEventos(); pintarFoto(); pintarUmbral(); pintarApariencia(); pintarAvisos(); pintarCp(); });
       // PlayStation (se quita la suscripción al cerrar la hoja).
       // PSN se abre desplegada desde el aviso de "Reconectar"; Steam, al volver de su inicio de sesión.
       const quitarPlataformas = montarPlataformas(cuerpo.querySelector('[data-ref="plataformas"]'), { abrir: psn ? 'psn' : steam ? 'steam' : null });

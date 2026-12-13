@@ -64,6 +64,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   con los datos: si el HTML es igual no toca nada; si cambia, solo los nodos afectados
   (clave: `data-k`, `href`, `id` o `src`; las imágenes no se recrean). `data-propio`: su
   contenido lo pinta otro código.
+- `js/tiempo-real.js`: Supabase Realtime (migración 079: 15 tablas en la publicación `supabase_realtime`):
+  `escuchar(uid)`, `alCambiar(tablas, fn)` y `alDia()` = pedir ya lo último (al abrir un aviso, al entrar en
+  avisos, propuestas, pactos, recomendaciones…, y al volver a la app), con el `refrescarYa()` de `js/datos.js`,
+  `js/soyese.js` y `js/cp/datos.js`. Una tabla nueva que deba verse sola: a la publicación y a ese archivo.
 - `js/datos.js`: datos del grupo en memoria + caché IndexedDB, refresco por "huellas",
   escrituras optimistas con reversión. `js/metricas.js`: perfiles, tier list, rankings,
   comparar, horas (`sumarHoras`, `desgloseDe`, estimaciones), memoizado por versión.
@@ -143,7 +147,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   (registrado al abrir la raíz): quitarlo y vaciar `caches` en esa pestaña.
 - `js/perfil-personal.js` (datos y cabecera del perfil: arte del favorito, imagen,
   degradado o patrón, con máscara para fundirse con el fondo), `js/cabecera-editar.js`,
-  `js/perfil-editar.js`, `js/foto-perfil.js`, `js/acento.js` (paleta de colores de
+  `js/pantallas/editar-perfil.js` (#editar-perfil, el lápiz de arriba en mi perfil: TODO lo del perfil en un
+  sitio, se guarda solo: foto, cabecera, bio, "Ahora mismo", plataforma, favorito, top 3, orden de Soy ese,
+  insignias, Apariencia; en el perfil no hay huecos ni botones de editar sueltos), `js/foto-perfil.js`, `js/acento.js` (paleta de colores de
   usuario), `js/selector-color.js`.
 - `js/columnas-ui.js`: piezas de columnas (tarjetas y `markdown(texto, ctx)`: el MISMO HTML en la
   lectura y en la vista previa del editor). Además del Markdown ligero, bloques en sus líneas:
@@ -337,8 +343,9 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   se ordenan u ocultan; `cartelera_v: 2`), pedidas al acercarse, con más páginas al deslizar y filas por
   género al bajar (`d_mas`). Acción `fila` de la función tmdb, caché de 6 h en `cp_cache` (migración 063,
   privada) y de 4 h en "cvj.cp.filas.v1".
-  Sagas que sigo (`#cp/sagas`, `js/cp/pantallas/sagas.js`): las sagas con algo visto por mí, más o menos
-  las que sigo o dejo de seguir a mano (`cp_preferencias.sagas` = {si, no}).
+  Sagas que sigo (`#cp/sagas`, `js/cp/pantallas/sagas.js`): SOLO las que sigo a mano con "Seguir saga"
+  (`cp_preferencias.sagas` = {v: 2, si, no}); con 2 o más vistas y sin seguir, sugerencia discreta "Has visto 2
+  de 4 · Seguir" (no las de `no`: dejadas o descartadas).
   Matiz de "Vista" (`js/cp/matiz.js`, `cp_valoraciones.matiz`, migración 057): null = entera, 'ratos'
   (solo series), 'hace'; se valoran igual: solo cambia si cuentan por defecto (`cuentaPorDefecto`: con
   nota sí; sin nota, solo lo visto entero; lo elegido a mano se respeta: `filaCon` de datos.js). Textos: `textoVista()` ("completó" y
@@ -531,6 +538,11 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   pendiente a la vez, 7 días tras un rechazo, exorcizados una cada 30 días. Aceptar
   (`admin_apelacion()`) = vidas `reanimacion` con `apelacion_id` (y `exorcismo_levantado` si
   estaba sellado), mismo código. Si vuelve por otro camino, la pendiente se cierra sola.
+- Estado y tipo de los eventos (migración 080): `eventos.estado` activo | archivado | borrador (solo lo ve el
+  admin; `avisos_programados()` archiva al pasar `fin`) y `eventos.tipo` anuncio (banner con enlace y cuenta
+  atrás) | gala (porra). En el cliente, siempre por `estadoDe()` / `esGala()` / `pasados()` de `js/eventos.js`.
+  Archivados: `#eventos` ("Eventos pasados": menú, barra lateral y Ajustes → Eventos, `js/ajustes-eventos.js`).
+  Una gala nueva nace en borrador; un anuncio, activo.
 - Eventos (migración 039): `eventos` (título, siglas, texto, imagen subida o arte de
   `juego_imagen_id`, color, inicio/fin, `fecha_clave` = la gala, `votacion_fin`, enlace,
   `aviso_version`, `resultados_en`, `foco_x`/`foco_y` = punto de enfoque de la imagen, usado como
@@ -606,11 +618,12 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   dirección o creadores, géneros, sinopsis breve). `cp_valoraciones` (una por persona y medio:
   `estado` viendo | vista | dejada | quiero (películas solo vista/quiero), `favorita`, `nota` 0-10,
   `resena` ≤ 280, `temporada` "vas por", `estado_en`), `cp_reacciones` (las 5 de CVJ, a una
-  valoración) y `cp_avisos` (por persona: tipo vista_quiero | quiero_tambien | favorita | resena |
+  valoración) y `cp_avisos` (por persona: tipo vista_quiero | coinciden | favorita | resena |
   reaccion | comun | temporada, `categoria` mi | grupo | estreno, agrupados por `clave` mientras no
   se leen; los crean disparadores con `cp_avisar()`, solo para quien tiene CP). En CVJ, como mucho
   UN aviso: notificaciones tipo 'cp', clave 'cp' ("Novedades en CP (n)", lleva a `#cp/avisos`;
   `datos.notificaciones()` lo esconde sin CP activado). `cp_marcar_avisos(uid)` marca los de CP y ese.
+  `coinciden` = "X y tú queréis ver Y": a los dos, una vez por pareja y título (`cp_coincidencias`, privada).
   Nada de CP va en `huellas()`, la actividad, insignias, rankings ni estadísticas de CVJ.
 
 ## Reglas de negocio

@@ -10,7 +10,7 @@ const SECCIONES = {
   cvj: () => [
     ['#inicio', 'Inicio', 'inicio'], ['#buscar', 'Buscar', 'buscar'], ['#rankings', 'Rankings', 'rankings'], ['#perfil', 'Perfil', 'perfil'],
     ['#columnas', 'Columnas', 'columnas'], ['#tierlist', 'Tier list', 'trofeo'], ['#cifras', 'Estadísticas', 'diana'], ['#biblioteca', 'Biblioteca', 'monitor'],
-    ['#soyese', 'Soy ese', 'pacto'], ['#propuestas', 'Propuestas', 'urna'], ['#cementerio', 'Cementerio', 'lapida'], ['#avisos', 'Avisos', 'aviso'],
+    ['#soyese', 'Soy ese', 'pacto'], ['#propuestas', 'Propuestas', 'urna'], ['#cementerio', 'Cementerio', 'lapida'], ['#eventos', 'Eventos pasados', 'trofeo'], ['#avisos', 'Avisos', 'aviso'],
     ...(cfg.conCp() ? [['#cp', 'CP', 'cp']] : []), ['ajustes', 'Ajustes', 'ajustes'],
   ],
   cp: () => {

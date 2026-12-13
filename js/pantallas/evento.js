@@ -65,17 +65,18 @@ export function render(el, ctx = {}) {
 }
 
 function html(e, yo, abiertas) {
-  if (!e) {
+  const admin = !!datos.usuario(yo?.id)?.es_admin;
+  const borrador = e && ev.estadoDe(e) === 'borrador';
+  if (!e || (borrador && !admin)) {
     return `
       <section class="evento">
         <header class="cementerio-cab">
           <button type="button" class="boton-cuadrado" data-accion="atras" aria-label="Volver">${icono('atras', { tam: 20, color: 'var(--texto)' })}</button>
-          <div class="cementerio-cab-texto">${esperaDatos(datos.estadoCarga(), 'Este evento ya no existe.', 'cementerio-sub')}</div>
+          <div class="cementerio-cab-texto">${borrador ? '<p class="cementerio-sub">Este evento aún no está publicado.</p>' : esperaDatos(datos.estadoCarga(), 'Este evento ya no existe.', 'cementerio-sub')}</div>
         </header>
       </section>`;
   }
   document.title = `CVJ · ${e.titulo}`;
-  const admin = !!datos.usuario(yo?.id)?.es_admin;
   const cats = ev.incluidas(e.id);
   const img = ev.imagenDe(e);
   const cerrado = ev.cerrado(e);
@@ -90,11 +91,12 @@ function html(e, yo, abiertas) {
           ${admin ? `<a class="boton-secundario boton-pequeno neutro" href="#evento/${esc(e.id)}/editar">Editar</a>` : ''}
         </div>
         <div class="evento-cab-texto">
-          ${e.siglas ? `<span class="evento-banner-siglas">${esc(e.siglas)}</span>` : ''}
+          ${e.siglas || borrador ? `<span class="evento-banner-siglas">${esc([e.siglas, borrador ? 'Borrador' : ''].filter(Boolean).join(' · '))}</span>` : ''}
           <h1 class="evento-titulo">${esc(e.titulo)}</h1>
           ${e.fecha_clave ? `<p class="evento-fecha">${esc(e.etiqueta_clave || 'Fecha clave')}: ${esc(ev.fechaHora(e.fecha_clave))}${falta ? ` · faltan <b data-cuenta="${esc(e.fecha_clave)}">${esc(falta)}</b>` : ''}</p>` : ''}
         </div>
       </header>
+      ${ev.esGala(e) ? '' : bloqueAnuncio(e)}
       ${cats.length ? bloquePapeleta(e, yo, cats) : ''}
       ${cats.length ? bloquePorra(e, yo) : ''}
       ${bloqueOficial(e, yo, cats)}
@@ -109,6 +111,15 @@ function html(e, yo, abiertas) {
             </p>`}
           <div class="evento-categorias">${cats.map((c) => categoria(e, c, yo, abiertas.has(c.id))).join('')}</div>
         </section>` : ''}
+    </section>`;
+}
+
+function bloqueAnuncio(e) {
+  if (!e.texto && !e.enlace_url) return '';
+  return `
+    <section class="evento-caja">
+      ${e.texto ? `<p class="evento-anuncio-texto">${esc(e.texto)}</p>` : ''}
+      ${e.enlace_url ? `<a class="boton-principal con-icono" href="${esc(e.enlace_url)}" target="_blank" rel="noopener">${esc(e.enlace_texto || 'Ver más')}${icono('externo', { tam: 16, color: 'currentColor' })}</a>` : ''}
     </section>`;
 }
 
@@ -173,7 +184,7 @@ function bloqueOficial(e, yo, cats) {
   const total = datos.estado.usuarios.filter((u) => u.activo !== false).length;
   const yaVote = votados.some((u) => u.id === yo?.id);
   const abierta = ev.votacionAbierta(e) && !ev.cerrado(e);
-  if (!e.enlace_url) return '';
+  if (!e.enlace_url || !ev.esGala(e)) return '';
   return `
     <section class="evento-caja evento-oficial">
       <p class="evento-votados">

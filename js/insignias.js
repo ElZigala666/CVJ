@@ -744,12 +744,12 @@ function itemColeccion(x, esMio, elegidas, editando) {
 }
 
 /** Mis insignias (todas las conseguidas; elegir destacadas) o la vitrina de otro. */
-export function abrirColeccion(uid) {
+export function abrirColeccion(uid, { editar = false } = {}) {
   const u = datos.usuario(uid);
   const yo = usuarioActual();
   if (!u) return;
   const esMio = yo?.id === uid;
-  let editando = false;
+  let editando = editar && esMio;
   let elegidas = destacadas(u, deUsuario(uid)).map((x) => x.d.id);
   const pintar = (cuerpo) => {
     const lista = conseguidas(deUsuario(uid));

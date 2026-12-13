@@ -1333,7 +1333,7 @@ export async function crearEnEvento(clave, fila, onError) {
   try {
     const sb = await cliente();
     const r = comprobar(await sb.from(TABLA_EVENTOS[clave]).insert(fila).select().single());
-    await refrescar();
+    await refrescarYa();
     return r.data;
   } catch (e) {
     console.warn('[datos] Evento sin crear:', e?.message || e);
@@ -1346,7 +1346,7 @@ export async function borrarEnEvento(clave, id, onError) {
   try {
     const sb = await cliente();
     comprobar(await sb.from(TABLA_EVENTOS[clave]).delete().eq('id', id));
-    await refrescar();
+    await refrescarYa();
     return true;
   } catch (e) {
     console.warn('[datos] Evento sin borrar:', e?.message || e);

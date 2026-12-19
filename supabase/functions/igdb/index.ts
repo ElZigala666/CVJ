@@ -1541,7 +1541,7 @@ async function personajesDe(grupo: unknown, conFotos = true) {
   const nombreJuego = new Map((c?.fichas ?? []).map((x) => [Number(x.id), String(x.name)]));
   const dentro = new Set(ids);
   const norm = fandom.norm;
-  const basura = /^(cast|voices?|character voices?|narrator|player|protagonist|unknown)$/i;
+  const basura = /^(cast|((additional|other|extra) )?(character )?voices?|narrator|player|protagonist|unknown)$/i;
   // El mismo personaje, una vez: mismo nombre o "otros nombres" en común.
   const juntos: Obj[] = [];
   for (const x of lista.filter((x) => x.name && !basura.test(x.name) && norm(x.name))) {

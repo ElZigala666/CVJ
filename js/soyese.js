@@ -15,7 +15,7 @@ const CLAVE = 'cvj.soyese.v1';
 const FRESCO = 60000;
 const VIEJO = 14 * 86400000; // los personajes de un grupo se vuelven a pedir pasado este tiempo
 
-const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [], solicitudes: [], apoyos: [] });
+const vacio = () => ({ asignaciones: [], propuestas: [], grupos: [], solicitudes: [], apoyos: [], permisos: [] });
 let estado = vacio();
 try { estado = { ...vacio(), ...JSON.parse(localStorage.getItem(CLAVE) || '{}') }; } catch { /* nada */ }
 const personajesDe = new Map(); // grupo → [personaje]
@@ -44,15 +44,22 @@ export function refrescar() {
   pedidoEn = Date.now();
   cargando = (async () => {
     try {
-      const [asignaciones, propuestas, grupos, solicitudes, apoyos] = await Promise.all([
+      const [asignaciones, propuestas, grupos, solicitudes, apoyos, permisos] = await Promise.all([
         leer('se_asignaciones?select=*,personaje:se_personajes(*)&order=creado_en,id'),
         leer('se_propuestas?select=*,personaje:se_personajes!se_propuestas_personaje_id_fkey(*),otro:se_personajes!se_propuestas_de_personaje_fkey(*)&order=creado_en.desc&limit=400'),
         leer('se_grupos?select=*'),
         leer('se_solicitudes?select=*,personaje:se_personajes(*)&estado=eq.pendiente&order=creado_en').catch(() => estado.solicitudes),
         leer('se_apoyos?select=*&order=creado_en').catch(() => estado.apoyos),
+        leer('se_permisos?select=*&order=creado_en').catch(() => estado.permisos),
       ]);
+      // Una solicitud puede pedir varios personajes: sus datos, aparte.
+      const ids = [...new Set(solicitudes.flatMap((s) => ((s.personajes?.length ?? 0) > 1 ? s.personajes : [])))];
+      if (ids.length) {
+        const l = new Map((await leer(`se_personajes?select=*&id=in.(${ids.join(',')})`)).map((p) => [p.id, p]));
+        for (const s of solicitudes) if (s.personajes?.length > 1) s.lista = s.personajes.map((x) => l.get(x)).filter(Boolean);
+      }
       const antes = JSON.stringify(estado);
-      estado = { asignaciones, propuestas, grupos, solicitudes, apoyos };
+      estado = { asignaciones, propuestas, grupos, solicitudes, apoyos, permisos };
       pedirArtes();
       const era = frescos;
       frescos = true;
@@ -78,7 +85,7 @@ export async function refrescarYa() {
   } finally { alDia--; avisar(); }
 }
 // Si nadie lo está mirando, se pide al abrirlo.
-alCambiar(['se_asignaciones', 'se_propuestas', 'se_solicitudes', 'se_apoyos'], async () => {
+alCambiar(['se_asignaciones', 'se_propuestas', 'se_solicitudes', 'se_apoyos', 'se_permisos'], async () => {
   if (!oyentes.size) { pedidoEn = 0; return; }
   if (cargando) await cargando;
   await refrescar();
@@ -94,8 +101,10 @@ async function rpc(nombre, cuerpo) {
   window.dispatchEvent(new Event('cvj:soyese')); // CP, los suyos (js/cp/datos.js)
   return dato;
 }
-// modo: 'cambiar' (deja el que tenía) | 'otro' (los dos: lo aprueba el admin). → 'puesto' | 'pedido'
+// modo: 'cambiar' (deja el que tenía) | 'otro' (los dos: lo aprueba el admin, salvo con permiso abierto). → 'puesto' | 'pedido'
 export const reclamar = (uid, personajeId, modo = 'cambiar') => rpc('se_reclamar', { p_usuario: uid, p_personaje: personajeId, p_modo: modo }).then((r) => { buscarFoto(personajeId); return r; });
+/** Ser también varios personajes libres de una saga: una sola solicitud (o ya, con permiso). → 'puesto' | 'pedido' */
+export const pedirVarios = (uid, grupoId, ids) => rpc('se_pedir_varios', { p_usuario: uid, p_grupo: grupoId, p_personajes: ids }).then((r) => { for (const x of ids) buscarFoto(x); return r; });
 export const renunciar = (uid, grupoId, personajeId) => rpc('se_renunciar', { p_usuario: uid, p_grupo: grupoId, p_personaje: personajeId });
 export const proponer = (de, para, personajeId) => rpc('se_proponer', { p_de: de, p_para: para, p_personaje: personajeId }).then(() => buscarFoto(personajeId));
 export const responder = (uid, propuestaId, acepta, modo = 'cambiar') => rpc('se_responder', { p_usuario: uid, p_propuesta: propuestaId, p_acepta: acepta, p_modo: modo });
@@ -114,6 +123,11 @@ export const miApoyo = (personajeId) => (estado.apoyos ?? []).find((x) => x.pers
 export const solicitar = (cuerpo) => rpc('se_solicitar', cuerpo);
 /** Las solicitudes sin resolver (las resuelve el admin). */
 export const solicitudes = (ambito = null) => (estado.solicitudes ?? []).filter((s) => (!ambito || s.ambito === ambito) && datos.usuario(s.de));
+/** Los personajes que pide una solicitud. */
+export const pedidos = (s) => s.lista ?? (s.personaje ? [s.personaje] : []);
+/** Permisos abiertos: quién puede coger más personajes libres de una saga sin pedirlo. */
+export const permisos = (g = null) => (estado.permisos ?? []).filter((p) => (!g || p.grupo === g) && datos.usuario(p.usuario_id));
+export const sinPedir = (uid, g) => !!datos.usuario(uid)?.es_admin || permisos(g).some((p) => p.usuario_id === uid);
 /** Quién ha jugado o visto algo de esa saga (solo ellos pueden ser un personaje). null = aún no se sabe. */
 const aptos = new Map();
 export const aptosDe = (g) => aptos.get(g) ?? null;
@@ -211,12 +225,14 @@ export const dePersonaje = (id) => estado.asignaciones.filter((a) => a.personaje
 export const enDisputa = (id) => dePersonaje(id).length > 1;
 export const mia = (uid, g) => deGrupo(g).find((a) => a.usuario_id === uid) ?? null;
 export const mias = (uid, g) => deGrupo(g).filter((a) => a.usuario_id === uid);
-/** ¿He pedido ser también ese personaje? */
 /** ¿Puede ser uno más? Sin una plataforma conectada, como mucho 3 en total (migración 077); cambiar el
  * suyo de una saga por otro no suma. */
 export const cabeOtro = (uid, g, modo = 'cambiar') => !sinc.bloqueado(uid)
   || (modo !== 'otro' && !!mia(uid, g)) || estado.asignaciones.filter((a) => a.usuario_id === uid).length < sinc.MAX_PERSONAJES;
-export const pedido = (uid, personajeId) => (estado.solicitudes ?? []).some((s) => s.tipo === 'segundo' && s.de === uid && s.personaje_id === personajeId);
+/** ¿Cuántos más le caben? (con una plataforma conectada, los que quiera) */
+export const huecos = (uid) => (sinc.bloqueado(uid) ? Math.max(0, sinc.MAX_PERSONAJES - estado.asignaciones.filter((a) => a.usuario_id === uid).length) : Infinity);
+/** ¿He pedido ser también ese personaje? */
+export const pedido = (uid, personajeId) => (estado.solicitudes ?? []).some((s) => s.tipo === 'segundo' && s.de === uid && (s.personajes ?? [s.personaje_id]).includes(personajeId));
 /** Cuánta gente toca un personaje: quién lo tiene y las propuestas sin responder. */
 export const usos = (id) => ({ tienen: estado.asignaciones.filter((a) => a.personaje_id === id), propuestas: estado.propuestas.filter((p) => p.personaje_id === id && p.estado === 'pendiente') });
 export const propuestas = (ambito) => estado.propuestas.filter((p) => p.ambito === ambito && p.personaje && vale(p.de, ambito)
@@ -571,8 +587,11 @@ export function textoAviso(tipo, quien, d = {}) {
     se_eliminado: `Se ha eliminado el personaje ${p}`,
     se_solicitud: d.solicitud === 'segundo' ? `${quien} ya es <strong>${esc(d.ya ?? '')}</strong> y pide ser también ${p}` : d.solicitud === 'foto' ? `${quien} pide cambiar la foto de ${p}` : `${quien} pide crear el personaje ${p}`,
     se_solicitud_si: d.solicitud === 'segundo' ? `Aprobado: también eres ${p}` : d.solicitud === 'foto' ? `Aprobada tu petición: nueva foto de ${p}` : `Aprobada tu petición: ya existe ${p}`,
-    se_solicitud_no: d.solicitud === 'segundo' ? `No puedes ser también ${p}` : `Tu petición sobre ${p} no ha salido adelante`,
+    se_solicitud_no: d.solicitud === 'segundo' ? (d.n_negados > 1 ? `No se ha aprobado ninguno: ${p}` : `No puedes ser también ${p}`) : `Tu petición sobre ${p} no ha salido adelante`,
   }[tipo];
+  if (tipo === 'se_solicitud_si' && (d.negados || d.permiso)) {
+    return { titulo: t, extra: [d.saga, d.negados && `Sin aprobar: ${d.negados}`, d.permiso && 'Puedes elegir más de esta saga sin pedir permiso'].filter(Boolean).map(esc).join(' · ') };
+  }
   if (tipo === 'se_foto') return { titulo: t, extra: `<span class="se-antes"><span>${foto({ ...d.antes, nombre: d.personaje }, 64)}<i>Antes</i></span>${icono('adelante', { tam: 16, color: 'currentColor' })}<span>${foto({ ...d.despues, nombre: d.personaje }, 64)}<i>Ahora</i></span></span>` };
   return t ? { titulo: t, extra: d.lineas?.length > 1 ? d.lineas.map((x) => `<span class="se-anulado">${esc(x)}</span>`).join('') : esc(d.saga ?? '') } : null;
 }

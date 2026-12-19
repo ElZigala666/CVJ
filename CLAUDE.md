@@ -570,7 +570,7 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
 - "Soy ese" (migración 060): `se_grupos`, `se_personajes` (los llenan las acciones `personajes` de las
   funciones igdb y tmdb, se repasan a los 14 días; `foto_auto` 'tmdb:/ruta' | 'igdb:id', primero lo
   etiquetado en TMDB de ese actor en esa obra; `foto` = la del admin), `se_asignaciones` (una por
-  persona y grupo salvo que el admin apruebe un segundo: solicitud 'segundo'; dos personas en el mismo
+  persona y grupo salvo que el admin apruebe más: solicitud 'segundo'; dos personas en el mismo
   personaje = en disputa) y `se_propuestas` (aceptada = pacto). Solo
   lectura: se escribe con `se_reclamar`, `se_renunciar`, `se_proponer`, `se_responder`, `se_retirar`.
 - Buscar e importar (migración 066): `personajes` importa los de IGDB + los principales de cada juego según
@@ -586,6 +586,10 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   `js/soyese-marcar.js` enseña la saga para marcar algo y poder aceptar). No se propone
   a quien ya tiene uno o una propuesta pendiente en esa saga; el segundo solo lo pide uno mismo.
   `se_aptos(grupo)` para la interfaz. "Novedades en CP" no sale en el resumen al entrar.
+- Varios personajes en una saga (migración 083): ser uno más es solo con personajes LIBRES. `se_pedir_varios(uid, grupo,
+  ids)`: UNA solicitud 'segundo' con `se_solicitudes.personajes` (`personaje_id` = el primero); el admin aprueba todos, los
+  marcados o ninguno (`aprobados`; en su aviso, `resuelto` 'parcial') y puede abrir un permiso (`se_permisos`: coge más
+  libres de esa saga sin pedirlo, `se.sinPedir()`; se quita en Gestionar grupo o en la saga, `se_permiso_quitar`).
 - Apoyos en las disputas (migración 070): `se_apoyos`, se escribe con `se_apoyar()`; no deciden nada; un disparador en
   `se_asignaciones` quita los que sobran. Piezas en `js/soyese.js` (`htmlDisputa`, `cara`, `arte(g)` = fondo de la saga);
   `js/soyese-elegir.js` = el "+".

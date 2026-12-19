@@ -237,7 +237,7 @@ const trasCambiar = async (grupo) => {
 async function porAdmin(accion, extra, hecho, grupo) {
   const r = await llamarAdmin(accion, extra);
   if (!r.ok) { aviso(r.error ?? 'No se ha podido guardar'); return false; }
-  aviso(hecho);
+  aviso(typeof hecho === 'function' ? hecho(r) : hecho);
   await trasCambiar(grupo);
   return true;
 }
@@ -302,12 +302,34 @@ export const pedirPersonaje = (grupo, nombre = '') => hojaEditor({
   alGuardar: (c) => enviar({ p_tipo: 'crear', p_grupo: grupo, p_nombre: c.nombre, p_imagen: c.foto ?? null }),
 });
 
+// Lo que el admin lleva marcado en cada petición de ser más de uno (por defecto, todos y sin permiso).
+const sinMarcar = new Map(); // solicitud → Set de personajes que no
+const conPermiso = new Set();
+const libre = (p) => !p.oculto && !se.dePersonaje(p.id).length;
+const marcados = (s) => se.pedidos(s).filter((p) => libre(p) && !sinMarcar.get(s.id)?.has(p.id));
+const textoAprobar = (s) => {
+  const n = marcados(s).length;
+  const de = se.pedidos(s).length;
+  return de === 1 ? 'Aprobar' : n === de ? `Aprobar los ${n}` : n ? `Aprobar ${n} de ${de}` : 'Aprobar';
+};
+function htmlElegidos(s) {
+  const l = se.pedidos(s);
+  const u = datos.usuario(s.de);
+  return `
+    ${l.length > 1 || l.some((p) => !libre(p)) ? `<div class="se-casillas">${l.map((p) => {
+      const due = se.dePersonaje(p.id).map((a) => datos.usuario(a.usuario_id)?.nombre).filter(Boolean);
+      return `<label class="se-casilla"><input type="checkbox" data-sol-pj="${esc(p.id)}" data-sol="${esc(s.id)}"${!libre(p) ? ' disabled' : sinMarcar.get(s.id)?.has(p.id) ? '' : ' checked'}>${se.foto(p, 40, 'alta')}<span>${esc(p.nombre)}${libre(p) ? '' : `<small>${due.length ? `Ya es de ${esc(due.join(' y '))}` : 'Ya no está'}</small>`}</span></label>`;
+    }).join('')}</div>` : ''}
+    ${se.sinPedir(s.de, s.grupo) ? '' : `<label class="se-casilla"><input type="checkbox" data-sol-permiso="${esc(s.id)}"${conPermiso.has(s.id) ? ' checked' : ''}><span>Dejarle elegir más en esta saga sin pedir permiso<small>${esc(u?.nombre ?? '')} podrá coger personajes libres por su cuenta</small></span></label>`}`;
+}
+
 /** Las pendientes (admin). ambito: 'cvj', 'cp' o null = todas. */
 export function htmlSolicitudes(ambito = null) {
   return se.solicitudes(ambito).map((s) => {
     const u = datos.usuario(s.de);
     const ya = s.tipo === 'segundo' ? se.mias(s.de, s.grupo).map((a) => a.personaje.nombre).join(' y ') : '';
-    const que = s.tipo === 'segundo' ? `Ya es <strong>${esc(ya || 'nadie')}</strong> y pide ser también <strong>${esc(s.personaje?.nombre ?? '')}</strong>` : s.tipo === 'crear' ? `Crear a <strong>${esc(s.nombre)}</strong>` : `Cambiar la foto de <strong>${esc(s.personaje?.nombre ?? '')}</strong>`;
+    const varios = se.pedidos(s).length;
+    const que = s.tipo === 'segundo' ? `Ya es <strong>${esc(ya || 'nadie')}</strong> y pide ser también ${varios > 1 ? `<strong>${varios} más</strong>` : `<strong>${esc(s.personaje?.nombre ?? '')}</strong>`}` : s.tipo === 'crear' ? `Crear a <strong>${esc(s.nombre)}</strong>` : `Cambiar la foto de <strong>${esc(s.personaje?.nombre ?? '')}</strong>`;
     return `
       <div class="se-solicitud" data-k="sol-${esc(s.id)}">
         <div class="se-linea">
@@ -315,20 +337,66 @@ export function htmlSolicitudes(ambito = null) {
           <span><span>${que}</span><small>${s.ambito === 'cp' ? 'CP' : 'CVJ'} · ${esc(se.nombreGrupo(s.grupo))}</small><small>${esc(u?.nombre ?? '')}, ${esc(tiempoRelativo(s.creado_en).toLowerCase())}${s.tipo === 'foto' ? (s.imagen ? ' · con imagen' : ' · sin imagen') : ''}</small></span>
           ${u ? avatar(u, 32) : ''}
         </div>
+        ${s.tipo === 'segundo' ? htmlElegidos(s) : ''}
         <div class="fila-botones">
-          <button type="button" class="boton-secundario neutro boton-pequeno" data-sol-no="${esc(s.id)}">Rechazar</button>
-          <button type="button" class="boton-principal boton-pequeno" data-sol-si="${esc(s.id)}">${s.tipo === 'segundo' ? 'Aprobar' : 'Revisar y aprobar'}</button>
+          <button type="button" class="boton-secundario neutro boton-pequeno" data-sol-no="${esc(s.id)}">${varios > 1 ? 'Ninguno' : 'Rechazar'}</button>
+          <button type="button" class="boton-principal boton-pequeno" data-sol-si="${esc(s.id)}"${s.tipo === 'segundo' && !marcados(s).length ? ' disabled' : ''}>${s.tipo === 'segundo' ? textoAprobar(s) : 'Revisar y aprobar'}</button>
         </div>
       </div>`;
   }).join('');
 }
+/** Permisos abiertos (admin): los de una saga o, sin ella, todos. */
+export function htmlPermisos(grupo = null) {
+  return se.permisos(grupo).map((p) => {
+    const u = datos.usuario(p.usuario_id);
+    return `
+      <div class="se-linea" data-k="perm-${esc(p.grupo)}-${esc(p.usuario_id)}">
+        ${avatar(u, 32)}
+        <span><strong>${esc(u?.nombre ?? '')}</strong><small>${grupo ? 'Elige más personajes sin pedirlo' : esc(se.nombreGrupo(p.grupo))}</small></span>
+        <button type="button" class="se-boton" data-perm-quitar="${esc(p.usuario_id)}" data-grupo="${esc(p.grupo)}">Quitar</button>
+      </div>`;
+  }).join('');
+}
+function quitarPermiso(uid, grupo) {
+  const u = datos.usuario(uid);
+  abrirHoja({
+    titulo: `¿Quitar el permiso a ${u?.nombre ?? ''}?`,
+    antetitulo: se.nombreGrupo(grupo),
+    html: '<div class="rec-hoja"><p class="ajustes-nota">Conserva los personajes que ya tiene. Para ser alguno más, volverá a pedirlo.</p><div class="fila-botones"><button type="button" class="boton-secundario neutro" data-r="no">Cancelar</button><button type="button" class="boton-secundario peligro" data-r="si">Quitar</button></div></div>',
+    alMontar(cuerpo, cerrar) {
+      cuerpo.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-r]');
+        if (!b) return;
+        cerrar(true);
+        if (b.dataset.r === 'si') porAdmin('se_permiso_quitar', { usuario_id: uid, grupo }, 'Permiso quitado', grupo);
+      });
+    },
+  });
+}
 /** Sección de Gestionar grupo. */
 export function bloqueSolicitudes() {
   const h = htmlSolicitudes();
-  return h ? `<section class="ajustes-bloque"><span class="campo-titulo">Solicitudes de personajes</span>${h}</section>` : '';
+  const p = htmlPermisos();
+  return `${h ? `<section class="ajustes-bloque"><span class="campo-titulo">Solicitudes de personajes</span>${h}</section>` : ''}${p ? `<section class="ajustes-bloque"><span class="campo-titulo">Permisos abiertos en Soy ese</span><p class="ajustes-nota">Eligen más personajes libres de esa saga sin pedirlo.</p>${p}</section>` : ''}`;
 }
 /** true si el clic era suyo. */
 export function clicSolicitudes(e) {
+  const qp = e.target.closest?.('[data-perm-quitar]');
+  if (qp) { quitarPermiso(qp.dataset.permQuitar, qp.dataset.grupo); return true; }
+  const c = e.target.closest?.('.se-casilla');
+  if (c) { // el clic en el texto llega otra vez, ya en la casilla
+    const x = e.target.matches('input') ? e.target : null;
+    if (x?.dataset.solPermiso) conPermiso[x.checked ? 'add' : 'delete'](x.dataset.solPermiso);
+    const sol = x?.dataset.solPj ? se.solicitudes().find((y) => y.id === x.dataset.sol) : null;
+    if (sol) {
+      const no = sinMarcar.get(sol.id) ?? new Set();
+      no[x.checked ? 'delete' : 'add'](x.dataset.solPj);
+      sinMarcar.set(sol.id, no);
+      const si = c.closest('.se-solicitud')?.querySelector('[data-sol-si]');
+      if (si) { si.textContent = textoAprobar(sol); si.disabled = !marcados(sol).length; }
+    }
+    return true;
+  }
   const b = e.target.closest?.('[data-sol-si], [data-sol-no]');
   if (!b) return false;
   const id = b.dataset.solSi ?? b.dataset.solNo;
@@ -341,7 +409,8 @@ export function clicSolicitudes(e) {
   }
   if (s.tipo === 'segundo') {
     b.disabled = true;
-    porAdmin('se_solicitud', { solicitud_id: id, aprobar: true }, 'Aprobado: tiene los dos', s.grupo).then((ok) => { if (!ok) b.disabled = false; });
+    porAdmin('se_solicitud', { solicitud_id: id, aprobar: true, personajes: marcados(s).map((p) => p.id), permiso: conPermiso.has(id) },
+      (r) => `Aprobado: también es ${r.puestos ?? ''}${r.fuera ? `. Se queda fuera ${r.fuera}` : ''}`, s.grupo).then((ok) => { if (!ok) b.disabled = false; });
     return true;
   }
   // Aprobar: se puede retocar antes (nombre, foto y recorte).
@@ -353,9 +422,9 @@ export function clicSolicitudes(e) {
   return true;
 }
 
-/** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta y, en juegos, las fotos. */
 /** La wiki de Fandom de la que salen los personajes y las fotos de una saga de juegos. */
 const wikiDe = (grupo) => se.grupo(grupo)?.wikis?.[0] ?? '';
+/** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta y, en juegos, las fotos. */
 export const botonFalta = (grupo) => `
   <div class="se-extra">
     <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${se.ambitoDe(grupo) === 'cvj' || soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>

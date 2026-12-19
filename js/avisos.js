@@ -313,7 +313,7 @@ document.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key ==
 const RESUELTO = {
   se_propuesta: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste' },
   cp_invita: { aceptada: 'Pacto sellado', rechazada: 'Lo rechazaste', si: 'Dijiste que la verías', no: 'Dijiste que ni de coña', ya: 'Ya la habías visto', hecha: 'Ya la has visto' },
-  se_solicitud: { aprobada: 'Aprobada', rechazada: 'Rechazada' },
+  se_solicitud: { aprobada: 'Aprobada', parcial: 'Aprobada en parte', rechazada: 'Rechazada' },
   apelacion: { aceptada: 'Aceptada', rechazada: 'Rechazada' },
   propuesta: { aceptada: 'Ya está dentro', rechazada: 'Rechazada', caducada: 'Caducada' },
 };

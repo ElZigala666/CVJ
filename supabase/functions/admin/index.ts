@@ -29,7 +29,8 @@
 //   { "accion": "apelacion_rechazar", "admin_id", "apelacion_id", "respuesta"? }
 // "Soy ese" (migración 061):
 //   { "accion": "se_personaje", "admin_id", "personaje_id"? | "grupo", "nombre"?, "foto"?: url | null, "encuadre"?: {x, y, zoom} }
-//   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
+//   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"?,
+//     "personajes"?: [ids aprobados], "permiso"?: true } · { "accion": "se_permiso_quitar", "usuario_id", "grupo" }
 //   { "accion": "se_eliminar", "personaje_id" } · { "se_fusionar", "queda", "sobra", "foto_de" } ·
 //   { "se_recuperar", "grupo" } (los ocultos) · { "se_distintos", "grupo", "pareja": "id|id" } ·
 //   { "se_deshacer_foto", "cambio_id" } · { "se_wiki", "grupo", "direccion" } (vacía = que se busque sola)
@@ -284,6 +285,13 @@ async function seGestion(c: Record<string, unknown>) {
   }
   return { ok: true };
 }
+/** Lo que ya tiene, lo conserva. */
+async function sePermisoQuitar(c: Record<string, unknown>) {
+  if (!esUuid(c.usuario_id)) throw new ErrorAdmin("parametros", "Esa persona no existe.", 404);
+  const { error } = await sb.from("se_permisos").delete().eq("usuario_id", c.usuario_id).eq("grupo", String(c.grupo ?? ""));
+  if (error) throw new ErrorAdmin("bd", error.message, 500);
+  return { ok: true };
+}
 async function seSolicitud(c: Record<string, unknown>) {
   if (!UUID.test(String(c.solicitud_id ?? ""))) throw new ErrorAdmin("parametros", "Esa solicitud no existe.", 404);
   const { data: s } = await sb.from("se_solicitudes").select("*").eq("id", c.solicitud_id).maybeSingle();
@@ -291,9 +299,12 @@ async function seSolicitud(c: Record<string, unknown>) {
   if (c.aprobar === true && s.tipo !== "segundo") {
     await sePersonaje({ personaje_id: s.tipo === "foto" ? s.personaje_id : undefined, grupo: s.grupo, nombre: c.nombre ?? (s.tipo === "crear" ? s.nombre : undefined), foto: c.foto, encuadre: c.encuadre });
   }
-  const { error } = await sb.rpc("se_resolver_solicitud", { p_admin: c.admin_id, p_id: s.id, p_aprueba: c.aprobar === true });
-  if (error) throw new ErrorAdmin("bd", error.message, 500);
-  return { ok: true };
+  const { data, error } = await sb.rpc("se_resolver_solicitud", {
+    p_admin: c.admin_id, p_id: s.id, p_aprueba: c.aprobar === true,
+    p_personajes: Array.isArray(c.personajes) ? c.personajes.filter((x) => UUID.test(String(x))) : null, p_permiso: c.permiso === true,
+  });
+  if (error) throw new ErrorAdmin("bd", error.message, 400);
+  return { ...(data ?? {}), ok: true };
 }
 
 Deno.serve(async (req) => {
@@ -319,6 +330,7 @@ Deno.serve(async (req) => {
       case "se_personaje": return json(await sePersonaje(c));
       case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": case "se_deshacer_foto": case "se_wiki": return json(await seGestion(c));
       case "se_solicitud": return json(await seSolicitud(c));
+      case "se_permiso_quitar": return json(await sePermisoQuitar(c));
       case "whatsapp": return json(await whatsapp(c));
       default: return json({ ok: false, codigo: "parametros", error: "Acción desconocida" }, 400);
     }

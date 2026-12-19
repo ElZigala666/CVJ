@@ -290,6 +290,7 @@ body.seleccionando #barra { visibility: visible; }
   box-shadow: 0 18px 50px rgba(0, 0, 0, .18);
 }
 .sel-boton { padding: 8px 4px; }
+.se-varios-barra { bottom: 16px; }
 .sel-boton:hover:not(:disabled) { background: var(--superficie); }
 
 /* Perfil personalizable: la cabecera y la vitrina van en la columna de datos */

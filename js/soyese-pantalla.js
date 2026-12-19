@@ -27,7 +27,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
   const [sub, id, abrirAl] = params;
   let porAbrir = sub === 'grupo' ? abrirAl ?? null : null; // /grupo/{id}/{personaje}: abre su hoja al llegar
   const ambito = sub === 'grupo' ? se.ambitoDe(id) : portal;
-  const s = { texto: '', error: null, pidiendo: false, ocupado: false };
+  const s = { texto: '', error: null, pidiendo: false, ocupado: false, varios: null }; // varios: Set de los elegidos (pedir varios a la vez)
   let vivo = true;
   let marcador = null; // pacto de una saga que aún no he jugado o visto
 
@@ -129,10 +129,27 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     const cogidos = q ? ver.filter((p) => se.dePersonaje(p.id).length) : [];
     const vacia = s.error ? `${esc(s.error)} <button type="button" class="enlace-discreto" data-se-otra>Reintentar</button>`
       : s.pidiendo ? 'Buscando los personajes…' : q && fuera?.cargando() ? '' : q ? (fuera ? (fuera.hay() ? 'Aún no está en la lista, pero lo he encontrado:' : 'Nadie con ese nombre en la lista.') : 'Nadie con ese nombre.') : 'No se han encontrado personajes.';
-    const libre = (p) => `
+    // Ser más de uno: se eligen varios y van en una sola solicitud (o sin ella, con permiso).
+    const solo = se.sinPedir(yo.id, id);
+    const puedoVarios = !!se.mia(yo.id, id) && (!se.aptosDe(id) || se.aptosDe(id).has(yo.id)) && lista.some((p) => !se.dePersonaje(p.id).length && !se.pedido(yo.id, p.id));
+    if (s.varios) {
+      if (!puedoVarios) s.varios = null;
+      else for (const x of [...s.varios]) if (se.dePersonaje(x).length || se.pedido(yo.id, x)) s.varios.delete(x);
+    }
+    const n = s.varios?.size ?? 0;
+    const elegible = (p) => {
+      const ya = se.pedido(yo.id, p.id);
+      const si = s.varios.has(p.id);
+      return `
+      <div class="se-libre${si ? ' elegido' : ''}" data-k="p-${esc(p.id)}">
+        <button type="button" data-se-elige="${esc(p.id)}" aria-pressed="${si}" aria-label="${esc(p.nombre)}"${ya ? ' disabled' : ''}>${se.foto(p, 113, 'alta')}<strong>${esc(p.nombre)}</strong>${p.actor ? `<small>${esc(p.actor)}</small>` : ''}</button>
+        <button type="button" class="se-boton${si ? ' acento' : ''}" data-se-elige="${esc(p.id)}" aria-pressed="${si}"${ya ? ' disabled' : ''}>${ya ? 'Pedido' : si ? 'Elegido' : 'Elegir'}</button>
+      </div>`;
+    };
+    const libre = (p) => s.varios ? elegible(p) : `
       <div class="se-libre" data-k="p-${esc(p.id)}">
         <button type="button" data-se-personaje="${esc(p.id)}" aria-label="${esc(p.nombre)}">${se.foto(p, 113, 'alta')}<strong>${esc(p.nombre)}</strong>${p.actor ? `<small>${esc(p.actor)}</small>` : ''}</button>
-        <button type="button" class="se-boton" data-se-personaje="${esc(p.id)}">Pedir</button>
+        <button type="button" class="se-boton" data-se-personaje="${esc(p.id)}">${se.pedido(yo.id, p.id) ? 'Pedido' : 'Pedir'}</button>
       </div>`;
     return `
       <header class="se-hero">
@@ -148,12 +165,18 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
       ${disputas.length ? `<section class="se-seccion" data-k="disputas">${titulo('En disputa')}${disputas.map((x) => se.htmlDisputa(x, { compacta: false })).join('')}</section>` : ''}
       <section class="se-seccion" data-k="libres">
         ${titulo('Sin asignar')}
+        ${puedoVarios && !s.varios ? `<button type="button" class="boton-secundario neutro boton-pequeno se-varios" data-se-varios>${solo ? 'Elegir varios' : 'Pedir varios a la vez'}</button>` : ''}
         ${lista.length > 8 || fuera ? `<input type="search" class="psn-input se-buscar" data-se-texto placeholder="${fuera ? 'Buscar en la saga y en las wikis' : 'Buscar personaje'}" autocomplete="off" value="${esc(s.texto)}">` : ''}
         ${cogidos.length ? `<div class="se-rejilla">${cogidos.map(carta).join('')}</div>` : ''}
         ${libres.length ? `<div class="se-libres">${libres.map(libre).join('')}</div>` : vacia && !cogidos.length ? `<p class="se-nota">${lista.length && !q ? 'Todos tienen dueño.' : vacia}</p>` : ''}
         ${q && fuera ? fuera.html() : ''}
-        ${s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}
-      </section>`;
+        ${s.varios ? `
+          <div class="se-varios-barra">
+            <p>${n ? `${n} ${n === 1 ? 'elegido' : 'elegidos'}` : 'Toca los que quieras ser'}<small>${solo ? 'Serán tuyos al momento' : 'Va en una sola solicitud al admin'}</small></p>
+            <div class="fila-botones"><button type="button" class="boton-secundario neutro boton-pequeno" data-se-varios-no>Cancelar</button><button type="button" class="boton-principal boton-pequeno" data-se-varios-si${!n || s.ocupado ? ' disabled' : ''}>${solo ? 'Ser también' : 'Pedir'}${n ? ` (${n})` : ''}</button></div>
+          </div>` : s.pidiendo && !lista.length || !se.grupo(id) ? '' : ed.botonFalta(id)}
+      </section>
+      ${ed.soyAdmin() && se.permisos(id).length ? `<section class="se-seccion" data-k="permisos">${titulo('Permisos abiertos')}${ed.htmlPermisos(id)}</section>` : ''}`;
   }
 
   function filaPropuesta(p) {
@@ -258,6 +281,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     const pedido = se.pedido(yo.id, p.id);
     const puedo = !se.aptosDe(id) || se.aptosDe(id).has(yo.id);
     const otros = as.filter((a) => a.usuario_id !== yo.id).map((a) => datos.usuario(a.usuario_id)?.nombre);
+    const solo = se.sinPedir(yo.id, id);
     const lleno = !se.cabeOtro(yo.id, id, m ? 'otro' : 'cambiar'); // sin plataforma: como mucho 3
     abrirHoja({
       titulo: p.nombre,
@@ -266,13 +290,13 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
       previa: se.foto(p, 56),
       html: `
         <div class="rec-hoja">
-          ${otros.length ? `<p class="ajustes-nota">${soy ? 'Lo disputas con' : otros.length > 1 ? 'Lo quieren' : 'Lo tiene'} ${esc(otros.join(' y '))}.${soy ? '' : ' Si lo quieres, quedará en disputa hasta que uno renuncie o elija otro.'}</p>` : ''}
-          ${!soy && m ? `<p class="ajustes-nota">${pedido ? 'Has pedido ser también este: lo decide el admin.' : `Ya eres ${esc(misP.map((a) => a.personaje.nombre).join(' y '))}. Ser otro más lo tiene que aprobar el admin.`}</p>` : ''}
+          ${otros.length ? `<p class="ajustes-nota">${soy ? 'Lo disputas con' : otros.length > 1 ? 'Lo quieren' : 'Lo tiene'} ${esc(otros.join(' y '))}.${soy ? '' : misP.length > 1 ? '' : ' Si lo quieres, quedará en disputa hasta que uno renuncie o elija otro.'}</p>` : ''}
+          ${!soy && m ? `<p class="ajustes-nota">${pedido ? 'Has pedido ser también este: lo decide el admin.' : `Ya eres ${esc(misP.map((a) => a.personaje.nombre).join(' y '))}. ${otros.length ? 'Para ser otro más, tiene que estar libre.' : solo ? 'Puedes ser también este sin pedir permiso.' : 'Ser otro más lo tiene que aprobar el admin.'}`}</p>` : ''}
           ${!soy && lleno ? sinc.htmlLinea(sinc.POR.soyese) : ''}
           ${!soy && !puedo ? `<p class="ajustes-nota">Aún no has ${se.verbo(id)} esta saga: hasta entonces no puedes ser nadie aquí.</p>` : ''}
           ${soy ? '<button type="button" class="boton-secundario peligro" data-r="renunciar">Renunciar</button>' : !puedo ? '<button type="button" class="boton-principal" disabled>Soy yo</button>' : !m ? `<button type="button" class="boton-principal" data-r="soy"${lleno ? ' disabled' : ''}>${otros.length ? 'Lo quiero yo' : 'Soy yo'}</button>` : `
             ${misP.length === 1 ? `<button type="button" class="boton-principal" data-r="soy">Cambiar (dejo de ser ${esc(m.personaje.nombre)})</button>` : ''}
-            ${pedido ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro"${lleno ? ' disabled' : ''}>${ed.soyAdmin() ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
+            ${pedido || otros.length ? '' : `<button type="button" class="boton-secundario neutro" data-r="otro"${lleno ? ' disabled' : ''}>${solo ? 'Ser también este' : 'Pedir ser también este'}</button>`}`}
           ${soy ? '' : '<button type="button" class="boton-secundario neutro" data-r="proponer">Proponérselo a otro…</button>'}
           <button type="button" class="enlace-discreto" data-r="foto">${ed.soyAdmin() ? 'Cambiar foto o nombre' : 'Cambiar la foto'}</button>
           ${se.hayFoto(p) ? '<button type="button" class="enlace-discreto" data-r="reencuadrar">Reencuadrar la foto</button>' : ''}
@@ -351,6 +375,24 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     if (t.closest('[data-se-reimportar]')) { ed.reimportar(id); return; }
     if (t.closest('[data-se-completar]')) { ed.completarFotos(id); return; }
     if (t.closest('[data-se-poner]')) { const x = se.propuesta(id)?.personaje; if (x) ed.cambiarFoto(x); return; }
+    if (t.closest('[data-se-varios]')) { s.varios = new Set(); pintar(); return; }
+    if (t.closest('[data-se-varios-no]')) { s.varios = null; pintar(); return; }
+    const el1 = t.closest('[data-se-elige]');
+    if (el1 && s.varios) {
+      const x = el1.dataset.seElige;
+      if (s.varios.has(x)) s.varios.delete(x);
+      else if (s.varios.size >= se.huecos(yo.id)) { sinc.pedirConectar(sinc.POR.soyese); return; }
+      else if (s.varios.size >= 30) { aviso('Como mucho, 30 a la vez'); return; }
+      else s.varios.add(x);
+      pintar();
+      return;
+    }
+    if (t.closest('[data-se-varios-si]')) {
+      const ids = [...(s.varios ?? [])];
+      if (!ids.length) return;
+      hacer(() => se.pedirVarios(yo.id, id, ids), (r) => (r === 'pedido' ? 'Pedido al admin' : ids.length === 1 ? 'Ya es tuyo' : `Ya son tuyos los ${ids.length}`)).then((ok) => { if (ok) { s.varios = null; pintar(); } });
+      return;
+    }
     const p = t.closest('[data-se-personaje]');
     if (p) { const x = se.personaje(p.dataset.sePersonaje); if (x) hojaPersonaje(x); return; }
     const ren = t.closest('[data-se-renunciar]');

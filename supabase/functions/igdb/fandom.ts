@@ -185,7 +185,7 @@ export function variantes(nombre: string, akas: string[] = []): string[] {
 }
 
 export type Pagina = { host: string; titulo: string; url: string | null; w: number; h: number };
-const mala = (n: string, w: number, h: number) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question|sin[ _-]?(imagen|foto)|image[ _-]?(not|needed)|no[ _-]?disponible|^(default|infobox)\b|default[ _-]?(image|avatar|photo|pic)|imagen?[ _-]?vac/i.test(n) || Math.min(w, h) < 120;
+const mala = (n: string, w: number, h: number, min = 120) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question|sin[ _-]?(imagen|foto)|image[ _-]?(not|needed)|no[ _-]?disponible|^(default|infobox)\b|default[ _-]?(image|avatar|photo|pic)|imagen?[ _-]?vac/i.test(n) || Math.min(w, h) < min;
 /** https://static.wikia.nocookie.net/…/revision/latest (sin parámetros; a eso se le pide el tamaño). */
 export const limpiarUrl = (u: string) => u.replace(/\/revision\/latest.*$/, "/revision/latest").replace(/\?.*$/, "");
 
@@ -289,7 +289,7 @@ const INFOBOX = /(infobox.*(character|individual|npc)|(character|individual|npc)
 const CAT_SI = /(^|\b)(characters?|individuals|protagonists?|antagonists?|villains|personajes?|protagonistas|antagonistas|individuos|playable characters)(\b|$)/i;
 const REAL = /( staff$| voice actors?$|^voice act(ors?|resses)$|^motion capture actors$|^(actors|actresses|cast members|developers|producers)$|^living people$|^real[ -](life )?people$|^disambiguations?$|^disambiguation pages$)/i;
 const PROTA = /^(protagonists?|(playable|main|player) characters?|love interests?|protagonistas|personajes jugables)(\s*\((?!dlc\)).+\)|\s+(in|from|of)\s.+)?$/i;
-const GENERICO = /^(list of|lista de)|^((cut|minor|other|main|side|supporting) )?(npcs?|monsters|humans|shades|characters|bosses|enemies|heroes|villains|civilians|personajes)$/i;
+const GENERICO = /^(list of|lista de)|\bcharacter voices$|^((cut|minor|other|main|side|supporting) )?(npcs?|monsters|humans|shades|characters|bosses|enemies|heroes|villains|civilians|personajes)$/i;
 const DE_GRUPO = /^(group characters|groups|families|factions|organi[sz]ations)$/i;
 
 /** "Monster Prom 2: Monster Camp" → "monster camp": así lo nombran muchas categorías. */
@@ -495,6 +495,16 @@ export function esSuFoto(archivo: string, nombres: string[], otros: string[], ju
 
 const CAMPO_FOTO = /^(image|img|photo|portrait|picture|render|imagen|foto|art)/i;
 const CAMPO_NOMBRE = /^(title1?|name|(full|real|birth|japanese|english)[ _]?name|alias(es)?|nick ?names?|a\.?k\.?a\.?|also[ _]?known[ _]?as|other[ _]?names?|code ?names?|nombre|apodos?)$/i;
+/** Solo la ficha: la primera plantilla de personaje (o la primera con imagen). Otras de la cabecera no son suyas. */
+function soloFicha(texto: string): string {
+  const l: string[] = [];
+  let hondo = 0, desde = 0;
+  for (const m of texto.matchAll(/\{\{|\}\}/g)) {
+    if (m[0] === "{{") { if (!hondo++) desde = m.index!; } else if (hondo && !--hondo) l.push(texto.slice(desde, m.index! + 2));
+  }
+  const nombre = (t: string) => `Template:${/^\{\{\s*([^|}\n]+)/.exec(t)?.[1].trim() ?? ""}`;
+  return l.find((t) => INFOBOX.test(nombre(t))) ?? l.find((t) => /\|\s*(image|imagen|photo|portrait)\w*\s*=/i.test(t)) ?? "";
+}
 /** De la ficha (infobox) de una página: sus imágenes y los otros nombres del personaje. */
 function deFicha(wikitexto: string): { fotos: string[]; nombres: string[] } {
   const fotos: string[] = [];
@@ -536,13 +546,13 @@ export async function conSuFoto<T extends Pagina>(lista: { p: T; nombres: string
         const d = await api(host, { action: "query", titles: t.map((f) => `File:${f}`).join("|"), prop: "imageinfo", iiprop: "url|size|mime" });
         for (const x of d?.query?.pages ?? []) {
           const i = x.imageinfo?.[0];
-          if (i?.url && /^image\/(png|jpe?g|webp)$/.test(i.mime ?? "") && !mala(x.title.replace(/^[^:]+:/, ""), i.width, i.height)) r.set(deArchivo(x.title), { url: limpiarUrl(i.url), w: i.width, h: i.height });
+          if (i?.url && /^image\/(png|jpe?g|webp)$/.test(i.mime ?? "") && !mala(x.title.replace(/^[^:]+:/, ""), i.width, i.height, 80)) r.set(deArchivo(x.title), { url: limpiarUrl(i.url), w: i.width, h: i.height });
         }
       });
       return r;
     };
     const casos = l.map((x) => {
-      const ficha = deFicha(textos.get(x.p.titulo) ?? "");
+      const ficha = deFicha(soloFicha(textos.get(x.p.titulo) ?? ""));
       const nombres = [x.p.titulo, ...x.nombres, ...ficha.nombres];
       const vale = (f: string) => esSuFoto(f, nombres, otros, juegos);
       const principal = x.p.url ? nombreArchivo(x.p.url) : "";

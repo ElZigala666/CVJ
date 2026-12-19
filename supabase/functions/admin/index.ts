@@ -32,13 +32,14 @@
 //   { "accion": "se_solicitud", "admin_id", "solicitud_id", "aprobar": true|false, "nombre"?, "foto"? }
 //   { "accion": "se_eliminar", "personaje_id" } · { "se_fusionar", "queda", "sobra", "foto_de" } ·
 //   { "se_recuperar", "grupo" } (los ocultos) · { "se_distintos", "grupo", "pareja": "id|id" } ·
-//   { "se_deshacer_foto", "cambio_id" }
+//   { "se_deshacer_foto", "cambio_id" } · { "se_wiki", "grupo", "direccion" } (vacía = que se busque sola)
 // El WhatsApp del Dictador (migración 043, privado: solo sale en las páginas de enlace):
 //   { "accion": "whatsapp", "admin_id" }                → { numero }
 //   { "accion": "whatsapp", "admin_id", "numero": "" }  guardar (vacío = quitarlo)
 // =============================================================================
 
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { wikiDeDireccion } from "../igdb/fandom.ts";
 
 const CORS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -262,6 +263,16 @@ async function seGestion(c: Record<string, unknown>) {
     await llamar("se_deshacer_foto", { p_cambio: c.cambio_id });
   } else if (c.accion === "se_recuperar") {
     return { ok: true, n: await llamar("se_recuperar_ocultos", { p_grupo: String(c.grupo ?? "") }) };
+  } else if (c.accion === "se_wiki") {
+    const grupo = String(c.grupo ?? "");
+    if (!/^[gj]/.test(grupo)) throw new ErrorAdmin("parametros", "Solo en sagas de juegos.");
+    const texto = String(c.direccion ?? "").trim().slice(0, 300);
+    const host = texto ? await wikiDeDireccion(texto) : null;
+    if (texto && !host) throw new ErrorAdmin("wiki", "No encuentro esa wiki. Pega su dirección, como monster-prom.fandom.com.");
+    const { data, error } = await sb.from("se_grupos").update({ wikis: host ? [host] : null, wikis_en: host ? new Date().toISOString() : null, wiki_manual: !!host }).eq("id", grupo).select("id");
+    if (error) throw new ErrorAdmin("bd", error.message, 500);
+    if (!data?.length) throw new ErrorAdmin("parametros", "Esa saga no existe.", 404);
+    return { ok: true, wiki: host };
   } else {
     // "No son el mismo": no se vuelve a sugerir.
     const pareja = String(c.pareja ?? "");
@@ -306,7 +317,7 @@ Deno.serve(async (req) => {
       case "apelacion_aceptar": return json(await apelacion("aceptar", c));
       case "apelacion_rechazar": return json(await apelacion("rechazar", c));
       case "se_personaje": return json(await sePersonaje(c));
-      case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": case "se_deshacer_foto": return json(await seGestion(c));
+      case "se_eliminar": case "se_fusionar": case "se_recuperar": case "se_distintos": case "se_deshacer_foto": case "se_wiki": return json(await seGestion(c));
       case "se_solicitud": return json(await seSolicitud(c));
       case "whatsapp": return json(await whatsapp(c));
       default: return json({ ok: false, codigo: "parametros", error: "Acción desconocida" }, 400);

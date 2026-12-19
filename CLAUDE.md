@@ -605,6 +605,12 @@ portal voluntario y aparte para películas y series (ver "CP" abajo); nada de CP
   nombre), foto automática fiable (`foto_auto` 'fandom:URL') para todo personaje de juego sin foto, cron
   `cvj-fotos` cada hora (`se_fotos`), `candidatas_fotos` (Completar
   fotos) y `se_ficha` (descripción). Las fotos de Fandom solo se ven con referer (403 sin él).
+- Wiki de una saga de juegos (migración 082): `se_grupos.wikis[0]` manda; el admin la ve y la cambia al pie de la saga
+  ("Wiki: … · Cambiar", acción `se_wiki` de admin → `wiki_manual`: ya no se busca sola). Los personajes: los que nombra la página
+  de cada juego y, si son pocos, el resto de la wiki (`restoDeWiki`, con subcategorías: `subcategorias`). La foto, solo la de
+  SU ficha (`conSuFoto` / `esSuFoto` de `fandom.ts`: el archivo lleva su nombre y el de nadie más). Reimportar revisa las
+  fotos automáticas, nunca `foto` ni un encuadre a mano; si Fandom falla a medias (`fallos()`), no se quita nada. Con
+  demasiadas peticiones Fandom corta (429): 5 a la vez y un minuto de descanso; no lanzar pruebas en paralelo.
 - Fotos de los personajes de CP (migración 081, `supabase/functions/tmdb/fotos.ts`, reutiliza `igdb/fandom.ts`): la del
   PERSONAJE, no la del actor. Anime (animación en japonés): AniList, por nombre o actor de voz; lo demás (y lo que falte):
   su wiki de Fandom (la de la obra, su edición en español y las de los estudios: `DE_ESTUDIO`; mejor la página que nombra

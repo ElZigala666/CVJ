@@ -354,13 +354,16 @@ export function clicSolicitudes(e) {
 }
 
 /** En la pantalla de un grupo: crear (admin) o pedir un personaje que falta y, en juegos, las fotos. */
+/** La wiki de Fandom de la que salen los personajes y las fotos de una saga de juegos. */
+const wikiDe = (grupo) => se.grupo(grupo)?.wikis?.[0] ?? '';
 export const botonFalta = (grupo) => `
   <div class="se-extra">
     <button type="button" class="enlace-discreto se-falta" data-se-falta>${icono('mas', { tam: 16, color: 'currentColor' })}${se.ambitoDe(grupo) === 'cvj' || soyAdmin() ? 'Añadir un personaje' : '¿Falta alguien? Pídelo'}</button>
     ${soyAdmin() && se.ambitoDe(grupo) === 'cvj' ? `<button type="button" class="enlace-discreto se-falta" data-se-completar>${icono('imagen', { tam: 16, color: 'currentColor' })}Completar fotos de la saga</button>` : ''}
     ${soyAdmin() ? `
       ${parecidos(grupo).length ? `<button type="button" class="enlace-discreto se-falta" data-se-duplicados>${icono('fusionar', { tam: 16, color: 'currentColor' })}Posibles duplicados (${parecidos(grupo).length})</button>` : ''}
-      <button type="button" class="enlace-discreto se-falta" data-se-reimportar>${icono('recargar', { tam: 16, color: 'currentColor' })}Reimportar personajes</button>` : ''}
+      <button type="button" class="enlace-discreto se-falta" data-se-reimportar>${icono('recargar', { tam: 16, color: 'currentColor' })}Reimportar personajes</button>
+      ${se.ambitoDe(grupo) === 'cvj' ? `<p class="se-wiki-linea">Wiki: ${wikiDe(grupo) ? `<a href="https://${esc(wikiDe(grupo))}" target="_blank" rel="noopener">${esc(wikiDe(grupo))}</a>` : 'ninguna'} · <button type="button" class="enlace-discreto" data-se-wiki>Cambiar</button></p>` : ''}` : ''}
   </div>`;
 
 // ---------------------------------------------------------------------------
@@ -697,6 +700,44 @@ export function duplicados(grupo) {
         if (bt.dataset.a === 'si') { cerrar(true); setTimeout(() => fusionar(x.a, x.b, () => { if (parecidos(grupo).length) setTimeout(() => duplicados(grupo), 250); }), 220); return; }
         bt.disabled = true;
         if (await porAdmin('se_distintos', { grupo, pareja: par }, 'Anotado', grupo)) pintar(); else bt.disabled = false;
+      });
+    },
+  });
+}
+
+/** Admin: de qué wiki salen. Al cambiarla, se reimporta. */
+export function cambiarWiki(grupo) {
+  const g = se.grupo(grupo);
+  abrirHoja({
+    titulo: 'Wiki de la saga',
+    antetitulo: se.nombreGrupo(grupo),
+    html: `
+      <div class="rec-hoja">
+        <input type="url" class="psn-input" data-dir placeholder="monster-prom.fandom.com" aria-label="Dirección de la wiki" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(wikiDe(grupo))}">
+        <p class="ajustes-nota">Pega la dirección de su wiki en Fandom (en inglés); vale la de cualquier página. Se vuelven a traer los personajes y las fotos, sin tocar lo que hayas cambiado tú.</p>
+        <button type="button" class="boton-principal" data-a="si">Guardar y reimportar</button>
+        ${g?.wiki_manual ? '<button type="button" class="enlace-discreto" data-a="auto">Que se elija sola</button>' : ''}
+      </div>`,
+    alMontar(cuerpo, cerrar) {
+      cuerpo.addEventListener('click', async (e) => {
+        const b = e.target.closest('[data-a]');
+        if (!b) return;
+        const direccion = b.dataset.a === 'auto' ? '' : cuerpo.querySelector('[data-dir]').value.trim();
+        if (b.dataset.a === 'si' && !direccion) { aviso('Pega la dirección de la wiki'); return; }
+        const texto = b.textContent;
+        cuerpo.querySelectorAll('[data-a]').forEach((x) => { x.disabled = true; });
+        b.textContent = 'Trayéndolos…';
+        try {
+          const r = await llamarAdmin('se_wiki', { grupo, direccion });
+          if (!r.ok) throw new Error(r.error);
+          try { await se.reimportar(grupo); } finally { await trasCambiar(grupo); }
+          aviso('Wiki cambiada y personajes al día');
+          cerrar();
+        } catch (err) {
+          aviso(err.message || 'No se ha podido. Prueba otra vez.');
+          cuerpo.querySelectorAll('[data-a]').forEach((x) => { x.disabled = false; });
+          b.textContent = texto;
+        }
       });
     },
   });

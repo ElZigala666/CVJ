@@ -347,6 +347,7 @@ export function montar(el, { ambito: portal, params = [], nav = '' }) {
     if (ed.clicSolicitudes(e) || fuera?.clic(e)) return;
     if (t.closest('[data-se-falta]')) { ed.faltaPersonaje(id, s.texto.trim()); return; }
     if (t.closest('[data-se-duplicados]')) { ed.duplicados(id); return; }
+    if (t.closest('[data-se-wiki]')) { ed.cambiarWiki(id); return; }
     if (t.closest('[data-se-reimportar]')) { ed.reimportar(id); return; }
     if (t.closest('[data-se-completar]')) { ed.completarFotos(id); return; }
     if (t.closest('[data-se-poner]')) { const x = se.propuesta(id)?.personaje; if (x) ed.cambiarFoto(x); return; }

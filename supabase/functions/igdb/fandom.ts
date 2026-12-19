@@ -6,14 +6,36 @@ type Obj = Record<string, any>;
 export const norm = (t: string) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").trim();
 const palabras = (t: string) => norm(t).split(" ").filter((x) => x && !["the", "of", "and", "a", "wiki", "el", "la", "los", "de"].includes(x));
 
+/** Cuántas peticiones se han quedado sin respuesta: si sube durante una importación, está a medias y no se borra nada. */
+let sinRespuesta = 0;
+export const fallos = () => sinRespuesta;
+// Con calma: como mucho 5 a la vez y, si Fandom dice que son demasiadas (429), un minuto sin pedirle nada.
+let libres = 5;
+let descanso = 0;
+const cola: (() => void)[] = [];
 async function pedir(url: string): Promise<Obj | null> {
-  try {
+  if (libres > 0) libres--; else await new Promise<void>((ok) => cola.push(ok));
+  try { return await pedirYa(url); } finally { const x = cola.shift(); if (x) x(); else libres++; }
+}
+async function pedirYa(url: string): Promise<Obj | null> {
+  for (let intento = 0; intento < 3 && Date.now() > descanso; intento++) try { // un fallo suelto no puede dejar a nadie sin foto
     const r = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (compatible; wiki-image-lookup/1.0)", Accept: "application/json" }, signal: AbortSignal.timeout(12000) });
+    if (r.status === 403 || r.status === 429) { descanso = Date.now() + 60000; break; }
+    if (r.status >= 500) throw new Error(String(r.status));
     if (!r.ok || !(r.headers.get("content-type") ?? "").includes("json")) return null;
     return await r.json();
   } catch {
-    return null;
+    if (intento < 2) await new Promise((ok) => setTimeout(ok, 800 + intento * 1700));
   }
+  sinRespuesta++;
+  return null;
+}
+/** De n en n a la vez. */
+async function porTandas<T, R>(l: T[], n: number, f: (x: T) => Promise<R>): Promise<R[]> {
+  const salida: R[] = [];
+  let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, l.length) }, async () => { while (i < l.length) { const k = i++; salida[k] = await f(l[k]); } }));
+  return salida;
 }
 export function api(host: string, p: Record<string, string>) {
   const u = new URL(`https://${host}/api.php`);
@@ -26,6 +48,9 @@ export function api(host: string, p: Record<string, string>) {
 // -----------------------------------------------------------------------------
 /** Si existe, su dominio definitivo; con nombres, solo si el de la wiki encaja con alguno. */
 async function comprobar(host: string, nombres: string[] | null): Promise<string | null> {
+  return (await mirar(host, nombres))?.host ?? null;
+}
+async function mirar(host: string, nombres: string[] | null): Promise<{ host: string; nombre: string; articulos: number } | null> {
   const d = await api(host, { action: "query", meta: "siteinfo", siprop: "general|statistics" });
   const g = d?.query?.general;
   // Su dirección es el título entero ("fullmetaljacket"): es la suya aunque sea pequeña o se llame con una errata.
@@ -39,8 +64,19 @@ async function comprobar(host: string, nombres: string[] | null): Promise<string
     const bien = s.length && nombres.some((n) => { const p = palabras(n); return s.every((x) => p.includes(x)) || (p.length && p.every((x) => s.includes(x))); });
     if (!bien) return null;
   }
-  return final;
+  return { host: final, nombre: String(g.sitename ?? ""), articulos: d?.query?.statistics?.articles ?? 0 };
 }
+/** La dirección que pega el admin (con o sin https, de cualquier página) → su dominio, si la wiki existe. */
+export async function wikiDeDireccion(texto: string): Promise<string | null> {
+  const m = /^(?:https?:\/\/)?([a-z0-9-]+)\.(?:fandom|wikia)\.com(?:[/?#]|$)/i.exec(texto.trim());
+  if (!m || ["www", "community", "services"].includes(m[1].toLowerCase())) return null;
+  const d = await api(`${m[1].toLowerCase()}.fandom.com`, { action: "query", meta: "siteinfo", siprop: "general" });
+  const base = d?.query?.general?.base;
+  const host = base ? new URL(base).hostname : "";
+  return host.endsWith(".fandom.com") ? host : null;
+}
+/** Wikis de inventos de los fans, no del juego. */
+const DE_FANS = /(^|[-.])(fanon|fan|fans|fanfic|ideas|conspiracies|new-strangereal)([-.]|$)/i;
 
 /** webs: las que IGDB tiene de sus juegos. nombres: el de la saga y los de sus juegos. hubs: [] = cualquiera (CP). */
 export async function buscarWikis(webs: string[], nombres: string[], hubs = ["games", "gaming"]): Promise<string[]> {
@@ -50,13 +86,18 @@ export async function buscarWikis(webs: string[], nombres: string[], hubs = ["ga
     if (m && !["www", "community", "nintendo", "playstation", "xbox"].includes(m[1].toLowerCase())) veces.set(`${m[1].toLowerCase()}.fandom.com`, (veces.get(`${m[1].toLowerCase()}.fandom.com`) ?? 0) + 1);
   }
   const salida: string[] = [];
-  const sumar = (h: string | null) => { if (h && !salida.includes(h)) salida.push(h); };
-  for (const [h] of [...veces.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4)) sumar(await comprobar(h, null));
+  const sumar = (h: string | null) => { if (h && !salida.includes(h) && !DE_FANS.test(h)) salida.push(h); };
+  // Antes la que se llama como la saga, la que más juegos enlazan y la más completa.
+  const vistas = await Promise.all([...veces.entries()].filter(([h]) => !DE_FANS.test(h)).sort((a, b) => b[1] - a[1]).slice(0, 6).map(async ([h, n]) => ({ n, w: await mirar(h, null) })));
+  const suya = (t: string) => { const s = palabras(t), p = palabras(nombres[0] ?? ""); return s.length > 0 && s.every((x) => p.includes(x)); };
+  const peso = (x: { n: number; w: Obj | null }) => x.n + (suya(x.w!.nombre) ? 3 : 0) + Math.log10(1 + x.w!.articulos) * 2;
+  for (const x of vistas.filter((x) => x.w).sort((a, b) => peso(b) - peso(a))) sumar(x.w!.host);
   if (!salida.length) {
     // Por el nombre: el de la saga y los de sus juegos sin subtítulo.
     const base = [...new Set(nombres.flatMap((n) => [n, n.split(/[:\-–]/)[0]]).map((n) => norm(n)).filter(Boolean))].slice(0, 6);
     const slugs = [...new Set(base.flatMap((n) => [n.replace(/ /g, ""), n.replace(/^the /, "").replace(/ /g, ""), n.replace(/ /g, "-")]))].filter((x) => x.length >= 3).slice(0, 10);
     for (const s of slugs) {
+      if (DE_FANS.test(`${s}.fandom.com`)) continue;
       sumar(await comprobar(`${s}.fandom.com`, nombres));
       if (salida.length) break;
     }
@@ -84,20 +125,36 @@ async function miembros(host: string, categoria: string, max = 1000): Promise<st
   } while (mas && salida.length < max);
   return salida;
 }
+const CAT_NO = /(character (classes|creation|skins|outfits|themes|lists?|navbox)|lists of characters|real people|real-life|actors|cast|voice|crew|developers|memories|missions|quests|files?|notes|database|galler|templates|weapons|items|locations)/i;
+const SUB_SI = /\b(characters?|individuals|people|love interests?|protagonists?|antagonists?|villains?|heroes|npcs?|males?|females?|companions?|bosses)\b/i;
+const SUB_NO = /(images?|screenshots|stubs?|concept|artwork|candidates|fan[ -]?made|fanon)/i;
+/** Las subcategorías de personajes ("Love Interest (Juego)", "Side Characters"…), hasta dos niveles. */
+async function subcategorias(host: string, raices: string[]): Promise<string[]> {
+  const vistas = new Set(raices);
+  let nivel = raices;
+  for (let k = 0; k < 3 && nivel.length && vistas.size < 60; k++) {
+    const l = (await porTandas(nivel, 8, async (c) => ((await api(host, { action: "query", list: "categorymembers", cmtitle: `Category:${c}`, cmtype: "subcat", cmlimit: "100" }))?.query?.categorymembers ?? []).map((x: Obj) => String(x.title).replace(/^[^:]+:/, "")) as string[])).flat();
+    nivel = [...new Set(l)].filter((c) => !vistas.has(c) && SUB_SI.test(c) && !CAT_NO.test(c) && !SUB_NO.test(c)).slice(0, 60 - vistas.size);
+    for (const c of nivel) vistas.add(c);
+  }
+  return [...vistas].slice(raices.length);
+}
 /**
  * { todos, protagonistas }: títulos de página. Cada wiki llama a su manera a los personajes: "Characters in X",
  * "X characters", "Individuals"... juegos[0] = la saga.
  */
 export async function personajesDeWiki(host: string, juegos: string[]) {
   const cats = new Map<string, number>();
-  await Promise.all([...new Set(["Characters", "Individuals", "People", "Males", "Females", juegos[0]?.slice(0, 40)])].filter(Boolean).map(async (pre) => {
+  await Promise.all([...new Set(["Characters", "Individuals", "People", "Males", "Females", "NPCs", "Heroes", juegos[0]?.slice(0, 40)])].filter(Boolean).map(async (pre) => {
     const d = await api(host, { action: "query", list: "allcategories", acprefix: pre, aclimit: "500", acprop: "size" });
     for (const x of d?.query?.allcategories ?? []) if ((x.pages ?? 0) > 0) cats.set(x.category, x.pages);
   }));
   const nj = juegos.map(norm);
   const elegidas = [...cats.keys()].filter((c) => {
     const n = norm(c);
-    if (["characters", "individuals"].includes(n)) return true;
+    if (["characters", "individuals", "npcs", "heroes"].includes(n)) return true;
+    const npc = /^(?:npcs|heroes) (?:(?:in|from|of) )?(.+)$/.exec(n)?.[1]; // "NPCs (Silksong)"
+    if (npc) return nj.some((j) => j === npc || j.endsWith(` ${npc}`));
     const x = /^(?:characters|individuals|people) (?:in|from|of) (.+)$/.exec(n)?.[1] ?? /^(.+) (?:characters|individuals)$/.exec(n)?.[1];
     return !!x && nj.some((j) => j === x || j.endsWith(` ${x}`) || x.endsWith(` ${j}`));
   }).slice(0, 24);
@@ -105,10 +162,16 @@ export async function personajesDeWiki(host: string, juegos: string[]) {
     Promise.all(["Protagonists", "Playable characters", "Playable Characters", "Main characters", "Main Characters", "Player characters", "Player Characters"].map((c) => miembros(host, c, 200))),
     ...elegidas.map((c) => miembros(host, c, 3000)),
   ]);
-  const limpio = (t: string) => !/^(list of|characters|category|protagonist|unnamed|template)|\/|\b(characters|gallery|quotes)$/i.test(t);
+  const limpio = (t: string) => !/^(list of|characters|category|protagonist|unnamed|template)|\/|\b(characters|gallery|quotes|monsters list)$/i.test(t);
   // Una categoría de "protagonistas" enorme no distingue a nadie.
   const protagonistas = new Set(prot.filter((l) => l.length <= 80).flat().filter(limpio));
   const todos = new Set([...resto.flat(), ...protagonistas].filter(limpio));
+  // Muchas wikis los reparten en subcategorías y en la principal no hay casi nadie.
+  if (todos.size < 150) {
+    const raices = [...new Set(["Characters", ...elegidas])].filter((c) => cats.has(c) || c === "Characters");
+    const subs = await subcategorias(host, raices);
+    for (const l of await porTandas(subs, 8, (c) => miembros(host, c, 500))) for (const t of l) if (limpio(t)) todos.add(t);
+  }
   return { todos, protagonistas };
 }
 
@@ -122,7 +185,7 @@ export function variantes(nombre: string, akas: string[] = []): string[] {
 }
 
 export type Pagina = { host: string; titulo: string; url: string | null; w: number; h: number };
-const mala = (n: string, w: number, h: number) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question|sin[ _-]?(imagen|foto)|image[ _-]?(not|needed)|no[ _-]?disponible|default|imagen?[ _-]?vac/i.test(n) || Math.min(w, h) < 120;
+const mala = (n: string, w: number, h: number) => /placeholder|no[ _-]?image|no[ _-]?photo|unknown|silhouette|logo|\bicon\b|emblem|\.svg|\.gif|\.webm|\bmap\b|coming[ _-]?soon|question|sin[ _-]?(imagen|foto)|image[ _-]?(not|needed)|no[ _-]?disponible|^(default|infobox)\b|default[ _-]?(image|avatar|photo|pic)|imagen?[ _-]?vac/i.test(n) || Math.min(w, h) < 120;
 /** https://static.wikia.nocookie.net/…/revision/latest (sin parámetros; a eso se le pide el tamaño). */
 export const limpiarUrl = (u: string) => u.replace(/\/revision\/latest.*$/, "/revision/latest").replace(/\?.*$/, "");
 
@@ -225,7 +288,12 @@ export type Personaje = { host: string; titulo: string; url: string | null; w: n
 const INFOBOX = /(infobox.*(character|individual|npc)|(character|individual|npc)[ _-]*(infobox|box|template)|^template:(character|individual|personaje)$|infobox personaje|personaje infobox|ficha de personaje)/i;
 const CAT_SI = /(^|\b)(characters?|individuals|protagonists?|antagonists?|villains|personajes?|protagonistas|antagonistas|individuos|playable characters)(\b|$)/i;
 const REAL = /( staff$| voice actors?$|^voice act(ors?|resses)$|^motion capture actors$|^(actors|actresses|cast members|developers|producers)$|^living people$|^real[ -](life )?people$|^disambiguations?$|^disambiguation pages$)/i;
-const CAT_NO = /(character (classes|creation|skins|outfits|themes|lists?|navbox)|lists of characters|real people|real-life|actors|cast|voice|crew|developers|memories|missions|quests|files?|notes|database|galler|templates|weapons|items|locations)/i;
+const PROTA = /^(protagonists?|(playable|main|player) characters?|love interests?|protagonistas|personajes jugables)(\s*\((?!dlc\)).+\)|\s+(in|from|of)\s.+)?$/i;
+const GENERICO = /^(list of|lista de)|^((cut|minor|other|main|side|supporting) )?(npcs?|monsters|humans|shades|characters|bosses|enemies|heroes|villains|civilians|personajes)$/i;
+const DE_GRUPO = /^(group characters|groups|families|factions|organi[sz]ations)$/i;
+
+/** "Monster Prom 2: Monster Camp" → "monster camp": así lo nombran muchas categorías. */
+const subtitulo = (j: string) => { const t = norm(j.split(/:|\s[-–]\s/).slice(1).join(" ")); return t.includes(" ") ? t : ""; };
 
 /** De unos títulos, los que son personajes, con su foto. juegos: para saber en cuáles sale. */
 export async function detalles(host: string, titulos: string[], juegos: string[] = []): Promise<Map<string, Personaje>> {
@@ -256,7 +324,7 @@ export async function detalles(host: string, titulos: string[], juegos: string[]
       let f = t;
       for (let k = 0; k < 3 && de.has(f); k++) f = de.get(f)!;
       const p = pags.get(f);
-      if (!p || p.missing || p.ns || /\//.test(p.title)) continue;
+      if (!p || p.missing || p.ns || /\//.test(p.title) || GENERICO.test(p.title)) continue;
       const cats = p.categories.map((x: Obj) => String(x.title).replace(/^[^:]+:/, ""));
       const caja = p.templates.some((x: Obj) => INFOBOX.test(String(x.title).replace(/^[^:]+:/, "")) || INFOBOX.test(x.title));
       const porCat = cats.some((x: string) => CAT_SI.test(x) && !CAT_NO.test(x));
@@ -264,13 +332,14 @@ export async function detalles(host: string, titulos: string[], juegos: string[]
       // Fuera la gente de verdad (actores, creadores) y las páginas de desambiguación.
       if (cats.some((x: string) => REAL.test(x)) || /\((disambiguation|desambiguaci[oó]n|actor|actress|voice actor)\)$/i.test(p.title)) continue;
       if (/\b(family|familia|crew|gang|syndicate|brotherhood|order|clan|army|squad|team)$/i.test(p.title)) continue; // grupos, no personas
+      if (cats.some((x: string) => DE_GRUPO.test(x)) && (/^the /i.test(p.title) || / (and|&) /i.test(p.title))) continue;
       const o = p.original;
       const vale = o?.source && !mala(p.pageimage ?? o.source, o.width ?? 0, o.height ?? 0);
       const nc = cats.map(norm).join(" | ");
       salida.set(t, {
         host, titulo: p.title, url: vale ? limpiarUrl(o.source) : null, w: o?.width ?? 0, h: o?.height ?? 0, largo: p.length ?? 0,
-        prota: cats.some((x: string) => /^(protagonists?|playable characters|main characters|player characters|protagonistas|personajes jugables)$/i.test(x)),
-        juegos: juegos.filter((j) => nc.includes(norm(j)) && !juegos.some((k) => norm(k) !== norm(j) && norm(k).includes(norm(j)) && nc.includes(norm(k)))).slice(0, 6), // "Resident Evil" no, si es por "Resident Evil Village"
+        prota: cats.some((x: string) => PROTA.test(x)),
+        juegos: juegos.filter((j) => (nc.includes(norm(j)) || (subtitulo(j) && nc.includes(subtitulo(j)))) && !juegos.some((k) => norm(k) !== norm(j) && norm(k).includes(norm(j)) && nc.includes(norm(k)))).slice(0, 6), // "Resident Evil" no, si es por "Resident Evil Village"
       });
     }
   }));
@@ -385,6 +454,123 @@ async function porCategoria(host: string, juego: string, juegos: string[], ya: P
   const d = [...(await detalles(host, [...l].slice(0, 160), juegos)).values()].sort((a, b) => (Number(b.prota) - Number(a.prota)) * 3 + (b.largo - a.largo) / 20000);
   const hay = new Set(ya.map((p) => p.titulo));
   return [...ya, ...d.filter((p) => !hay.has(p.titulo)).map((p) => ({ ...p, juegos: [juego] }))].slice(0, MAX_POR_JUEGO);
+}
+
+/** Los demás personajes de una wiki pequeña, por importancia (si las páginas de los juegos nombran a pocos). */
+export async function restoDeWiki(host: string, titulos: string[], juegos: string[], max = 60): Promise<Personaje[]> {
+  const d = new Map([...(await detalles(host, titulos.slice(0, 400), juegos)).values()].map((p) => [p.titulo, p]));
+  return [...d.values()].sort((a, b) => (Number(b.prota) - Number(a.prota)) * 3 + (b.largo - a.largo) / 20000).slice(0, max);
+}
+
+// -----------------------------------------------------------------------------
+// La foto de cada uno: la de SU ficha, solo si es de él y de nadie más
+// -----------------------------------------------------------------------------
+const nombreArchivo = (url: string) => { const m = url.replace(/\/revision(\/.*)?$/, "").replace(/\?.*$/, "").split("/").pop() ?? ""; try { return decodeURIComponent(m); } catch { return m; } };
+/** "Vera-neutral.png" → "vera neutral"; "LeonKennedyRE4.png" → "leon kennedy re 4" */
+const deArchivo = (f: string) => norm(f.replace(/^[^:]+:/, "").replace(/\.\w{2,4}$/, "").replace(/(\p{Ll})(\p{Lu}|\d)/gu, "$1 $2").replace(/(\p{Lu})(\p{Lu}\p{Ll})/gu, "$1 $2"));
+const VARIOS = /\b(group|cast|characters|family|families|duo|trio|team|squad|gang|crew|everyone|couple|and|vs|versus|poster|cover|box ?art|key ?art|key visual|wallpaper)\b/;
+const sinParen = (t: string) => t.replace(/\s*\([^)]*\)$/, "");
+
+/** ¿La imagen es de este personaje, según su nombre de archivo? (lleva el suyo y el de ningún otro) */
+export function esSuFoto(archivo: string, nombres: string[], otros: string[], juegos: string[]): boolean {
+  const f = deArchivo(archivo);
+  const junto = f.replace(/ /g, "");
+  const mias = new Set(nombres.flatMap((n) => norm(sinParen(n)).split(" ")));
+  const claves = nombres.flatMap((n) => { const w = fuertes(sinParen(n)); const t = norm(sinParen(n)).split(" "); return [...w.filter((x) => x.length >= 3), w.join(""), t.join(""), ...(/\d/.test(n) ? [t.map((x) => (/^\d/.test(x) ? x : x[0])).join("")] : [])]; }).filter((x) => x.length >= 2);
+  const pilas = nombres.map((n) => fuertes(sinParen(n))[0]).filter((x) => x?.length > 4); // "Max" de Maxine
+  // "D.Va" en "OW2_Dva.png", "Soldier: 76" en "OW2_S76.png"
+  if (!claves.some((k) => (k.length >= 4 || (k.length === 3 && /\d/.test(k)) ? junto.includes(k) : ` ${f} `.includes(` ${k} `))) && !f.split(" ").some((x) => x.length >= 3 && pilas.some((y) => y.startsWith(x)))) return false;
+  // Sin el nombre del juego, que puede llevar el de otro personaje o un "and".
+  let g = ` ${f} `;
+  for (const j of juegos.map(norm).filter((x) => x.length > 2).sort((a, b) => b.length - a.length)) g = g.split(` ${j} `).join(" ");
+  if (VARIOS.test(g.split(" ").filter((w) => !mias.has(w)).join(" "))) return false;
+  const w = new Set(g.split(" "));
+  return !otros.some((o) => {
+    const t = fuertes(sinParen(o));
+    if ([...mias].every((x) => t.includes(x))) return false; // él mismo, con el nombre más largo
+    const suyas = t.filter((x) => !mias.has(x));
+    return suyas.length > 0 && suyas.some((x) => x.length >= 4) && suyas.every((x) => w.has(x));
+  });
+}
+
+const CAMPO_FOTO = /^(image|img|photo|portrait|picture|render|imagen|foto|art)/i;
+const CAMPO_NOMBRE = /^(title1?|name|(full|real|birth|japanese|english)[ _]?name|alias(es)?|nick ?names?|a\.?k\.?a\.?|also[ _]?known[ _]?as|other[ _]?names?|code ?names?|nombre|apodos?)$/i;
+/** De la ficha (infobox) de una página: sus imágenes y los otros nombres del personaje. */
+function deFicha(wikitexto: string): { fotos: string[]; nombres: string[] } {
+  const fotos: string[] = [];
+  const nombres: string[] = [];
+  for (const m of wikitexto.matchAll(/\|\s*([\w .-]{2,30}?)\s*=([\s\S]*?)(?=\n\s*\||\|\s*[\w .-]{2,30}?\s*=|\n\}\}|$)/g)) {
+    if (CAMPO_FOTO.test(m[1])) for (const x of m[2].matchAll(/([^[\]|=\n:<>{}]+\.(?:png|jpe?g|webp))/gi)) fotos.push(x[1].trim().replace(/_/g, " "));
+    else if (CAMPO_NOMBRE.test(m[1])) {
+      const t = m[2].replace(/<ref[\s\S]*?(<\/ref>|\/>)/gi, " ").replace(/\([^)]*\)/g, " ").replace(/\{\{[^}]*\}\}/g, " ").replace(/\[\[(?:[^\]|]*\|)?([^\]]*)\]\]/g, "$1").replace(/'{2,}/g, "");
+      nombres.push(...t.split(/<[^>]*>|[,;/\n*]/).map((x) => x.trim()).filter((x) => x.length >= 3 && x.length <= 40).slice(0, 8));
+    }
+  }
+  return { fotos: [...new Set(fotos)], nombres };
+}
+
+const SIN_NOMBRE = /^(?:\d+|img|image|screenshot|screen|shot|capture|captura|[a-z]{1,2})(?: (?:\d+|img|image|screenshot|screen|shot|capture|captura|[a-z]{1,2}))*$/;
+type Info = { url: string; w: number; h: number };
+/**
+ * Las páginas con su foto fiable (o sin foto): la de la ficha; si no, la principal; si no, otra de la página con su nombre.
+ * otros: títulos de los demás personajes. juegos: la saga y sus juegos.
+ */
+export async function conSuFoto<T extends Pagina>(lista: { p: T; nombres: string[] }[], otros: string[], juegos: string[]): Promise<Map<string, T>> {
+  const clave = (p: Pagina) => `${p.host}/${p.titulo}`;
+  const salida = new Map<string, T>();
+  const porHost = new Map<string, { p: T; nombres: string[] }[]>();
+  for (const x of lista) if (!porHost.get(x.p.host)?.some((y) => y.p.titulo === x.p.titulo)) porHost.set(x.p.host, [...(porHost.get(x.p.host) ?? []), x]);
+  for (const [host, l] of porHost) {
+    const textos = new Map<string, string>();
+    const lotes: string[][] = [];
+    for (let i = 0; i < l.length; i += 40) lotes.push(l.slice(i, i + 40).map((x) => x.p.titulo));
+    await porTandas(lotes, 5, async (t) => {
+      const d = await api(host, { action: "query", titles: t.join("|"), prop: "revisions", rvprop: "content", rvslots: "main", rvsection: "0" });
+      for (const p of d?.query?.pages ?? []) textos.set(p.title, String(p.revisions?.[0]?.slots?.main?.content ?? ""));
+    });
+    const info = async (archivos: string[]) => {
+      const r = new Map<string, Info>();
+      const trozos: string[][] = [];
+      for (let i = 0; i < archivos.length; i += 40) trozos.push(archivos.slice(i, i + 40));
+      await porTandas(trozos, 5, async (t) => {
+        const d = await api(host, { action: "query", titles: t.map((f) => `File:${f}`).join("|"), prop: "imageinfo", iiprop: "url|size|mime" });
+        for (const x of d?.query?.pages ?? []) {
+          const i = x.imageinfo?.[0];
+          if (i?.url && /^image\/(png|jpe?g|webp)$/.test(i.mime ?? "") && !mala(x.title.replace(/^[^:]+:/, ""), i.width, i.height)) r.set(deArchivo(x.title), { url: limpiarUrl(i.url), w: i.width, h: i.height });
+        }
+      });
+      return r;
+    };
+    const casos = l.map((x) => {
+      const ficha = deFicha(textos.get(x.p.titulo) ?? "");
+      const nombres = [x.p.titulo, ...x.nombres, ...ficha.nombres];
+      const vale = (f: string) => esSuFoto(f, nombres, otros, juegos);
+      const principal = x.p.url ? nombreArchivo(x.p.url) : "";
+      // En su ficha vale también un archivo sin nombre ("20190521144205_1.jpg"): no dice que sea de otro.
+      const enFicha = ficha.fotos.filter((f) => vale(f) || SIN_NOMBRE.test(deArchivo(f)));
+      const suPrincipal = principal && (vale(principal) || enFicha.some((f) => deArchivo(f) === deArchivo(principal))) ? principal : "";
+      // La principal suele ser la de la ficha: esa, y sin pedir nada más.
+      const directa = suPrincipal && (!ficha.fotos.length || (!!enFicha[0] && deArchivo(enFicha[0]) === deArchivo(suPrincipal)));
+      return { ...x, nombres, vale, suPrincipal, enFicha, directa };
+    });
+    const deFichas = await info([...new Set(casos.filter((c) => !c.directa).flatMap((c) => c.enFicha))]);
+    await porTandas(casos, 8, async (c) => {
+      let foto: Info | null = c.directa ? { url: c.p.url!, w: c.p.w, h: c.p.h } : c.enFicha.map((f) => deFichas.get(deArchivo(f))).find(Boolean) ?? null;
+      if (!foto && c.suPrincipal) foto = { url: c.p.url!, w: c.p.w, h: c.p.h };
+      if (!foto) {
+        const d = await api(host, { action: "query", titles: c.p.titulo, prop: "images", imlimit: "100" });
+        const suyas = (d?.query?.pages?.[0]?.images ?? []).map((x: Obj) => String(x.title).replace(/^[^:]+:/, "")).filter((f: string) => /\.(png|jpe?g|webp)$/i.test(f) && c.vale(f) && c.nombres.some((n) => fuertes(sinParen(n))[0] && deArchivo(f).replace(/^the /, "").startsWith(fuertes(sinParen(n))[0]))).slice(0, 12);
+        const r = suyas.length ? [...(await info(suyas)).values()].filter((x) => Math.min(x.w, x.h) >= 180) : [];
+        foto = r.find((x) => x.h >= x.w) ?? r[0] ?? null;
+      }
+      salida.set(clave(c.p), { ...c.p, url: foto?.url ?? null, w: foto?.w ?? 0, h: foto?.h ?? 0 });
+    });
+  }
+  // La misma para dos: es de los dos.
+  const duenos = new Map<string, Set<string>>(); // "Hornet" y "Hornet (Silksong)" son la misma
+  for (const p of salida.values()) if (p.url) duenos.set(p.url, (duenos.get(p.url) ?? new Set()).add(norm(sinParen(p.titulo))));
+  for (const p of salida.values()) if (p.url && duenos.get(p.url)!.size > 1) p.url = null;
+  return salida;
 }
 
 /** La edición en español de una wiki ("x.fandom.com/es"), si existe. */

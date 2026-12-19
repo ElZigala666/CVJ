@@ -4432,6 +4432,8 @@ button.tier-letra { border: 0; padding: 0; font: inherit; cursor: pointer; }
 .foto-marco.se-marco img { left: 0; top: 0; }
 .se-google { display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
 .se-extra { display: flex; flex-direction: column; align-items: center; }
+.se-wiki-linea { margin: var(--esp-2) 0 0; font-size: 13px; color: var(--texto-2); text-align: center; overflow-wrap: anywhere; }
+.se-wiki-linea a { color: inherit; }
 .se-wiki { max-height: 46vh; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
 .se-si-no { display: flex; gap: 8px; margin-top: 2px; }
 .se-si-no button { width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--superficie-2); color: var(--texto); display: flex; align-items: center; justify-content: center; }
